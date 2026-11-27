@@ -6,6 +6,7 @@ São duas categorias:
 
 - **Todo o Brasil**: as 10 músicas brasileiras escolhidas para o ano
 - **Brasil x Gringa**: 5 dessas 10 contra 5 músicas gringas do mesmo ano
+- **K-pop**: 10 músicas de K-pop por ano, a partir de 2010 (não entram no Brasil x Gringa)
 
 ## Modo live (Kick)
 
@@ -48,6 +49,7 @@ ano|origem|gênero|artista|título
 - `origem`: `b` = Brasil, `g` = gringa
 - gêneros BR: `sert`, `funk`, `pag`, `mpb`, `rocknac`, `rapnac`, `popbr`
 - gêneros gringos: `pop`, `rock`, `hip`, `ele`, `lat`
+- K-pop: origem `k`, gênero `kpop`
 
 O jogo vai de 1980 em diante. Cada ano tem 10 músicas brasileiras escolhidas a dedo, todas aparecem em "Todo o Brasil". O ano de cada música é o ano em que ela fez sucesso. No "Brasil x Gringa", 5 das 10 brasileiras e 5 gringas do mesmo ano são sorteadas de forma fixa, então todo mundo vê as mesmas e as porcentagens são comparáveis. O gênero de cada música não muda as rodadas, só organiza a lista.
 

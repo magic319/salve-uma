@@ -7,6 +7,7 @@
  * origem: b = Brasil, g = gringa
  * gêneros BR:     sert, funk, pag, mpb, rocknac, rapnac, popbr
  * gêneros gringa: pop, rock, hip, ele, lat
+ * K-pop:         origem k, gênero kpop (categoria própria, fora do Brasil x Gringa)
  * Um ano só vira rodada quando tem pelo menos 2 músicas na categoria. O jogo começa em 1980.
  * Cada ano do Brasil tem 10 músicas escolhidas a dedo. "Todo o Brasil" mostra as 10;
  * "Brasil x Gringa" mostra 5 delas contra 5 gringas. Sempre as mesmas para todo mundo.
@@ -2049,19 +2050,121 @@
 2025|g|lat|Rels B|TU VAS SIN (fav)
 2025|g|lat|Karol G|Latina Foreva
 2025|g|lat|Karol G|Ivonny Bonita
+2010|k|kpop|SHINee|Lucifer
+2010|k|kpop|Girls' Generation|Oh!
+2010|k|kpop|2NE1|Go Away
+2010|k|kpop|f(x)|NU ABO
+2010|k|kpop|G-Dragon|A Boy
+2010|k|kpop|Super Junior|Bonamana
+2010|k|kpop|miss A|Bad Girl Good Girl
+2010|k|kpop|Girls' Generation|Run Devil Run
+2010|k|kpop|KARA|Lupin
+2010|k|kpop|2AM|Can't Let You Go Even If I Die
+2011|k|kpop|BIGBANG|Tonight
+2011|k|kpop|BIGBANG|Love Song
+2011|k|kpop|T-ARA|Roly-Poly
+2011|k|kpop|SISTAR|So Cool
+2011|k|kpop|INFINITE|Be Mine
+2011|k|kpop|Super Junior|Mr. Simple
+2011|k|kpop|TVXQ|Keep Your Head Down
+2011|k|kpop|4Minute|Mirror Mirror
+2011|k|kpop|IU|You & I
+2011|k|kpop|Wonder Girls|Be My Baby
+2012|k|kpop|BIGBANG|Fantastic Baby
+2012|k|kpop|BIGBANG|Monster
+2012|k|kpop|EXO|MAMA
+2012|k|kpop|SISTAR|Alone
+2012|k|kpop|miss A|Touch
+2012|k|kpop|T-ARA|Sexy Love
+2012|k|kpop|INFINITE|The Chaser
+2012|k|kpop|TVXQ|Catch Me
+2012|k|kpop|BIGBANG|Bad Boy
+2012|k|kpop|Wonder Girls|Like This
+2013|k|kpop|Girls' Generation|I Got a Boy
+2013|k|kpop|SISTAR|Give It to Me
+2013|k|kpop|4Minute|What's Your Name?
+2013|k|kpop|EXO|Growl
+2013|k|kpop|EXO|Wolf
+2013|k|kpop|BTS|No More Dream
+2013|k|kpop|PSY|Gentleman
+2013|k|kpop|SHINee|Dream Girl
+2013|k|kpop|Taeyang|Ringa Linga
+2013|k|kpop|f(x)|Rum Pum Pum Pum
+2014|k|kpop|EXID|Up & Down
+2014|k|kpop|KARA|Mamma Mia
+2014|k|kpop|Girl's Day|Something
+2014|k|kpop|Girls' Generation|Mr.Mr.
+2014|k|kpop|AOA|Miniskirt
+2014|k|kpop|BTS|Danger
+2014|k|kpop|Apink|Mr. Chu
+2014|k|kpop|Super Junior|Mamacita
+2014|k|kpop|GOT7|A
+2014|k|kpop|Taeyang|Eyes, Nose, Lips
+2015|k|kpop|Red Velvet|Ice Cream Cake
+2015|k|kpop|TWICE|Like Ooh-Ahh
+2015|k|kpop|4Minute|Crazy
+2015|k|kpop|BIGBANG|Bang Bang Bang
+2015|k|kpop|BIGBANG|Bae Bae
+2015|k|kpop|EXO|Call Me Baby
+2015|k|kpop|BTS|Run
+2015|k|kpop|GOT7|Just Right
+2015|k|kpop|Girls' Generation|Party
+2015|k|kpop|Super Junior|Devil
+2016|k|kpop|TWICE|TT
+2016|k|kpop|MAMAMOO|You're the Best
+2016|k|kpop|BLACKPINK|Whistle
+2016|k|kpop|AOA|Good Luck
+2016|k|kpop|BTS|Blood Sweat & Tears
+2016|k|kpop|EXO|Monster
+2016|k|kpop|DEAN|Half Moon
+2016|k|kpop|NCT U|The 7th Sense
+2016|k|kpop|BIGBANG|FXXK IT
+2016|k|kpop|Red Velvet|Russian Roulette
+2017|k|kpop|TWICE|Likey
+2017|k|kpop|TWICE|Knock Knock
+2017|k|kpop|Red Velvet|Peek-A-Boo
+2017|k|kpop|Dreamcatcher|Chase Me
+2017|k|kpop|HyunA|Babe
+2017|k|kpop|BTS|Spring Day
+2017|k|kpop|BTS|DNA
+2017|k|kpop|EXO|Ko Ko Bop
+2017|k|kpop|MONSTA X|Dramarama
+2017|k|kpop|Red Velvet|Red Flavor
+2018|k|kpop|BLACKPINK|DDU-DU DDU-DU
+2018|k|kpop|TWICE|What Is Love?
+2018|k|kpop|GFRIEND|Time for the Moon Night
+2018|k|kpop|MOMOLAND|BBoom BBoom
+2018|k|kpop|BTS|Airplane pt.2
+2018|k|kpop|iKON|Love Scenario
+2018|k|kpop|EXO|Tempo
+2018|k|kpop|(G)I-DLE|LATATA
+2018|k|kpop|BTS|Fake Love
+2018|k|kpop|EXID|Lady
+2019|k|kpop|BLACKPINK|Kill This Love
+2019|k|kpop|ITZY|ICY
+2019|k|kpop|Red Velvet|Psycho
+2019|k|kpop|TWICE|Fancy
+2019|k|kpop|EXO|Obsession
+2019|k|kpop|BTS|Boy With Luv
+2019|k|kpop|NCT 127|Superhuman
+2019|k|kpop|TXT|Crown
+2019|k|kpop|ITZY|DALLA DALLA
+2019|k|kpop|(G)I-DLE|Senorita
 `;
 
   const GENRES = {
     sert: 'Sertanejo', funk: 'Funk', pag: 'Pagode & Samba', mpb: 'MPB',
     rocknac: 'Rock Nacional', rapnac: 'Rap Nacional', popbr: 'Pop BR',
-    pop: 'Pop', rock: 'Rock', hip: 'Hip-Hop & R&B', ele: 'Eletrônica', lat: 'Latino'
+    pop: 'Pop', rock: 'Rock', hip: 'Hip-Hop & R&B', ele: 'Eletrônica', lat: 'Latino',
+    kpop: 'K-pop'
   };
 
-  // type: 'br' = só Brasil, 'mix' = Brasil x gringa
+  // type: 'br' = só Brasil, 'mix' = Brasil x gringa, 'kpop' = só K-pop
   // br: 10 músicas brasileiras por ano; mix: 5 brasileiras (sorteadas entre as 10 do ano) x 5 gringas
   const CATEGORIES = [
     { key: 'br-todos', type: 'br', name: 'Todo o Brasil', genres: null },
-    { key: 'br-x-gringa', type: 'mix', name: 'Brasil x Gringa', genres: null }
+    { key: 'br-x-gringa', type: 'mix', name: 'Brasil x Gringa', genres: null },
+    { key: 'kpop', type: 'kpop', name: 'K-pop', genres: ['kpop'] }
   ];
 
   const MAX_OPTIONS = 10;
@@ -2085,7 +2188,7 @@
     if (!t) return;
     const [y, o, g, artist, title] = t.split('|');
     if (!GENRES[g]) throw new Error('Gênero desconhecido na linha: ' + t);
-    const song = { id: slug(artist + '-' + title), year: Number(y), origin: o === 'b' ? 'br' : 'gr', genre: g, artist, title };
+    const song = { id: slug(artist + '-' + title), year: Number(y), origin: o === 'b' ? 'br' : o === 'k' ? 'kpop' : 'gr', genre: g, artist, title };
     if (SONG_BY_ID[song.id]) throw new Error('Música repetida: ' + t);
     SONGS.push(song);
     SONG_BY_ID[song.id] = song;

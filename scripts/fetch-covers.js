@@ -73,7 +73,9 @@ function score(song, t, anyArtist) {
   const bare = (x) => x.replace(/^(grupo|the|os|as|mc|dj|banda)(?=.{3})/, '');
   const an = bare(squash(artistName));
   const parts = artistParts(song.artist).map((p) => bare(p.replace(/ /g, ''))).filter(Boolean);
-  if (an && parts.some((p) => an.startsWith(p) || p.startsWith(an))) s += 4; // nome igual (ou "X e Y" começando por X)
+  // nome igual, ou "X e Y" começando por X (prefixo só com 5+ letras: "psy" não vale "Psy Trance")
+  const prefix = (a, b) => b.length >= 5 && a.startsWith(b);
+  if (an && parts.some((p) => an === p || prefix(an, p) || prefix(p, an))) s += 4;
   else if (!anyArtist || got !== want || (t.rank || 0) < 300000) return -Infinity; // outro nome: só faixa muito ouvida
   // Tira os parênteses que não mudam a gravação: cortes/remasterizações ("Radio Edit") e
   // créditos de quem está na música ("feat. Sean Paul", "Cardi B Version").

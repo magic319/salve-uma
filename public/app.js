@@ -1,7 +1,7 @@
 (function () {
   const { CATEGORIES, GENRES, roundsFor, SONG_BY_ID } = window.Game;
   const $ = (id) => document.getElementById(id);
-  const TYPE_LABEL = { br: 'Brasil', mix: 'Brasil x Gringa' };
+  const TYPE_LABEL = { br: 'Brasil', mix: 'Brasil x Gringa', kpop: 'K-pop' };
 
   // ---------- armazenamento local (id do jogador e últimas escolhas) ----------
   function load(key, fallback) {
@@ -19,7 +19,7 @@
   const myPicks = load('salvauma:picks', {});
 
   // ---------- estado ----------
-  const state = { cat: null, rounds: [], index: 0, results: {}, picks: [] };
+  const state = { cat: null, rounds: [], index: 0, results: {}, picks: [], chatPicks: {} };
 
   // ---------- navegação ----------
   const VIEWS = ['home', 'decade', 'round', 'summary', 'how'];
@@ -48,7 +48,8 @@
     return n;
   }
   function originPill(origin) {
-    return el('span', { class: 'pill ' + (origin === 'br' ? 'pill-br' : 'pill-gr'), text: origin === 'br' ? 'BR' : 'GRINGA' });
+    const PILL = { br: ['pill-br', 'BR'], gr: ['pill-gr', 'GRINGA'], kpop: ['pill-kpop', 'K-POP'] }[origin] || ['pill-gr', 'GRINGA'];
+    return el('span', { class: 'pill ' + PILL[0], text: PILL[1] });
   }
   function ytLink(song) {
     const q = encodeURIComponent(song.artist + ' ' + song.title);
@@ -94,7 +95,7 @@
 
   // ---------- home ----------
   function renderCategories() {
-    ['br', 'mix'].forEach((type) => {
+    ['br', 'mix', 'kpop'].forEach((type) => {
       const grid = $('cats-' + type);
       grid.replaceChildren();
       CATEGORIES.filter((c) => c.type === type).forEach((cat) => {
@@ -161,6 +162,7 @@
     state.rounds = rounds;
     state.index = 0;
     state.picks = [];
+    state.chatPicks = {}; // modo live: roundId -> { ids das mais votadas, pct, total }
     state.results = {};
     show('round');
     renderRound();
@@ -512,7 +514,9 @@
   });
 
   // ---------- resumo ----------
+  let shareText = '';
   function renderSummary() {
+    if (Object.keys(state.chatPicks).length) return renderLiveSummary();
     const picks = state.picks;
     const matched = picks.filter((p) => p.matched).length;
     $('sum-cat').textContent = TYPE_LABEL[state.cat.type] + ' · ' + state.cat.name;
@@ -527,17 +531,68 @@
       el('span', { class: 'sum-song' }, [document.createTextNode(p.song.title), el('small', { text: p.song.artist })]),
       el('span', { class: 'sum-tag' + (p.matched ? ' match' : ''), text: p.matched ? 'com a maioria · ' + p.pct + '%' : p.pct + '% salvaram' })
     ])));
+    const lines = ['Salve Uma: ' + state.cat.name, ''];
+    picks.forEach((p) => lines.push(p.round.year + ': ' + p.song.title + ' (' + p.song.artist + ')'));
+    lines.push('', 'Concordei com a maioria em ' + matched + ' de ' + picks.length + ' anos.', location.origin);
+    shareText = lines.join('\n');
     $('share-fallback').hidden = true;
     $('share').textContent = 'Copiar minha lista';
     show('summary');
   }
 
-  $('share').addEventListener('click', async () => {
-    const lines = ['Salve Uma: ' + state.cat.name, ''];
-    state.picks.forEach((p) => lines.push(p.round.year + ': ' + p.song.title + ' (' + p.song.artist + ')'));
-    lines.push('', 'Concordei com a maioria em ' + state.picks.filter((p) => p.matched).length + ' de ' + state.picks.length + ' anos.');
+  // Modo live: streamer x chat, ano a ano (anos em que um dos dois não votou ficam com "—")
+  function renderLiveSummary() {
+    const played = state.rounds.slice(0, state.index + 1);
+    const mine = {};
+    state.picks.forEach((p) => { mine[p.round.id] = p.song; });
+    let both = 0, agreed = 0;
+    const rows = played.map((round) => {
+      const me = mine[round.id] || null;
+      const chat = state.chatPicks[round.id] || null;
+      const chatSongs = chat ? chat.ids.map((id) => SONG_BY_ID[id]) : [];
+      const same = !!(me && chatSongs.some((s) => s.id === me.id));
+      if (me && chatSongs.length) { both++; if (same) agreed++; }
+      return { round, me, chat, chatSongs, same };
+    });
+    $('sum-cat').textContent = 'Modo live · ' + state.cat.name;
+    $('sum-title').textContent = 'Você x chat';
+    $('sum-lede').textContent = both
+      ? 'Você e o chat concordaram em ' + agreed + ' de ' + both + (both === 1 ? ' ano' : ' anos') + ' (' + Math.round(agreed / both * 100) + '%).'
+      : 'Em nenhum ano vocês dois votaram, então não dá para comparar.';
+    const cell = (who, song, extra) => el('span', { class: 'vs-cell' }, song
+      ? [cover(song, 'cover-sm', 56), el('span', { class: 'sum-song' }, [el('em', { text: who }), document.createTextNode(song.title), el('small', { text: song.artist + (extra ? ' · ' + extra : '') })])]
+      : [el('span', { class: 'sum-song vs-none' }, [el('em', { text: who }), document.createTextNode('—')])]);
+    const list = $('sum-list');
+    list.replaceChildren();
+    rows.forEach((r) => {
+      let chatCell;
+      if (!r.chat) chatCell = cell('Chat', null);
+      else if (r.chatSongs.length > 1) {
+        chatCell = el('span', { class: 'vs-cell' }, [el('span', { class: 'sum-song' }, [el('em', { text: 'Chat · empate' }),
+          document.createTextNode(r.chatSongs.map((s) => s.title).join(' / ')), el('small', { text: r.chat.pct + '% cada · ' + r.chat.total + ' votos' })])]);
+      } else chatCell = cell('Chat', r.chatSongs[0], r.chat.pct + '% de ' + r.chat.total + (r.chat.total === 1 ? ' voto' : ' votos'));
+      list.append(el('li', { class: 'vs-row' + (r.same ? ' match' : '') }, [
+        el('span', { class: 'sum-year', text: String(r.round.year) }),
+        cell('Você', r.me),
+        chatCell,
+        el('span', { class: 'sum-tag' + (r.same ? ' match' : ''), text: r.same ? 'iguais ✓' : (r.me && r.chat ? 'diferentes' : '') })
+      ]));
+    });
+    const lines = ['Salve Uma (modo live): ' + state.cat.name, ''];
+    rows.forEach((r) => {
+      const chatTxt = r.chatSongs.length ? r.chatSongs.map((s) => s.title).join(' / ') + ' (' + r.chat.pct + '%)' : '—';
+      lines.push(r.round.year + ': eu ' + (r.me ? r.me.title : '—') + ' · chat ' + chatTxt + (r.same ? ' ✓' : ''));
+    });
+    if (both) lines.push('', 'Eu e o chat concordamos em ' + agreed + ' de ' + both + ' anos.');
     lines.push(location.origin);
-    const text = lines.join('\n');
+    shareText = lines.join('\n');
+    $('share-fallback').hidden = true;
+    $('share').textContent = 'Copiar resultado';
+    show('summary');
+  }
+
+  $('share').addEventListener('click', async () => {
+    const text = shareText;
     try {
       await navigator.clipboard.writeText(text);
       $('share').textContent = 'Copiado';
@@ -771,6 +826,10 @@
     $('live-info').textContent = !total ? 'Votação encerrada: ninguém votou.'
       : 'Votação encerrada: ' + total + (total === 1 ? ' voto' : ' votos') + '. ' + (names.length > 1 ? 'Empate: ' + names.join(', ') : 'O chat salvou ' + names[0]) + '.';
     $('live-open').textContent = 'Votar de novo';
+    // guarda a escolha do chat para a tela final (votar de novo substitui)
+    const round = state.rounds[state.index];
+    if (total) state.chatPicks[round.id] = { ids: winners.map((c) => c.dataset.id), pct: Math.round(max / total * 100), total };
+    else delete state.chatPicks[round.id];
     const last = state.index === state.rounds.length - 1;
     $('next').textContent = last ? 'Ver minha lista →' : 'Próximo ano →';
     $('next').hidden = false;
