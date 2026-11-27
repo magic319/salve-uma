@@ -1,7 +1,7 @@
 (function () {
   const { CATEGORIES, GENRES, roundsFor, SONG_BY_ID } = window.Game;
   const $ = (id) => document.getElementById(id);
-  const TYPE_LABEL = { br: 'Só Brasil', gr: 'Só gringa', mix: 'Misturado' };
+  const TYPE_LABEL = { br: 'Brasil', mix: 'Brasil x Gringa' };
 
   // ---------- armazenamento local (id do jogador e últimas escolhas) ----------
   function load(key, fallback) {
@@ -94,7 +94,7 @@
 
   // ---------- home ----------
   function renderCategories() {
-    ['br', 'gr', 'mix'].forEach((type) => {
+    ['br', 'mix'].forEach((type) => {
       const grid = $('cats-' + type);
       grid.replaceChildren();
       CATEGORIES.filter((c) => c.type === type).forEach((cat) => {

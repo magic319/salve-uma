@@ -8,1562 +8,471 @@
  * gêneros BR:     sert, funk, pag, mpb, rocknac, rapnac, popbr
  * gêneros gringa: pop, rock, hip, ele, lat
  * Um ano só vira rodada quando tem pelo menos 2 músicas na categoria. O jogo começa em 1980.
- * Cada rodada mostra até 8 músicas (nas categorias de um gênero só, exatamente 8),
- * sempre as mesmas para todo mundo.
+ * Cada ano do Brasil tem 10 músicas escolhidas a dedo. "Todo o Brasil" mostra as 10;
+ * "Brasil x Gringa" mostra 5 delas contra 5 gringas. Sempre as mesmas para todo mundo.
  */
 (function (root) {
   const SONGS_RAW = `
-1980|b|sert|Trio Parada Dura|Blusa Vermelha
-1980|b|sert|Trio Parada Dura|Sincero Amor
-1980|b|sert|Trio Parada Dura|Avião das Nove
-1980|b|sert|João Mineiro & Marciano|Esta Noite Como Lembrança
-1980|b|sert|Pena Branca & Xavantinho|Cálix Bento
-1980|b|sert|Pena Branca & Xavantinho|Velha Morada
-1980|b|sert|Milionário & José Rico|Amor Dividido
-1980|b|sert|Chitãozinho & Xororó|Ninguém Quis Dormir
-1981|b|sert|Chitãozinho & Xororó|Amante Amada
-1981|b|sert|Chitãozinho & Xororó|Aguenta Coração
-1981|b|sert|Chitãozinho & Xororó|Vida e Saudade
-1981|b|sert|Trio Parada Dura|Último Adeus
+1980|b|rocknac|Rita Lee|Lança Perfume
+1980|b|rocknac|Raul Seixas|Aluga-se
+1980|b|mpb|Toquinho|Aquarela
+1980|b|mpb|Djavan|Meu Bem Querer
+1980|b|pag|Clara Nunes|Morena de Angola
+1980|b|rocknac|Rita Lee|Mania de Você
+1980|b|mpb|Zé Ramalho|Admirável Gado Novo
+1980|b|mpb|Roberto Carlos|Cama e Mesa
+1980|b|mpb|Ivan Lins|Novo Tempo
+1980|b|mpb|Alceu Valença|Coração Bobo
 1981|b|sert|Almir Rogério|Fuscão Preto
-1981|b|sert|Trio Parada Dura|Arapuca
-1981|b|sert|Milionário & José Rico|Escravo do Amor
-1981|b|sert|Milionário & José Rico|Oração do Sertanejo
-1982|b|sert|Chitãozinho & Xororó|Fio de Cabelo
-1982|b|sert|Trio Parada Dura|Luz da Minha Vida
-1982|b|sert|Trio Parada Dura|Bicho Bom É Mulher
-1982|b|sert|Milionário & José Rico|Tribunal do Amor
-1982|b|sert|Milionário & José Rico|Triste Lição
-1982|b|sert|Milionário & José Rico|Mãe de Leite
-1982|b|sert|Almir Sater|Trem do Pantanal
-1982|b|sert|Chitãozinho & Xororó|Somos Apaixonados
-1983|b|sert|Trio Parada Dura|Alto Astral
-1983|b|sert|Trio Parada Dura|Telefone Mudo
-1983|b|sert|Trio Parada Dura|Folia de Reis
-1983|b|sert|Sérgio Reis|Filho Adotivo
-1983|b|sert|João Mineiro & Marciano|Viciado em Você
-1983|b|sert|João Mineiro & Marciano|As Paredes Azuis
-1983|b|sert|Chitãozinho & Xororó|Ela Fez Minha Cabeça
-1983|b|sert|Chitãozinho & Xororó|Obras de Poeta (Os Passarinhos)
-1984|b|sert|Chitãozinho & Xororó|Amante
-1984|b|sert|Chitãozinho & Xororó|Amor Proibido
-1984|b|sert|Trio Parada Dura|Barco de Papel
-1984|b|sert|Trio Parada Dura|Biquíni Bordô
-1984|b|sert|Trio Parada Dura|O Doutor e a Empregada
-1984|b|sert|Matogrosso & Mathias|24 Horas de Amor
-1984|b|sert|Duduca & Dalvan|Espinheira
-1984|b|sert|Chrystian & Ralf|Noite de Tortura
-1985|b|sert|Chitãozinho & Xororó|Matriz ou Filial
-1985|b|sert|Chitãozinho & Xororó|Ela Chora, Chora
-1985|b|sert|Chitãozinho & Xororó|Pago Dobrado
-1985|b|sert|Trio Parada Dura|As Andorinhas
-1985|b|sert|Trio Parada Dura|Passa Lá
-1985|b|sert|Matogrosso & Mathias|De Igual pra Igual
-1985|b|sert|João Paulo & Daniel|Desejo de Amar
-1985|b|sert|Chrystian & Ralf|Camisa Manchada
-1986|b|sert|Chitãozinho & Xororó|Coração Quebrado
-1986|b|sert|Chitãozinho & Xororó|Estrada
-1986|b|sert|Chitãozinho & Xororó|Não Desligue o Rádio
-1986|b|sert|Chitãozinho & Xororó|Se Deus Me Ouvisse
-1986|b|sert|João Mineiro & Marciano|Seu Amor Ainda É Tudo
+1981|b|rocknac|Rita Lee|Mutante
+1981|b|rocknac|Rita Lee|Baila Comigo
+1981|b|mpb|Gal Costa|Meu Bem, Meu Mal
+1981|b|mpb|Gilberto Gil|Palco
+1981|b|mpb|Ney Matogrosso|Homem com H
+1981|b|pag|Almir Guineto|Mordomia
+1981|b|popbr|Roupa Nova|Clarear
+1981|b|mpb|Caetano Veloso|Lua e Estrela
+1981|b|mpb|Roberto Carlos|Emoções
+1982|b|mpb|Alceu Valença|Morena Tropicana
+1982|b|rocknac|Rita Lee|Banho de Espuma
+1982|b|popbr|Dalto|Muito Estranho
+1982|b|mpb|Djavan|Samurai
+1982|b|rocknac|Blitz|Você Não Soube Me Amar
+1982|b|mpb|Elba Ramalho|Bate Coração
+1982|b|popbr|Lulu Santos|Tempos Modernos
+1982|b|popbr|Biafra|Leão Ferido
+1982|b|mpb|Gal Costa|Festa do Interior
+1982|b|mpb|Simone|Alma
+1983|b|popbr|Ritchie|Menina Veneno
+1983|b|mpb|Alceu Valença|Anunciação
+1983|b|popbr|Lulu Santos|Como uma Onda
+1983|b|mpb|Milton Nascimento|Coração de Estudante
+1983|b|popbr|Roupa Nova|Anjo
+1983|b|mpb|Tim Maia|Descobridor dos Sete Mares
+1983|b|rocknac|Raul Seixas|O Carimbador Maluco
+1983|b|mpb|Tim Maia|Me Dê Motivo
+1983|b|rocknac|Gang 90 & As Absurdettes|Nosso Louco Amor
+1983|b|pag|Fundo de Quintal|Canto de Rainha
+1984|b|rocknac|Titãs|Sonífera Ilha
+1984|b|rocknac|Kid Abelha|Como Eu Quero
+1984|b|mpb|Djavan|Lilás
+1984|b|rocknac|Ultraje a Rigor|Inútil
+1984|b|rocknac|Barão Vermelho|Bete Balanço
+1984|b|rocknac|Os Paralamas do Sucesso|Meu Erro
+1984|b|mpb|Djavan|Esquinas
+1984|b|pag|Agepê|Deixa Eu Te Amar
+1984|b|rocknac|Os Paralamas do Sucesso|Óculos
+1984|b|popbr|Lulu Santos|Certas Coisas
+1985|b|popbr|Roupa Nova|Dona
+1985|b|mpb|Gal Costa & Tim Maia|Um Dia de Domingo
+1985|b|popbr|Roupa Nova|Whisky a Go-Go
+1985|b|rocknac|Cazuza|Exagerado
+1985|b|rocknac|Legião Urbana|Será
+1985|b|rocknac|Legião Urbana|Ainda É Cedo
+1985|b|popbr|Tunai|Sintonia
+1985|b|rocknac|RPM|Olhar 43
+1985|b|rocknac|Metrô|Beat Acelerado
+1985|b|rocknac|RPM|Louras Geladas
+1986|b|rocknac|Legião Urbana|Tempo Perdido
+1986|b|rocknac|RPM|Rádio Pirata
+1986|b|rocknac|Titãs|Polícia
+1986|b|rocknac|Engenheiros do Hawaii|Toda Forma de Poder
 1986|b|sert|Roberta Miranda|A Majestade, o Sabiá
-1986|b|sert|Matogrosso & Mathias|Eu Te Preciso
-1986|b|sert|Duduca & Dalvan|Massa Falida
-1987|b|sert|Chitãozinho & Xororó|Fogão de Lenha
-1987|b|sert|Chitãozinho & Xororó|Terra Tombada
-1987|b|sert|Chitãozinho & Xororó|Meu Disfarce
-1987|b|sert|Trio Parada Dura|Me Mata de Uma Vez
-1987|b|sert|Trio Parada Dura|Bobeou... A Gente Pimba
-1987|b|sert|Pena Branca & Xavantinho|Cuitelinho
-1987|b|sert|Pena Branca & Xavantinho|Vaca Estrela e Boi Fubá
-1987|b|sert|Roberta Miranda|Vá Com Deus
-1988|b|sert|Chitãozinho & Xororó|Pé na Estrada
-1988|b|sert|Chitãozinho & Xororó|Falando às Paredes
-1988|b|sert|Chitãozinho & Xororó|A Mais Bonita das Noites
-1988|b|sert|Gian & Giovani|Amante Anônimo
-1988|b|sert|Chrystian & Ralf|Saudade
-1988|b|sert|Gian & Giovani|Você em Minha Vida
-1988|b|sert|Roberta Miranda|Dói
-1988|b|sert|João Mineiro & Marciano|Ainda Ontem Chorei de Saudade
+1986|b|rocknac|Os Paralamas do Sucesso|Alagados
+1986|b|rocknac|Rita Lee|Pega Rapaz
+1986|b|rocknac|Legião Urbana|Quase Sem Querer
+1986|b|popbr|Lulu Santos|Um Certo Alguém
+1986|b|mpb|Sandra de Sá|Joga Fora
+1987|b|rocknac|Cazuza|Brasil
+1987|b|rocknac|Legião Urbana|Que País É Este
+1987|b|popbr|Lulu Santos|Toda Forma de Amor
+1987|b|rocknac|Biquini Cavadão|Tédio
+1987|b|mpb|Roberto Carlos|Amigo
+1987|b|rocknac|Os Paralamas do Sucesso|Lanterna dos Afogados
+1987|b|rocknac|Legião Urbana|Faroeste Caboclo
+1987|b|popbr|Marina Lima|Virgem
+1987|b|popbr|Roupa Nova|A Paz
+1987|b|rocknac|RPM|A Cruz e a Espada
+1988|b|rocknac|Cazuza|Faz Parte do Meu Show
+1988|b|rocknac|Cazuza|Ideologia
+1988|b|popbr|Xuxa|Ilariê
+1988|b|popbr|Lulu Santos|A Cura
+1988|b|popbr|Yahoo|Mordida de Amor
+1988|b|rocknac|Titãs|Marvin (Patches)
+1988|b|mpb|Gal Costa|Brasil
+1988|b|popbr|Placa Luminosa|Mais uma Vez
+1988|b|rocknac|Os Paralamas do Sucesso|O Beco
+1988|b|popbr|Ed Motta|Vamos Dançar
+1989|b|mpb|Marisa Monte|Bem Que Se Quis
+1989|b|mpb|Djavan|Oceano
+1989|b|mpb|Tim Maia|Paixão Antiga
 1989|b|sert|Leandro & Leonardo|Entre Tapas e Beijos
-1989|b|sert|Chitãozinho & Xororó|Nuvem de Lágrimas
-1989|b|sert|Chitãozinho & Xororó|No Rancho Fundo
-1989|b|sert|Chrystian & Ralf|Nova York
-1989|b|sert|Chitãozinho & Xororó|Nascemos Pra Cantar
-1989|b|sert|Milionário & José Rico|Sonhei Com Você
-1989|b|sert|Leandro & Leonardo|Solidão
-1989|b|sert|Almir Sater|Rasta Bonito
+1989|b|popbr|Beto Barbosa|Adocica
+1989|b|rocknac|Legião Urbana|Pais e Filhos
+1989|b|rocknac|Cazuza|Burguesia
+1989|b|sert|Wando|Deus Te Proteja de Mim
+1989|b|pag|Zeca Pagodinho|Boêmio Feliz
+1989|b|rocknac|Titãs|Flores
 1990|b|sert|Chitãozinho & Xororó|Evidências
 1990|b|sert|Leandro & Leonardo|Pense em Mim
-1990|b|sert|Chitãozinho & Xororó|Página Virada
-1990|b|sert|Chitãozinho & Xororó|Somos Assim
-1990|b|sert|Almir Sater|Chalana
-1990|b|sert|Matogrosso & Mathias|Ponto de Chegada
-1990|b|sert|Matogrosso & Mathias|Na Hora do Adeus
-1990|b|sert|Gian & Giovani|Nem Dormindo Consigo Te Esquecer
+1990|b|popbr|Kaoma|Lambada
+1990|b|popbr|Xuxa|Lua de Cristal
+1990|b|rocknac|Cássia Eller|Por Enquanto
+1990|b|popbr|Sidney Magal|Me Chama Que Eu Vou
+1990|b|popbr|Roupa Nova|Amo em Silêncio
+1990|b|popbr|José Augusto|Aguenta Coração
+1990|b|popbr|Banda Mel|Prefixo de Verão
+1990|b|rocknac|Barão Vermelho|O Poeta Está Vivo
+1991|b|rocknac|Legião Urbana|Teatro dos Vampiros
 1991|b|sert|Zezé Di Camargo & Luciano|É o Amor
-1991|b|sert|Leandro & Leonardo|Não Olhe Assim
-1991|b|sert|Chitãozinho & Xororó|Cowboy do Asfalto
-1991|b|sert|Chitãozinho & Xororó|Foge de Mim
-1991|b|sert|Zezé Di Camargo & Luciano|Quem Sou Eu Sem Ela
+1991|b|mpb|Marisa Monte|Beija Eu
+1991|b|pag|Raça Negra|Quero Ver Você Chorar
 1991|b|sert|Leandro & Leonardo|Não Aprendi a Dizer Adeus
-1991|b|sert|Leandro & Leonardo|Paz na Cama
-1991|b|sert|Matogrosso & Mathias|Sorte Tem Quem Acredita Nela
-1992|b|sert|Chitãozinho & Xororó|Planeta Azul
-1992|b|sert|Chitãozinho & Xororó|Brincar de Ser Feliz
-1992|b|sert|Leandro & Leonardo|Esta Noite Foi Maravilhosa
-1992|b|sert|Leandro & Leonardo|Temporal de Amor
-1992|b|sert|Zezé Di Camargo & Luciano|Coração Está em Pedaços
-1992|b|sert|Zezé Di Camargo & Luciano|Muda de Vida
-1992|b|sert|Gian & Giovani|Não Dá Pra Te Esquecer
-1992|b|sert|Roberta Miranda|Sol da Minha Vida
-1993|b|sert|Leandro & Leonardo|Mexe Mexe
-1993|b|sert|Zezé Di Camargo & Luciano|Saudade Bandida
-1993|b|sert|Zezé Di Camargo & Luciano|Cama de Capim
-1993|b|sert|João Paulo & Daniel|Só Dá Você na Minha Vida
-1993|b|sert|João Paulo & Daniel|Malícia de Mulher
-1993|b|sert|Chitãozinho & Xororó|Pensando em Minha Amada
-1993|b|sert|Gian & Giovani|Sai Dessa Coração
-1993|b|sert|Zezé Di Camargo & Luciano|Coração na Contra-Mão
-1994|b|sert|Leandro & Leonardo|Dor de Amor Não Tem Jeito
-1994|b|sert|Chitãozinho & Xororó|Vá Pro Inferno Com Seu Amor
-1994|b|sert|Rick & Renner|Mil Vezes Cantarei
-1994|b|sert|Chitãozinho & Xororó|Ela Não Vai Mais Chorar
-1994|b|sert|Zezé Di Camargo & Luciano|Tudo de Novo
-1994|b|sert|Zezé Di Camargo & Luciano|Salva Meu Coração
-1994|b|sert|Zezé Di Camargo & Luciano|Vem Cuidar de Mim
-1994|b|sert|Matogrosso & Mathias|Cabelo Loiro
-1995|b|sert|Leandro & Leonardo|Festa de Rodeio
-1995|b|sert|Leandro & Leonardo|Eu Juro
-1995|b|sert|Zezé Di Camargo & Luciano|Você Vai Ver
-1995|b|sert|Zezé Di Camargo & Luciano|Pão de Mel
-1995|b|sert|Chitãozinho & Xororó|Bailão de Peão
-1995|b|sert|Chitãozinho & Xororó|Um Homem Quando Ama
-1995|b|sert|Gian & Giovani|O Que É Que a Gente Não Faz Por Amor
-1995|b|sert|Bruno & Marrone|Favo de Mel
-1996|b|sert|Zezé Di Camargo & Luciano|No Dia em Que Eu Saí de Casa
-1996|b|sert|Leandro & Leonardo|Doce Mistério
-1996|b|sert|Leandro & Leonardo|Eu Sou Desejo, Você É Paixão
-1996|b|sert|Leandro & Leonardo|Horizonte Azul
-1996|b|sert|Zezé Di Camargo & Luciano|Sem Medo de Ser Feliz
-1996|b|sert|Chitãozinho & Xororó|Feito Eu
-1996|b|sert|Chrystian & Ralf|Minha Gioconda
-1996|b|sert|Guilherme & Santiago|Valeu Esperar
-1997|b|sert|João Paulo & Daniel|Estou Apaixonado
-1997|b|sert|Leandro & Leonardo|Cerveja
-1997|b|sert|João Paulo & Daniel|Te Amo Cada Vez Mais
-1997|b|sert|Rionegro & Solimões|Peão Apaixonado
-1997|b|sert|Chitãozinho & Xororó|É Disso Que o Velho Gosta
-1997|b|sert|Gian & Giovani|Não Vivo Sem Você
-1997|b|sert|Zezé Di Camargo & Luciano|Sorriso Bonito
-1997|b|sert|Bruno & Marrone|Acorrentado em Você
-1998|b|sert|Rick & Renner|Ela É Demais
-1998|b|sert|Leandro & Leonardo|Um Sonhador
-1998|b|sert|Chitãozinho & Xororó|Deixei de Ser Cowboy Por Ela
-1998|b|sert|Gian & Giovani|O Grande Amor da Minha Vida (Convite de Casamento)
-1998|b|sert|Daniel|Adoro Amar Você
+1991|b|pag|Fundo de Quintal|Lucidez
+1991|b|rocknac|Os Paralamas do Sucesso|Tendo a Lua
+1991|b|sert|Chitãozinho & Xororó|Página de Amigos
+1991|b|mpb|Armandinho & Moraes Moreira|Chame Gente
+1991|b|popbr|Fábio Jr.|Lua
+1992|b|mpb|Djavan|Se...
+1992|b|mpb|Adriana Calcanhotto|Esquadros
+1992|b|popbr|Fernanda Abreu|Rio 40 Graus
+1992|b|popbr|Daniela Mercury|O Canto da Cidade
+1992|b|pag|Raça Negra|Cheia de Manias
+1992|b|pag|Raça Negra|Cigana
+1992|b|mpb|Alceu Valença|La Belle de Jour
+1992|b|mpb|Marisa Monte|Ainda Lembro
+1992|b|rocknac|Os Paralamas do Sucesso|Sábado
+1992|b|rapnac|Gabriel o Pensador|Tô Feliz (Matei o Presidente)
+1993|b|mpb|Chico Buarque|Paratodos
+1993|b|rocknac|Legião Urbana|Giz
+1993|b|rocknac|Legião Urbana|Perfeição
+1993|b|rapnac|Gabriel o Pensador|Lôraburra
+1993|b|mpb|Tim Maia|Essa Tal Felicidade
+1993|b|pag|Só Pra Contrariar|Domingo
+1993|b|popbr|Sandy & Junior|Tô Ligado em Você
+1993|b|mpb|Chico Buarque|Futuros Amantes
+1993|b|sert|Zezé Di Camargo & Luciano|Faz Mais uma Vez Comigo
+1993|b|popbr|Cidade Negra|Onde Você Mora?
+1994|b|rocknac|Cássia Eller|Malandragem
+1994|b|rocknac|Cássia Eller|E.C.T.
+1994|b|rocknac|Chico Science & Nação Zumbi|Da Lama ao Caos
+1994|b|rocknac|Skank|Te Ver
+1994|b|pag|Raça Negra|Te Quero Comigo
+1994|b|funk|Cidinho & Doca|Rap da Felicidade
+1994|b|popbr|Latino|Só Você
+1994|b|rapnac|Sistema Negro|Cada Um por Si
+1994|b|mpb|Gilberto Gil|Esotérico
+1994|b|rocknac|Cássia Eller|1º de Julho
+1995|b|rocknac|Mamonas Assassinas|Vira-Vira
+1995|b|rocknac|Mamonas Assassinas|Pelados em Santos
+1995|b|funk|William & Duda|Rap do Borel
+1995|b|pag|Martinho da Vila|Devagar, Devagarinho
+1995|b|rocknac|Raimundos|Eu Quero Ver o Oco
+1995|b|pag|Raça Negra|É Tarde Demais
+1995|b|pag|Zeca Pagodinho|Samba pras Moças
+1995|b|mpb|Zélia Duncan|Catedral
+1995|b|pag|Companhia do Pagode|Na Boquinha da Garrafa
+1995|b|rapnac|Gabriel o Pensador|Pega Ladrão
+1996|b|rocknac|Skank|Garota Nacional
+1996|b|funk|MC Marcinho|Garota Nota 100
+1996|b|pag|É o Tchan|Dança do Bumbum
+1996|b|popbr|Sandy & Junior|Dig-Dig-Joy
+1996|b|sert|João Paulo & Daniel|Estou Apaixonado
+1996|b|rocknac|O Rappa|A Feira
+1996|b|funk|MC Júnior & MC Leonardo|Endereço dos Bailes
+1996|b|mpb|Carlinhos Brown|A Namorada
+1996|b|popbr|Banda Eva|Beleza Rara
+1996|b|popbr|Daniela Mercury|À Primeira Vista
+1997|b|funk|Claudinho & Buchecha|Tempos Modernos
+1997|b|rapnac|Racionais MC's|Diário de um Detento
+1997|b|rapnac|Gabriel o Pensador|Cachimbo da Paz
+1997|b|funk|Claudinho & Buchecha|Quero Te Encontrar
+1997|b|rocknac|Skank|É uma Partida de Futebol
+1997|b|rocknac|Raimundos|Andar na Pedra
+1997|b|pag|Art Popular|Agamamou
+1997|b|popbr|Fernanda Abreu|Um Amor, Um Lugar
+1997|b|rapnac|Racionais MC's|Capítulo 4, Versículo 3
+1997|b|popbr|Banda Eva|Eva
+1998|b|rapnac|Marcelo D2|1967
+1998|b|funk|Claudinho & Buchecha|Só Love
+1998|b|funk|MC Marcinho|Glamurosa
+1998|b|rocknac|Jota Quest|Fácil
+1998|b|rocknac|Skank|Resposta
+1998|b|rocknac|Os Paralamas do Sucesso|Ela Disse Adeus
+1998|b|pag|Só Pra Contrariar|Quando É Amor
 1998|b|sert|Daniel|Declaração de Amor
-1998|b|sert|Rionegro & Solimões|De São Paulo a Belém
-1998|b|sert|Zezé Di Camargo & Luciano|Cada Volta É um Recomeço
-1999|b|sert|Leonardo|Mentira Que Virou Paixão
-1999|b|sert|Daniel|Vou Levando a Vida
-1999|b|sert|Chitãozinho & Xororó|Alô
-1999|b|sert|Chitãozinho & Xororó|Te Esquecer É Impossível
-1999|b|sert|Zezé Di Camargo & Luciano|Dois Corações e Uma História
-1999|b|sert|Matogrosso & Mathias|Pele de Maçã
-1999|b|sert|Bruno & Marrone|Vida Vazia
-1999|b|sert|Rionegro & Solimões|Bate o Pé
+1998|b|popbr|Fat Family|Jeito Sexy
+1998|b|popbr|Cidade Negra|Realidade Virtual
+1999|b|rocknac|Los Hermanos|Anna Júlia
+1999|b|rocknac|Raimundos|Mulher de Fases
+1999|b|pag|Solweto|Farol das Estrelas
+1999|b|rocknac|Charlie Brown Jr.|Zóio de Lula
+1999|b|pag|Os Morenos|Mina de Fé
+1999|b|rocknac|Barão Vermelho|Por Você
+1999|b|pag|Exaltasamba|Me Apaixonei pela Pessoa Errada
+1999|b|sert|Daniel|Pra Falar a Verdade
+1999|b|popbr|Maurício Manieri|Bem Querer
+1999|b|rapnac|Gabriel o Pensador|Cachorrada
+2000|b|rapnac|Sabotage|Um Bom Lugar
+2000|b|funk|MC Beth|Dança da Motinha
+2000|b|funk|Jonathan Costa|Nova Geração
+2000|b|mpb|Marisa Monte|Amor I Love You
+2000|b|rocknac|Capital Inicial|Tudo Que Vai
+2000|b|pag|Harmonia do Samba|Vem Neném
+2000|b|pag|Só Pra Contrariar|Você Virou Saudade
+2000|b|mpb|Adriana Calcanhotto|Devolva-me
+2000|b|rocknac|Nando Reis|Relicário
 2000|b|sert|Leonardo|Deixaria Tudo
-2000|b|sert|Leonardo|Quero Colo
-2000|b|sert|Daniel|Quando o Coração Se Apaixona
-2000|b|sert|Daniel|Seus Beijos
-2000|b|sert|Zezé Di Camargo & Luciano|Da Boca pra Fora
-2000|b|sert|Zezé Di Camargo & Luciano|Amor Selvagem
-2000|b|sert|Bruno & Marrone|Por Um Minuto
-2000|b|sert|Gian & Giovani|A Verdade Veio à Tona
+2001|b|popbr|Kelly Key|Cachorrinho
+2001|b|funk|Bonde do Tigrão|O Baile Todo
+2001|b|funk|Bonde do Tigrão|Cerol na Mão
+2001|b|rapnac|Racionais MC's|A Vida É Desafio
+2001|b|rocknac|Charlie Brown Jr.|Lugar ao Sol
+2001|b|mpb|Ana Carolina|Quem de Nós Dois
 2001|b|sert|Bruno & Marrone|Dormi na Praça
-2001|b|sert|Leonardo|Todas as Coisas do Mundo
-2001|b|sert|Leonardo|Cristal Quebrado
-2001|b|sert|Rick & Renner|Filha
-2001|b|sert|Zezé Di Camargo & Luciano|O Que É Que Eu Faço?
-2001|b|sert|Zezé Di Camargo & Luciano|Dou a Vida Por Um Beijo
-2001|b|sert|Chitãozinho & Xororó|Deslizes
-2001|b|sert|Guilherme & Santiago|Vai Sobrar Mulher
-2002|b|sert|Edson & Hudson|Azul
-2002|b|sert|Leonardo|Te Amo Demais
-2002|b|sert|Leonardo|A Distância
-2002|b|sert|Daniel|Um Homem Apaixonado
-2002|b|sert|Zezé Di Camargo & Luciano|A Ferro e Fogo
-2002|b|sert|Rick & Renner|Só Pensando em Você
-2002|b|sert|Chitãozinho & Xororó|Causa Perdida
-2002|b|sert|Bruno & Marrone|Bijuteria
-2003|b|sert|Zezé Di Camargo & Luciano|Pra Mudar a Minha Vida
-2003|b|sert|Zezé Di Camargo & Luciano|Preciso de Um Tempo
-2003|b|sert|Leonardo|Brincadeira Tem Hora
-2003|b|sert|Leonardo|Tudo Me Lembra Você
-2003|b|sert|Matogrosso & Mathias|Tentei Te Esquecer
-2003|b|sert|Milionário & José Rico|Decida
+2001|b|pag|Os Travessos|Vou Te Procurar
+2001|b|rocknac|Skank|Acima do Sol
+2001|b|rocknac|Frejat|Amor pra Recomeçar
+2002|b|funk|Claudinho & Buchecha|Fico Assim Sem Você
+2002|b|rapnac|Racionais MC's|Da Ponte pra Cá
+2002|b|rapnac|Racionais MC's|Jesus Chorou
+2002|b|rapnac|Racionais MC's|Negro Drama
+2002|b|rocknac|Titãs|Epitáfio
+2002|b|pag|Zeca Pagodinho|Deixa a Vida Me Levar
+2002|b|pag|Grupo Revelação|Grades do Coração
+2002|b|popbr|Rouge|Ragatanga
+2002|b|mpb|Tribalistas|Já Sei Namorar
+2002|b|rocknac|Capital Inicial|À Sua Maneira
+2003|b|funk|Bola de Fogo|Atoladinha
+2003|b|rocknac|Skank|Dois Rios
+2003|b|rocknac|CPM 22|Dias Atrás
+2003|b|rocknac|Jota Quest|Só Hoje
+2003|b|pag|Só Pra Contrariar|Minha Fantasia
+2003|b|rocknac|Pitty|Equalize
+2003|b|rocknac|Charlie Brown Jr.|Só por uma Noite
 2003|b|sert|Bruno & Marrone|Ligação Urbana
-2003|b|sert|Chitãozinho & Xororó|Frete
-2004|b|sert|Chitãozinho & Xororó|Sinônimos
-2004|b|sert|Chitãozinho & Xororó|Aqui o Sistema É Bruto
-2004|b|sert|Bruno & Marrone|Inevitável
-2004|b|sert|Zezé Di Camargo & Luciano|Eu Amo
-2004|b|sert|Daniel|Jogado na Rua
-2004|b|sert|Daniel|Os Amantes
-2004|b|sert|Guilherme & Santiago|Chovendo Estrelas
-2004|b|sert|Edson & Hudson|Porta-Retrato
-2005|b|sert|César Menotti & Fabiano|Leilão
-2005|b|sert|César Menotti & Fabiano|Caso Marcado
+2003|b|popbr|Babado Novo|Cai Fora
+2003|b|rapnac|Marcelo D2|A Maldição do Samba
+2004|b|funk|Tati Quebra Barraco|Dako é Bom
+2004|b|popbr|Latino|Festa no Apê
+2004|b|rocknac|Skank|Vou Deixar
+2004|b|rocknac|Titãs|Enquanto Houver Sol
+2004|b|pag|Grupo Revelação|Talvez
+2004|b|rapnac|Helião & Negra Li|Exército do Rap
+2004|b|rocknac|Pitty|Teto de Vidro
+2004|b|sert|Leonardo|Fantasias
+2004|b|rocknac|LS Jack|Amanhã Não Se Sabe
+2004|b|popbr|Felipe Dylon|Musa do Verão
+2005|b|rocknac|CPM 22|Um Minuto para o Fim do Mundo
+2005|b|rocknac|Skank|Vamos Fugir
+2005|b|mpb|Ana Carolina & Seu Jorge|É Isso Aí
+2005|b|rocknac|NX Zero|Além de Mim
+2005|b|popbr|Ivete Sangalo|Céu da Boca
 2005|b|sert|Zezé Di Camargo & Luciano|Fui Eu
-2005|b|sert|Daniel|Te Amo Cada Vez Mais
 2005|b|sert|Bruno & Marrone|Choram as Rosas
-2005|b|sert|Bruno & Marrone|Quer Casar Comigo?
-2005|b|sert|Edson & Hudson|Galera Coração
-2005|b|sert|Guilherme & Santiago|É pra Sempre Te Amar
-2006|b|sert|Bruno & Marrone|Por Um Gole a Mais
-2006|b|sert|Bruno & Marrone|Recaída
-2006|b|sert|Chitãozinho & Xororó|Vida Marvada
-2006|b|sert|Eduardo Costa|Coração Aberto
-2006|b|sert|Zezé Di Camargo & Luciano|Diz Pro Meu Olhar
-2006|b|sert|César Menotti & Fabiano|Como Um Anjo
-2006|b|sert|Leonardo|Lembranças
-2006|b|sert|Daniel|Quem Diria Hein!?
-2007|b|sert|Victor & Leo|Fada
-2007|b|sert|Victor & Leo|Vida Boa
-2007|b|sert|Bruno & Marrone|Pra Não Morrer de Amor
-2007|b|sert|Leonardo|Idas e Voltas
-2007|b|sert|Jorge & Mateus|Querendo Te Amar
-2007|b|sert|César Menotti & Fabiano|Caso Por Acaso
-2007|b|sert|Edson & Hudson|Foi Deus
-2007|b|sert|Zezé Di Camargo & Luciano|Olha Eu Aí
+2005|b|rocknac|Pitty|Memórias
+2005|b|popbr|Kelly Key|Barbie Girl
+2005|b|pag|Grupo Revelação|Compasso do Amor
+2006|b|funk|Mr. Catra|Adultério
+2006|b|popbr|Edu Ribeiro|Me Namora
+2006|b|funk|MC Leozinho|Ela Só Pensa em Beijar
+2006|b|popbr|Perlla|Tremendo Vacilão
+2006|b|rocknac|Jota Quest|O Sol
+2006|b|rapnac|Negra Li|Você Vai Estar na Minha
+2006|b|pag|Sorriso Maroto|Ainda Gosto de Você
+2006|b|pag|Grupo Revelação|Deixa Acontecer
+2006|b|sert|Bruno & Marrone|Por Te Amar Demais
+2006|b|popbr|Wanessa Camargo|Não Resisto a Nós Dois
+2007|b|rocknac|NX Zero|Razões e Emoções
+2007|b|mpb|Seu Jorge|Mina do Condomínio
+2007|b|pag|Exaltasamba|Livre pra Voar
+2007|b|mpb|Seu Jorge|Burguesinha
+2007|b|sert|César Menotti & Fabiano|Leilão
+2007|b|rocknac|Pitty|Na Sua Estante
+2007|b|funk|MC Créu|Dança do Créu
+2007|b|rocknac|Tihuana|Tropa de Elite
+2007|b|mpb|Ana Carolina|Rosas
+2007|b|pag|Sorriso Maroto|Não Tem Perdão
 2008|b|sert|Victor & Leo|Borboletas
-2008|b|sert|Victor & Leo|Deus e Eu no Sertão
-2008|b|sert|Victor & Leo|Amigo Apaixonado
-2008|b|sert|Jorge & Mateus|Castigo
-2008|b|sert|Jorge & Mateus|De Tanto Te Querer
-2008|b|sert|César Menotti & Fabiano|Ciumenta
-2008|b|sert|Leonardo|A Fila Anda
-2008|b|sert|Daniel|Difícil Não Falar de Amor
-2009|b|sert|João Bosco & Vinícius|Chora, Me Liga
+2008|b|rocknac|Skank|Ainda Gosto Dela
+2008|b|popbr|Latino|Selinho na Boca
+2008|b|rocknac|CPM 22|Nossa Música
+2008|b|pag|Alexandre Pires|Pode Chorar
+2008|b|funk|Mc Buiu|Aquecimento das Panteras
+2008|b|pag|Grupo Revelação|Aventureiro
+2008|b|rapnac|Marcelo D2|Desabafo
+2008|b|pag|Pixote|Insegurança
+2008|b|pag|Belo|Pra Ver o Sol Brilhar
+2009|b|funk|Os Hawaianos|É o Pente
 2009|b|sert|Luan Santana|Meteoro
-2009|b|sert|Jorge & Mateus|Pode Chorar
-2009|b|sert|Paula Fernandes|Pássaro de Fogo
-2009|b|sert|Victor & Leo|Nada Normal
-2009|b|sert|Luan Santana|Tô de Cara
-2009|b|sert|Michel Teló|Ei, Psiu! Beijo Me Liga
-2009|b|sert|Jorge & Mateus|O Mundo É Tão Pequeno
+2009|b|sert|João Bosco & Vinícius|Chora, Me Liga
+2009|b|rocknac|Skank|Sutilmente
+2009|b|pag|Exaltasamba|Abandonado
+2009|b|rocknac|NX Zero|Cartas pra Você
+2009|b|rapnac|Filipe Ret|Asfalto do Catete
+2009|b|funk|Valesca Popozuda|Bebida Que Pisca
+2009|b|pag|Sorriso Maroto|E Agora Nós?
+2009|b|popbr|Wanessa|Não Me Leve a Mal
+2010|b|pag|Exaltasamba|Tá Vendo Aquela Lua
 2010|b|sert|Luan Santana|Você Não Sabe o Que É Amor
 2010|b|sert|Michel Teló|Fugidinha
-2010|b|sert|Fernando & Sorocaba|Paga Pau
+2010|b|rocknac|Charlie Brown Jr.|Só os Loucos Sabem
+2010|b|sert|Paula Fernandes|Pássaro de Fogo
+2010|b|popbr|Parangolé|Rebolation
+2010|b|funk|Avassaladores|Sou Foda
+2010|b|rapnac|Emicida|Triunfo
 2010|b|sert|Jorge & Mateus|Amo Noite e Dia
 2010|b|sert|Paula Fernandes|Pra Você
-2010|b|sert|Luan Santana|Adrenalina
-2010|b|sert|Victor & Leo|Boa Sorte Pra Você
-2010|b|sert|Gusttavo Lima feat. Jorge & Mateus|Inventor dos Amores
 2011|b|sert|Michel Teló|Ai Se Eu Te Pego
 2011|b|sert|Gusttavo Lima|Balada (Tchê Tcherere Tchê Tchê)
 2011|b|sert|Luan Santana|Amar Não É Pecado
-2011|b|sert|Luan Santana feat. Ivete Sangalo|Química do Amor
-2011|b|sert|Michel Teló|Humilde Residência
-2011|b|sert|Jorge & Mateus|Seu Astral
-2011|b|sert|Victor & Leo|Água de Oceano
-2011|b|sert|Paula Fernandes feat. Victor & Leo|Não Precisa
-2012|b|sert|Gusttavo Lima|Gatinha Assanhada
+2011|b|sert|Luan Santana|Um Beijo
+2011|b|popbr|Leva Noiz|Liga da Justiça
+2011|b|pag|Reginho|Minha Mulher Não Deixa Não
+2011|b|rocknac|Restart|Pra Você Lembrar
+2011|b|rapnac|Criolo|Não Existe Amor em SP
+2011|b|pag|Exaltasamba|Viver Sem Ti
+2011|b|funk|MC Guimê|Tá Patrão
 2012|b|sert|Munhoz & Mariano|Camaro Amarelo
-2012|b|sert|Luan Santana|Você de Mim Não Sai
-2012|b|sert|Michel Teló|Bara Bará Bere Berê
-2012|b|sert|Gusttavo Lima|Fazer Beber
-2012|b|sert|Jorge & Mateus|Duas Metades
-2012|b|sert|Thaeme & Thiago|Ai Que Dó
-2012|b|sert|Jorge & Mateus|A Hora É Agora
+2012|b|sert|João Lucas & Marcelo|Eu Quero Tchu, Eu Quero Tchá
+2012|b|sert|Gusttavo Lima|Gatinha Assanhada
+2012|b|pag|Sorriso Maroto|Assim Você Mata o Papai
+2012|b|pag|Thiaguinho|Sou o Cara pra Você
+2012|b|popbr|Gaby Amarantos|Ex Mai Love
+2012|b|funk|MC Guimê|Plaquê de 100
+2012|b|funk|Naldo|Amor de Chocolate
+2012|b|popbr|Anitta|Menina Má
+2012|b|pag|Thiaguinho|Ousadia e Alegria
+2013|b|popbr|Anitta|Show das Poderosas
+2013|b|popbr|Anitta|Não Para
+2013|b|popbr|Pollo|Vagalumes
 2013|b|sert|Luan Santana|Te Esperando
-2013|b|sert|Jorge & Mateus|Logo Eu
-2013|b|sert|Henrique & Diego|Suíte 14
-2013|b|sert|Luan Santana|Garotas Não Merecem Chorar
-2013|b|sert|Henrique & Juliano|Recaídas
-2013|b|sert|Gusttavo Lima|Diz Pra Mim
-2013|b|sert|Michel Teló|Amiga da Minha Irmã
-2013|b|sert|Matheus & Kauan|Mundo Paralelo
-2014|b|sert|Lucas Lucco|Mozão
-2014|b|sert|Cristiano Araújo|Hoje Eu Tô Terrível
+2013|b|sert|Cristiano Araújo|Caso Indefinido
+2013|b|funk|Valesca Popozuda|Beijinho no Ombro
+2013|b|funk|MC Federado e os Leleks|Passinho do Volante (Ah Lelek Lek Lek)
+2013|b|pag|Péricles|Depois da Briga
+2013|b|popbr|Ivete Sangalo|Dançando
+2013|b|pag|Péricles|Se Eu Largar o Freio
+2014|b|funk|MC Guimê|País do Futebol
+2014|b|sert|Luan Santana|Cê Topa
 2014|b|sert|Marcos & Belutti|Domingo de Manhã
-2014|b|sert|Henrique & Juliano|Até Você Voltar
-2014|b|sert|Luan Santana|Cê Topa?
-2014|b|sert|Jorge & Mateus|Calma
+2014|b|funk|Ludmilla|Hoje
+2014|b|pag|Thiaguinho|Caraca, Muleke!
+2014|b|sert|Gusttavo Lima|Fui Fiel
+2014|b|popbr|Anitta|Ritmo Perfeito
+2014|b|funk|Ludmilla|Te Ensinei Certin
+2014|b|popbr|Psirico|Lepo Lepo
 2014|b|sert|Cristiano Araújo|Cê Que Sabe
-2014|b|sert|Bruno & Marrone|Agora
-2015|b|sert|Matheus & Kauan|Que Sorte a Nossa
-2015|b|sert|Jorge & Mateus|Os Anjos Cantam
-2015|b|sert|Henrique & Juliano|Cuida Bem Dela
 2015|b|sert|Luan Santana|Escreve Aí
-2015|b|sert|Marília Mendonça|Sentimento Louco
-2015|b|sert|Matheus & Kauan|A Rosa e o Beija-Flor
-2015|b|sert|Victor & Leo|10 Minutos Longe de Você
+2015|b|sert|Henrique & Diego|Suíte 14
+2015|b|sert|Marcos & Belutti|Aquele 1%
+2015|b|funk|MC João|Baile de Favela
+2015|b|popbr|Anitta|Bang
+2015|b|mpb|Tiago Iorc|Amei Te Ver
+2015|b|popbr|Banda Vingadora|Paredão Metralhadora
 2015|b|sert|Henrique & Juliano feat. Marília Mendonça|Impasse
+2015|b|sert|Matheus & Kauan|A Rosa e o Beija-Flor
+2015|b|sert|Wesley Safadão|Camarote
 2016|b|sert|Marília Mendonça|Infiel
-2016|b|sert|Maiara & Maraisa|10%
-2016|b|sert|Henrique & Juliano|Na Hora da Raiva
-2016|b|sert|Jorge & Mateus|Sosseguei
-2016|b|sert|Maiara & Maraisa|Medo Bobo
-2016|b|sert|Marília Mendonça|Eu Sei de Cor
+2016|b|sert|Naiara Azevedo|50 Reais
+2016|b|funk|Dennis DJ feat. MC Nandinho & MC Nego Bam|Malandramente
+2016|b|funk|MC G15|Deu Onda
+2016|b|mpb|Ana Vilela|Trem-Bala
 2016|b|sert|Henrique & Juliano feat. Marília Mendonça|Flor e o Beija-Flor
-2016|b|sert|Zé Neto & Cristiano|Seu Polícia
-2017|b|sert|Simone & Simaria feat. Anitta|Loka
+2016|b|sert|Jorge & Mateus|Sosseguei
+2016|b|funk|MC Zaac & Jerry|Bumbum Granada
+2016|b|funk|MC Zaac & Jerry Smith|Vai Embrazando
+2016|b|pag|Thiaguinho|Cancun
 2017|b|sert|Henrique & Juliano|Vidinha de Balada
 2017|b|sert|Marília Mendonça|Amante Não Tem Lar
-2017|b|sert|Maiara & Maraisa|Sorte Que Cê Beija Bem
-2017|b|sert|Marília Mendonça|De Quem É a Culpa?
-2017|b|sert|Luan Santana|Acordando o Prédio
-2017|b|sert|Simone & Simaria|Regime Fechado
-2017|b|sert|Henrique & Juliano|Aquela Pessoa
-2018|b|sert|Gusttavo Lima|Apelido Carinhoso
-2018|b|sert|Zé Neto & Cristiano|Notificação Preferida
-2018|b|sert|Marília Mendonça|Ciumeira
-2018|b|sert|Luan Santana feat. Jorge & Mateus|Sofazinho
-2018|b|sert|Matheus & Kauan|Tô Com Moral No Céu
-2018|b|sert|Maiara & Maraisa|Quem Ensinou Fui Eu
-2018|b|sert|Gusttavo Lima|Zé da Recaída
-2018|b|sert|Marília Mendonça|Ausência
-2019|b|sert|Marília Mendonça|Supera
-2019|b|sert|Zé Neto & Cristiano|Largado às Traças
-2019|b|sert|Jorge & Mateus|Propaganda
-2019|b|sert|Matheus & Kauan feat. Marília Mendonça|Vou Ter Que Superar
-2019|b|sert|Gusttavo Lima|Cem Mil
-2019|b|sert|Luan Santana feat. MC Kekel|Vingança
-2019|b|sert|Marília Mendonça|Bem Pior Que Eu
-2019|b|sert|João Gustavo & Murilo|Lençol Dobrado
-2020|b|sert|Marília Mendonça|Todo Mundo Vai Sofrer
-2020|b|sert|Henrique & Juliano|Liberdade Provisória
-2020|b|sert|Zé Neto & Cristiano|Bebi Minha Bicicleta
-2020|b|sert|Marília Mendonça|Graveto
-2020|b|sert|Jorge & Mateus|Lance Individual
-2020|b|sert|Gusttavo Lima|A Gente Fez Amor
-2020|b|sert|Marília Mendonça & Maiara & Maraisa|Quero Você do Jeito Que Quiser
-2020|b|sert|Matheus & Kauan|Litrão
-2021|b|sert|Marília Mendonça & Maiara & Maraisa|Esqueça-me Se For Capaz
-2021|b|sert|Gusttavo Lima|Desejo Imortal
-2021|b|sert|Israel & Rodolffo|Batom de Cereja
-2021|b|sert|Henrique & Juliano|Arranhão
-2021|b|sert|Marília Mendonça|Troca de Calçada
-2021|b|sert|Luan Santana|Morena
-2021|b|sert|Simone & Simaria feat. Zé Felipe|Vontade de Morder
-2021|b|sert|Jorge & Mateus|Molhando o Volante
-2022|b|sert|Ana Castela, Melody & DJ Chris no Beat|Pipoco
-2022|b|sert|Marília Mendonça|Leão
-2022|b|sert|Hugo & Guilherme feat. Marília Mendonça|Mal Feito
-2022|b|sert|Israel & Rodolffo feat. Ana Castela|Bombonzinho
-2022|b|sert|Gustavo Mioto feat. Mari Fernandez|Eu Gosto Assim
-2022|b|sert|Ana Castela|Boiadeira
-2022|b|sert|Luan Santana|Abalo Emocional
-2022|b|sert|Gusttavo Lima|Bloqueado
-2023|b|sert|Ana Castela|Nosso Quadro
-2023|b|sert|Simone Mendes|Erro Gostoso
-2023|b|sert|Gusttavo Lima|Canudinho
-2023|b|sert|Zé Neto & Cristiano|Oi Balde
-2023|b|sert|Guilherme & Benuto feat. Simone Mendes|Manda um Oi
-2023|b|sert|Ana Castela|Solteiro Forçado
-2023|b|sert|Henrique & Juliano|Traumatizei
-2023|b|sert|Clayton & Romário feat. Luan Santana|Namorando ou Não
-2024|b|sert|Henrique & Juliano|Última Saudade
-2024|b|sert|Felipe & Rodrigo|Gosta de Rua
-2024|b|sert|Lauana Prado|Escrito nas Estrelas
-2024|b|sert|Gusttavo Lima feat. Bruno & Marrone|Relação Errada
-2024|b|sert|Simone Mendes|Dois Tristes
-2024|b|sert|Murilo Huff|Anestesiado
-2024|b|sert|Hugo & Guilherme|Vazou na Braquiara
-2024|b|sert|Manu & Simone Mendes|Daqui Pra Sempre
-
-1983|b|popbr|Ritchie|Menina Veneno
-1983|b|popbr|Ritchie|A Vida Tem Dessas Coisas
-1983|b|popbr|Lulu Santos|Como uma Onda
-1983|b|popbr|A Turma do Balão Mágico|Superfantástico
-1984|b|popbr|Roupa Nova|Whisky a Go-Go
-1984|b|popbr|Marina Lima|Fullgás
-1984|b|popbr|Biafra|Sonho de Ícaro
-1984|b|popbr|Lulu Santos|O Último Romântico
-1985|b|popbr|Roupa Nova|Dona
-1985|b|popbr|Roupa Nova|Linda Demais
-1985|b|popbr|Trem da Alegria|Uni, Duni, Tê
-1985|b|popbr|Metrô|Beat Acelerado
-1986|b|popbr|Xuxa|Doce Mel (Bom Estar com Você)
-1986|b|popbr|Xuxa|Quem Qué Pão?
-1986|b|popbr|Trem da Alegria|He-Man
-1986|b|popbr|Marina Lima|Pra Começar
-1987|b|popbr|Rosana|O Amor e o Poder
-1987|b|popbr|Marina Lima|Virgem
-1987|b|popbr|Roupa Nova|Volta pra Mim
-1987|b|popbr|Trem da Alegria|Thundercats
-1988|b|popbr|Xuxa|Ilariê
-1988|b|popbr|Xuxa|Brincar de Índio
-1988|b|popbr|Lulu Santos|Toda Forma de Amor
-1988|b|popbr|Angélica|Vou de Táxi
-1989|b|popbr|Xuxa|Tindolelê
-1989|b|popbr|Marina Lima|À Francesa
-1989|b|popbr|Polegar|Dá pra Mim
-1989|b|popbr|Trem da Alegria|Pula Corda
-1990|b|popbr|Xuxa|Lua de Cristal
-1990|b|popbr|Roupa Nova|Coração Pirata
-1990|b|popbr|Fernanda Abreu|A Noite
-1990|b|popbr|Sidney Magal|Me Chama Que Eu Vou
-1991|b|popbr|Sandy & Junior|Aniversário do Tatu
-1991|b|popbr|Sandy & Junior|Maria Chiquinha
-1991|b|popbr|Xuxa|Dança do Coco
-1991|b|popbr|Trem da Alegria|Tartaruga Ninja
-1992|b|popbr|Fernanda Abreu|Rio 40 Graus
-1992|b|popbr|Sandy & Junior|A Resposta da Mariquinha
-1992|b|popbr|Sandy & Junior|Sábado à Noite
-1992|b|popbr|Xuxa|A Vida É uma Festa
-1993|b|popbr|Sandy & Junior|Splish Splash
-1993|b|popbr|Sandy & Junior|Primeiro Amor
-1993|b|popbr|Roupa Nova|De Volta ao Começo
-1993|b|popbr|Sandy & Junior|Tô Ligado em Você
-1994|b|popbr|Roupa Nova|A Viagem
-1994|b|popbr|Latino|Só Você
-1994|b|popbr|Latino|Me Leva
-1994|b|popbr|Xuxa|É de Chocolate
-1995|b|popbr|Sandy & Junior|Vai Ter que Rebolar
-1995|b|popbr|Sandy & Junior|Sonho Real
-1995|b|popbr|Fernanda Abreu|Veneno da Lata
-1995|b|popbr|Fernanda Abreu|Garota Sangue Bom
-1996|b|popbr|Sandy & Junior|Dig-Dig-Joy
-1996|b|popbr|Sandy & Junior|Não Ter
-1996|b|popbr|Cidade Negra|Onde Você Mora?
-1996|b|popbr|Xuxa|Tô de Bem com a Vida
-1997|b|popbr|Sandy & Junior|Inesquecível
-1997|b|popbr|Sandy & Junior|Eu Acho que Pirei
-1997|b|popbr|Xuxa|Libera Geral
-1997|b|popbr|Fernanda Abreu|Um Amor, Um Lugar
-1998|b|popbr|Sandy & Junior & Toquinho|Era Uma Vez
-1998|b|popbr|Fat Family|Jeito Sexy
-1998|b|popbr|Paula Toller|Oito Anos
-1998|b|popbr|Xuxa|Pelotão da Xuxa
-1999|b|popbr|Sandy & Junior|As Quatro Estações
-1999|b|popbr|Sandy & Junior|Imortal
-1999|b|popbr|Sandy & Junior|Aprender a Amar
-1999|b|popbr|Roupa Nova|Bem Maior
-2000|b|popbr|Sandy & Junior|Vamô Pulá!
-2000|b|popbr|KLB|A Dor Desse Amor
-2000|b|popbr|KLB|Ela Não Está Aqui
-2000|b|popbr|Wanessa Camargo|O Amor Não Deixa
-2001|b|popbr|Kelly Key|Baba
-2001|b|popbr|Kelly Key|Cachorrinho
-2001|b|popbr|Wanessa Camargo|Apaixonada por Você
-2001|b|popbr|KLB|Minha Timidez
-2002|b|popbr|Rouge|Ragatanga
-2002|b|popbr|Sandy & Junior|Quando Você Passa (Turu Turu)
-2002|b|popbr|Sandy & Junior|Love Never Fails
-2002|b|popbr|Wanessa Camargo|Um Dia... Meu Primeiro Amor
-2003|b|popbr|Luka|Tô Nem Aí
-2003|b|popbr|Rouge|Um Anjo Veio Me Falar
-2003|b|popbr|Felipe Dylon|Musa do Verão
-2003|b|popbr|Kelly Key|Adoleta
-2004|b|popbr|Latino|Festa no Apê
-2004|b|popbr|Sandy & Junior|Desperdiçou
-2004|b|popbr|Luka|Porta Aberta
-2004|b|popbr|Danni Carlos|Coisas Que Eu Sei
-2005|b|popbr|Wanessa Camargo|Amor, Amor
-2005|b|popbr|Wanessa Camargo|Não Resisto a Nós Dois
-2005|b|popbr|Kelly Key|Barbie Girl
-2005|b|popbr|KLB|Um Anjo
-2006|b|popbr|Sandy & Junior|Estranho Jeito de Amar
-2006|b|popbr|Sandy & Junior|Discutível Perfeição
-2006|b|popbr|Kelly Key|Pegue e Puxe
-2006|b|popbr|Latino|Renata
-2007|b|popbr|Sandy & Junior|Abri os Olhos
-2007|b|popbr|Wanessa Camargo|Não Tô Pronta pra Perdoar
-2007|b|popbr|Kelly Key|Você É o Cara
-2007|b|popbr|KLB|Todo Azul do Mar
-2008|b|popbr|Wanessa Camargo|Me Abrace
-2008|b|popbr|Latino|Amigo Fura-Olho
-2008|b|popbr|Latino|Selinho na Boca
-2008|b|popbr|Kelly Key|Super Poderosa
-2009|b|popbr|Wanessa|Não Me Leve a Mal
-2009|b|popbr|Cine|Garota Radical
-2009|b|popbr|Wanessa feat. Ja Rule|Fly
-2009|b|popbr|Cine|Se Você Quiser
-2010|b|popbr|Restart|Pra Você Lembrar
-2010|b|popbr|Cine|As Cores
-2010|b|popbr|Sandy|Pés Cansados
-2010|b|popbr|Manu Gavassi|Garoto Errado
-2011|b|popbr|Restart|Menina Estranha
-2011|b|popbr|Manu Gavassi|Planos Impossíveis
-2011|b|popbr|Wanessa|DNA
-2011|b|popbr|Wanessa|Sticky Dough
-2012|b|popbr|Anitta|Meiga e Abusada
-2012|b|popbr|Anitta|Menina Má
-2012|b|popbr|Gaby Amarantos|Ex Mai Love
-2012|b|popbr|As Empreguetes|Vida de Empreguete
-2013|b|popbr|Anitta|Show das Poderosas
-2013|b|popbr|Anitta|Zen
-2013|b|popbr|Ivete Sangalo|Tempo de Alegria
-2013|b|popbr|Sandy|Aquela dos 30
-2014|b|popbr|Anitta|Na Batida
-2014|b|popbr|Anitta|Ritmo Perfeito
-2014|b|popbr|Anitta|Blá Blá Blá
-2014|b|popbr|Manu Gavassi|Esse Amor Tão Errado
-2015|b|popbr|Anitta|Bang
-2015|b|popbr|Anitta|Deixa Ele Sofrer
-2015|b|popbr|Lexa|Posso Ser
-2015|b|popbr|Manu Gavassi|Camiseta
-2016|b|popbr|Anitta feat. Maluma|Sim ou Não
-2016|b|popbr|Sandy feat. Tiago Iorc|Me Espera
-2016|b|popbr|Pabllo Vittar|Open Bar
-2016|b|popbr|Iza|Quem Sabe Sou Eu
-2017|b|popbr|Pabllo Vittar|K.O.
-2017|b|popbr|Vitor Kley|O Sol
 2017|b|popbr|Anitta|Paradinha
-2017|b|popbr|Pabllo Vittar|Corpo Sensual
-2018|b|popbr|Anitta|Vai Malandra
-2018|b|popbr|Melim|Ouvi Dizer
-2018|b|popbr|Iza|Dona de Mim
-2018|b|popbr|Iza feat. Marcelo Falcão|Pesadão
-2019|b|popbr|Anitta feat. Marília Mendonça|Some Que Ele Vem Atrás
-2019|b|popbr|Luísa Sonza & Pabllo Vittar|Garupa
-2019|b|popbr|Anitta & Melim|Meu Mel
-2019|b|popbr|Anitta, Lexa & Luísa Sonza feat. MC Rebecca|Combatchy
-2020|b|popbr|Giulia Be|Menina Solta
-2020|b|popbr|Vitor Kley & Samuel Rosa|A Tal Canção pra Lua
-2020|b|popbr|Luísa Sonza, Pabllo Vittar & Anitta|Modo Turbo
-2020|b|popbr|Pabllo Vittar|Amor de Que
-2021|b|popbr|Luísa Sonza|Penhasco
-2021|b|popbr|Marina Sena|Por Supuesto
-2021|b|popbr|Gloria Groove|Bonekinha
-2021|b|popbr|Anitta|Girl from Rio
-2022|b|popbr|Anitta|Envolver
-2022|b|popbr|Anitta|Boys Don't Cry
-2022|b|popbr|Gloria Groove|Vermelho
-2022|b|popbr|Gloria Groove|A Queda
-2022|b|popbr|Jão|Idiota
-2022|b|popbr|Luísa Sonza|Cachorrinhas
-2022|b|popbr|Jovem Dionisio|Acorda Pedrinho
-2022|b|popbr|Iza|Fé
-2023|b|popbr|Luísa Sonza|Chico
-2023|b|popbr|Jão & Anitta|Pilantra
-2023|b|popbr|Jão|Me Lambe
-2023|b|popbr|Iza & MC Carol|Fé nas Maluca
-2023|b|popbr|Pabllo Vittar & Gloria Groove|Ameianoite
-2023|b|popbr|Marina Sena|Tudo pra Amar Você
-2023|b|popbr|Luísa Sonza|Campo de Morango
-2023|b|popbr|Ludmilla|Sintomas de Prazer
-
-1980|b|mpb|Djavan|Meu Bem Querer
-1980|b|mpb|Chico Buarque|Bye Bye, Brasil
-1980|b|mpb|Ivan Lins|Novo Tempo
-1980|b|mpb|Fagner|Noturno
-1980|b|mpb|Elis Regina|Aprendendo a Jogar
-1980|b|mpb|Oswaldo Montenegro|Bandolins
-1980|b|mpb|Baby Consuelo|Menino do Rio
-1980|b|mpb|Roberto Carlos|Cama e Mesa
-1981|b|mpb|Caetano Veloso|Rapte-me Camaleoa
-1981|b|mpb|Gilberto Gil|Palco
-1981|b|mpb|Djavan|Seduzir
-1981|b|mpb|Gilberto Gil|A Gente Precisa Ver o Luar
-1981|b|mpb|Gal Costa|Festa do Interior
-1981|b|mpb|Gal Costa|Meu Bem, Meu Mal
-1981|b|mpb|Ney Matogrosso|Homem com H
-1981|b|mpb|Roberto Carlos|Emoções
-1982|b|mpb|Gilberto Gil|Drão
-1982|b|mpb|Gilberto Gil|Andar com Fé
-1982|b|mpb|Djavan|Sina
-1982|b|mpb|Djavan|Samurai
-1982|b|mpb|Caetano Veloso|Queixa
-1982|b|mpb|Gal Costa|Azul
-1982|b|mpb|Sandra de Sá|Olhos Coloridos
-1982|b|mpb|Alceu Valença|Tropicana (Morena Tropicana)
-1983|b|mpb|Tim Maia|Me Dê Motivo
-1983|b|mpb|Tim Maia|O Descobridor dos Sete Mares
-1983|b|mpb|Toquinho|Aquarela
-1983|b|mpb|Alceu Valença|Anunciação
-1984|b|mpb|Djavan|Lilás
-1984|b|mpb|Gilberto Gil|Vamos Fugir
-1984|b|mpb|Gal Costa|Chuva de Prata
-1984|b|mpb|Milton Nascimento|Coração de Estudante
-1985|b|mpb|Gal Costa & Tim Maia|Um Dia de Domingo
-1985|b|mpb|Elba Ramalho|De Volta pro Aconchego
-1985|b|mpb|Guilherme Arantes|Cheia de Charme
-1985|b|mpb|Tetê Espíndola|Escrito nas Estrelas
-1986|b|mpb|Tim Maia|Do Leme ao Pontal
-1986|b|mpb|Caetano Veloso|Totalmente Demais
-1986|b|mpb|Zizi Possi|Perigo
-1986|b|mpb|Ivan Lins|Vitoriosa
-1987|b|mpb|Caetano Veloso|O Ciúme
-1987|b|mpb|Caetano Veloso|Eu Sou Neguinha?
-1987|b|mpb|Chico Buarque|Todo o Sentimento
-1987|b|mpb|Djavan|Me Leve
-1988|b|mpb|Gal Costa|Brasil
-1988|b|mpb|Sandra de Sá|Bye Bye Tristeza
-1988|b|mpb|Emílio Santiago|Saigon
-1988|b|mpb|Ed Motta & Conexão Japeri|Manuel
-1989|b|mpb|Djavan|Oceano
-1989|b|mpb|Marisa Monte|Bem Que Se Quis
-1989|b|mpb|Fafá de Belém|Coração do Agreste
-1989|b|mpb|Marisa Monte|Comida
-1990|b|mpb|Jorge Ben Jor|W/Brasil (Chama o Síndico)
-1990|b|mpb|Adriana Calcanhotto|Naquela Estação
-1990|b|mpb|Gal Costa|Nua Ideia (Leila XII)
-1990|b|mpb|Ed Motta|Vamos Dançar
-1991|b|mpb|Marisa Monte|Beija Eu
-1991|b|mpb|Marisa Monte & Ed Motta|Ainda Lembro
-1991|b|mpb|Fagner|Borbulhas de Amor
-1991|b|mpb|Caetano Veloso|Fora da Ordem
-1992|b|mpb|Djavan|Se...
-1992|b|mpb|Djavan|Linha do Equador
-1992|b|mpb|Adriana Calcanhotto|Mentiras
-1992|b|mpb|Adriana Calcanhotto|Esquadros
-1993|b|mpb|Caetano Veloso & Gilberto Gil|Haiti
-1993|b|mpb|Caetano Veloso & Gilberto Gil|Desde Que o Samba É Samba
-1993|b|mpb|Chico Buarque|Paratodos
-1993|b|mpb|Chico Buarque|Futuros Amantes
-1994|b|mpb|Marisa Monte|Segue o Seco
-1994|b|mpb|Marisa Monte|Na Estrada
-1994|b|mpb|Zélia Duncan|Nos Lençóis Desse Reggae
-1994|b|mpb|Gilberto Gil|Esotérico
-1995|b|mpb|Chico César|Mama África
-1995|b|mpb|Simone|Então É Natal
-1995|b|mpb|Marisa Monte|Ao Meu Redor
-1995|b|mpb|Caetano Veloso|Cucurrucucú Paloma
-1996|b|mpb|Zélia Duncan|Catedral
-1996|b|mpb|Djavan|Nem um Dia
-1996|b|mpb|Chico César|À Primeira Vista
-1996|b|mpb|Carlinhos Brown|A Namorada
-1997|b|mpb|Caetano Veloso|Não Enche
-1997|b|mpb|Zeca Baleiro|Salão de Beleza
-1997|b|mpb|Lenine|Hoje Eu Quero Sair Só
-1997|b|mpb|Zizi Possi|Per Amore
-1998|b|mpb|Caetano Veloso|Sozinho
-1998|b|mpb|Djavan|Eu Te Devoro
-1998|b|mpb|Adriana Calcanhotto|Vambora
-1998|b|mpb|Zélia Duncan|Enquanto Durmo
-1999|b|mpb|Cássia Eller|O Segundo Sol
-1999|b|mpb|Ana Carolina|Garganta
-1999|b|mpb|Lenine|Paciência
-1999|b|mpb|Djavan|Acelerou
-2000|b|mpb|Marisa Monte|Amor I Love You
-2000|b|mpb|Marisa Monte|Não Vá Embora
-2000|b|mpb|Gilberto Gil|Esperando na Janela
-2000|b|mpb|Adriana Calcanhotto|Devolva-me
-2001|b|mpb|Ana Carolina|Quem de Nós Dois
-2001|b|mpb|Zélia Duncan|Alma
-2001|b|mpb|Djavan|Milagreiro
-2001|b|mpb|Seu Jorge|Carolina
-2002|b|mpb|Tribalistas|Já Sei Namorar
-2002|b|mpb|Tribalistas|Velha Infância
-2002|b|mpb|Vanessa da Mata|Não Me Deixe Só
-2002|b|mpb|Jorge Vercillo|Monalisa
-2003|b|mpb|Maria Rita|Encontros e Despedidas
-2003|b|mpb|Maria Rita|A Festa
-2003|b|mpb|Ana Carolina|Encostar na Tua
-2003|b|mpb|Caetano Veloso|Você Não Me Ensinou a Te Esquecer
-2004|b|mpb|Maria Rita|Cara Valente
-2004|b|mpb|Jorge Vercillo|Que Nem Maré
-2004|b|mpb|Lenine|Ninguém Faz Idéia
-2004|b|mpb|Seu Jorge|Life on Mars?
-2005|b|mpb|Ana Carolina & Seu Jorge|É Isso Aí
-2005|b|mpb|Vanessa da Mata|Ai, Ai, Ai
-2005|b|mpb|Maria Rita|Caminho das Águas
-2005|b|mpb|Céu|Malemolência
-2006|b|mpb|Marisa Monte|Vilarejo
-2006|b|mpb|Marisa Monte|Infinito Particular
-2006|b|mpb|Ana Carolina|Rosas
-2006|b|mpb|Caetano Veloso|Odeio
-2007|b|mpb|Vanessa da Mata & Ben Harper|Boa Sorte / Good Luck
-2007|b|mpb|Seu Jorge|Burguesinha
-2007|b|mpb|Seu Jorge|Mina do Condomínio
-2007|b|mpb|Jorge Vercillo|Ela Une Todas as Coisas
-2008|b|mpb|Vanessa da Mata|Amado
-2008|b|mpb|Mallu Magalhães|Tchubaruba
-2008|b|mpb|Maria Rita|Tá Perdoado
-2008|b|mpb|Marcelo Camelo & Mallu Magalhães|Janta
-2009|b|mpb|Maria Gadú|Shimbalaiê
-2009|b|mpb|Maria Gadú|Bela Flor
-2009|b|mpb|Maria Bethânia|Tua
-2009|b|mpb|Céu|Cangote
-2010|b|mpb|Marcelo Jeneci|Felicidade
-2010|b|mpb|Marcelo Jeneci|Pra Sonhar
-2010|b|mpb|Maria Gadú|Dona Cila
-2010|b|mpb|Tulipa Ruiz|Efêmera
-2011|b|mpb|Marisa Monte|Ainda Bem
-2011|b|mpb|Marisa Monte|Depois
-2011|b|mpb|Seu Jorge|Amiga da Minha Mulher
-2011|b|mpb|Chico Buarque|Querido Diário
-2012|b|mpb|Caetano Veloso|Um Abraçaço
-2012|b|mpb|Caetano Veloso|A Bossa Nova É Foda
-2012|b|mpb|Djavan|Bangalô
-2012|b|mpb|Tiê|A Noite
-2013|b|mpb|Clarice Falcão|Oitavo Andar
-2013|b|mpb|Clarice Falcão|Macaé
-2013|b|mpb|Ana Carolina|Combustível
-2013|b|mpb|Zeca Baleiro|Calma Aí, Coração
-2014|b|mpb|Banda do Mar|Mais Ninguém
-2014|b|mpb|Banda do Mar|Dia Clarear
-2014|b|mpb|Vanessa da Mata|Segue o Som
-2014|b|mpb|Marcelo Jeneci|Temporal
-2015|b|mpb|Tiago Iorc|Amei Te Ver
-2015|b|mpb|Liniker|Zero
-2015|b|mpb|Elza Soares|Maria da Vila Matilde
-2015|b|mpb|Elza Soares|A Mulher do Fim do Mundo
-2016|b|mpb|Anavitória|Trevo (Tu)
-2016|b|mpb|Ana Vilela|Trem-Bala
-2016|b|mpb|Anavitória|Agora Eu Quero Ir
-2016|b|mpb|Tiago Iorc|Coisa Linda
-2017|b|mpb|Tribalistas|Aliança
-2017|b|mpb|Tribalistas|Diáspora
-2017|b|mpb|Zeca Veloso|Todo Homem
-2017|b|mpb|Chico Buarque|Tua Cantiga
-2018|b|mpb|Silva & Anitta|Fica Tudo Bem
-2018|b|mpb|Rubel|Partilhar
-2018|b|mpb|Elza Soares|O Que Se Cala
-2018|b|mpb|Anavitória|Porque Eu Te Amo
-2019|b|mpb|Tiago Iorc|Desconstrução
-2019|b|mpb|Anavitória & Nando Reis|Pra Você Guardei o Amor
-2019|b|mpb|Elza Soares & BaianaSystem feat. Virgínia Rodrigues|Libertação
-2019|b|mpb|Criolo|Etérea
-2020|b|mpb|Nando Reis|Espera a Primavera
-2020|b|mpb|Luedji Luna|Bom Mesmo É Estar Debaixo D'Água
-2020|b|mpb|João Bosco|Abricó-de-Macaco
-2020|b|mpb|Tiago Iorc|Masculinidade
-2021|b|mpb|Anavitória & Lenine|Lisboa
-2021|b|mpb|Marisa Monte|Calma
-2021|b|mpb|Marisa Monte|Portas
-2021|b|mpb|Liniker|Baby 95
-
-1980|b|rocknac|Rita Lee|Lança Perfume
-1980|b|rocknac|Rita Lee|Baila Comigo
-1980|b|rocknac|Rita Lee|Caso Sério
-1980|b|rocknac|A Cor do Som|Zanzibar
-1980|b|rocknac|Pepeu Gomes|Eu Também Quero Beijar
-1980|b|rocknac|Raul Seixas|Aluga-se
-1980|b|rocknac|Raul Seixas|Abre-te Sésamo
-1980|b|rocknac|Raul Seixas|Rock das Aranha
-1981|b|rocknac|Rita Lee|Saúde
-1981|b|rocknac|Rita Lee|Mutante
-1981|b|rocknac|Rita Lee|Banho de Espuma
-1981|b|rocknac|Guilherme Arantes|Planeta Água
-1981|b|rocknac|Gang 90 & Absurdettes|Perdidos na Selva
-1981|b|rocknac|Erasmo Carlos|Mulher (Sexo Frágil)
-1981|b|rocknac|Erasmo Carlos|Pega na Mentira
-1981|b|rocknac|14 Bis|Linda Juventude
-1982|b|rocknac|Blitz|Você Não Soube Me Amar
-1982|b|rocknac|Blitz|Mais uma de Amor (Geme Geme)
-1982|b|rocknac|Lulu Santos|Tempos Modernos
-1982|b|rocknac|Lulu Santos|De Repente Califórnia
-1982|b|rocknac|Barão Vermelho|Down em Mim
-1982|b|rocknac|Barão Vermelho|Todo o Amor Que Houver Nessa Vida
-1982|b|rocknac|Rita Lee|Flagra
-1982|b|rocknac|Rita Lee|Cor de Rosa Choque
-1983|b|rocknac|Barão Vermelho|Pro Dia Nascer Feliz
-1983|b|rocknac|Ultraje a Rigor|Inútil
-1983|b|rocknac|Rádio Táxi|Garota Dourada
-1983|b|rocknac|Os Paralamas do Sucesso|Vital e Sua Moto
-1983|b|rocknac|Gang 90 & Absurdettes|Nosso Louco Amor
-1983|b|rocknac|Blitz|A Dois Passos do Paraíso
-1983|b|rocknac|Raul Seixas|Carimbador Maluco
-1983|b|rocknac|Kid Abelha|Pintura Íntima
-1984|b|rocknac|Kid Abelha|Como Eu Quero
-1984|b|rocknac|Titãs|Sonífera Ilha
-1984|b|rocknac|Barão Vermelho|Bete Balanço
-1984|b|rocknac|Os Paralamas do Sucesso|Óculos
-1984|b|rocknac|Os Paralamas do Sucesso|Meu Erro
-1984|b|rocknac|Kid Abelha|Fixação
-1984|b|rocknac|Lulu Santos|Certas Coisas
-1984|b|rocknac|Barão Vermelho|Maior Abandonado
-1985|b|rocknac|Legião Urbana|Será
-1985|b|rocknac|Ultraje a Rigor|Nós Vamos Invadir Sua Praia
-1985|b|rocknac|RPM|Olhar 43
-1985|b|rocknac|Cazuza|Exagerado
-1985|b|rocknac|Legião Urbana|Ainda É Cedo
-1985|b|rocknac|Ultraje a Rigor|Ciúme
-1985|b|rocknac|RPM|Rádio Pirata
-1985|b|rocknac|Kid Abelha|Lágrimas e Chuva
-1986|b|rocknac|Legião Urbana|Tempo Perdido
-1986|b|rocknac|Legião Urbana|Eduardo e Mônica
-1986|b|rocknac|Os Paralamas do Sucesso|Alagados
-1986|b|rocknac|Titãs|Polícia
-1986|b|rocknac|Ira!|Flores em Você
-1986|b|rocknac|Capital Inicial|Música Urbana
-1986|b|rocknac|RPM|London London
-1986|b|rocknac|Engenheiros do Hawaii|Toda Forma de Poder
-1987|b|rocknac|Titãs|Comida
-1987|b|rocknac|Legião Urbana|Faroeste Caboclo
-1987|b|rocknac|Engenheiros do Hawaii|Infinita Highway
-1987|b|rocknac|Legião Urbana|Que País É Este
-1987|b|rocknac|Ultraje a Rigor|Eu Gosto de Mulher
-1987|b|rocknac|Lobão|Vida Bandida
-1987|b|rocknac|Engenheiros do Hawaii|Terra de Gigantes
-1987|b|rocknac|Nenhum de Nós|Camila, Camila
-1988|b|rocknac|Cazuza|Ideologia
-1988|b|rocknac|Cazuza|Brasil
-1988|b|rocknac|Cazuza|O Tempo Não Para
-1988|b|rocknac|Cazuza|Faz Parte do Meu Show
-1988|b|rocknac|Engenheiros do Hawaii|Somos Quem Podemos Ser
-1988|b|rocknac|Os Paralamas do Sucesso|Quase um Segundo
-1988|b|rocknac|Titãs|Go Back
-1988|b|rocknac|Barão Vermelho|Pense e Dance
-1989|b|rocknac|Legião Urbana|Pais e Filhos
-1989|b|rocknac|Legião Urbana|Há Tempos
-1989|b|rocknac|Legião Urbana|Quando o Sol Bater na Janela do Teu Quarto
-1989|b|rocknac|Titãs|Flores
-1989|b|rocknac|Nenhum de Nós|O Astronauta de Mármore
-1989|b|rocknac|Os Paralamas do Sucesso|Lanterna dos Afogados
-1989|b|rocknac|Os Paralamas do Sucesso|Perplexo
-1989|b|rocknac|Cazuza|Burguesia
-1990|b|rocknac|Engenheiros do Hawaii|O Papa É Pop
-1990|b|rocknac|Engenheiros do Hawaii|Pra Ser Sincero
-1990|b|rocknac|Engenheiros do Hawaii|Era um Garoto que Como Eu Amava os Beatles e os Rolling Stones
-1990|b|rocknac|Engenheiros do Hawaii|Exército de Um Homem Só
-1990|b|rocknac|Barão Vermelho|O Poeta Está Vivo
-1990|b|rocknac|Rita Lee|Perto do Fogo
-1990|b|rocknac|Cássia Eller|Por Enquanto
-1990|b|rocknac|Inimigos do Rei|Uma Barata Chamada Kafka
-1991|b|rocknac|Legião Urbana|Vento no Litoral
-1991|b|rocknac|Legião Urbana|Teatro dos Vampiros
-1991|b|rocknac|Legião Urbana|O Mundo Anda Tão Complicado
-1991|b|rocknac|Os Paralamas do Sucesso|Tendo a Lua
-1991|b|rocknac|Kid Abelha|Grand Hotel
-1991|b|rocknac|Engenheiros do Hawaii|Ninguém = Ninguém
-1991|b|rocknac|Engenheiros do Hawaii|Piano Bar
-1991|b|rocknac|Biquíni Cavadão|Zé Ninguém
-1992|b|rocknac|Barão Vermelho|Pedra, Flor e Espinho
-1992|b|rocknac|Legião Urbana|Hoje a Noite Não Tem Luar
-1992|b|rocknac|Engenheiros do Hawaii|Ando Só
-1992|b|rocknac|Engenheiros do Hawaii|Parabólica
-1992|b|rocknac|Nenhum de Nós|Extraño
-1992|b|rocknac|Lulu Santos|Apenas Mais uma de Amor
-1992|b|rocknac|Cássia Eller|O Marginal
-1992|b|rocknac|Skank|In(dig)nação
-1993|b|rocknac|Skank|Jackie Tequila
-1993|b|rocknac|Legião Urbana|Perfeição
-1993|b|rocknac|Legião Urbana|Giz
-1993|b|rocknac|Legião Urbana|Vamos Fazer um Filme
-1993|b|rocknac|Titãs|Será Que É Isso Que Eu Necessito?
-1993|b|rocknac|Sepultura|Refuse/Resist
-1993|b|rocknac|Kid Abelha|Eu Tive um Sonho
-1993|b|rocknac|Skank|Tanto (I Want You)
-1994|b|rocknac|Cássia Eller|Malandragem
-1994|b|rocknac|Raimundos|Puteiro em João Pessoa
-1994|b|rocknac|Raimundos|Nega Jurema
-1994|b|rocknac|Skank|Te Ver
-1994|b|rocknac|Skank|É Proibido Fumar
-1994|b|rocknac|Skank|Pacato Cidadão
-1994|b|rocknac|Lulu Santos|Assim Caminha a Humanidade
-1994|b|rocknac|Chico Science & Nação Zumbi|Da Lama ao Caos
-1995|b|rocknac|Mamonas Assassinas|Pelados em Santos
-1995|b|rocknac|Raimundos|Selim
-1995|b|rocknac|Mamonas Assassinas|Vira-Vira
-1995|b|rocknac|Mamonas Assassinas|Robocop Gay
-1995|b|rocknac|Mamonas Assassinas|Chopis Centis
-1995|b|rocknac|Mamonas Assassinas|1406
-1995|b|rocknac|Raimundos|Eu Quero Ver o Oco
-1995|b|rocknac|Os Paralamas do Sucesso|Uma Brasileira
-1996|b|rocknac|Skank|Garota Nacional
-1996|b|rocknac|Skank|Tão Seu
-1996|b|rocknac|Sepultura|Roots Bloody Roots
-1996|b|rocknac|Os Paralamas do Sucesso|Lourinha Bombril
-1996|b|rocknac|Chico Science & Nação Zumbi|Manguetown
-1996|b|rocknac|Chico Science & Nação Zumbi|Maracatu Atômico
-1996|b|rocknac|O Rappa|Pescador de Ilusões
-1996|b|rocknac|Jota Quest|Encontrar Alguém
-1997|b|rocknac|Charlie Brown Jr.|Proibida pra Mim
-1997|b|rocknac|Skank|É uma Partida de Futebol
-1997|b|rocknac|Titãs|Os Cegos do Castelo
-1997|b|rocknac|Titãs|Pra Dizer Adeus
-1997|b|rocknac|Raimundos|Andar na Pedra
-1997|b|rocknac|Raimundos|O Pão da Minha Prima
-1997|b|rocknac|Virgulóides|Bagulho no Bumba
-1997|b|rocknac|Charlie Brown Jr.|Tudo Que Ela Gosta de Escutar
-1998|b|rocknac|Skank|Resposta
-1998|b|rocknac|Skank|Mandrake e os Cubanos
-1998|b|rocknac|Skank|Saideira
-1998|b|rocknac|Titãs|É Preciso Saber Viver
-1998|b|rocknac|Barão Vermelho|Puro Êxtase
-1998|b|rocknac|Jota Quest|As Dores do Mundo
-1998|b|rocknac|Jota Quest|Sempre Assim
-1998|b|rocknac|Os Paralamas do Sucesso|Ela Disse Adeus
-1999|b|rocknac|O Rappa|Minha Alma (A Paz Que Eu Não Quero)
-1999|b|rocknac|Los Hermanos|Anna Júlia
-1999|b|rocknac|Raimundos|Mulher de Fases
-1999|b|rocknac|O Rappa|Me Deixa
-1999|b|rocknac|O Rappa|O Que Sobrou do Céu
-1999|b|rocknac|Charlie Brown Jr.|Zóio de Lula
-1999|b|rocknac|Raimundos|A Mais Pedida
-1999|b|rocknac|Los Hermanos|Primavera
-2000|b|rocknac|Jota Quest|Fácil
-2000|b|rocknac|Capital Inicial|Primeiros Erros (Chove)
-2000|b|rocknac|Capital Inicial|Natasha
-2000|b|rocknac|Capital Inicial|À Sua Maneira
-2000|b|rocknac|Charlie Brown Jr. feat. Negra Li|Não É Sério
-2000|b|rocknac|Skank|Três Lados
-2000|b|rocknac|Skank|Balada do Amor Inabalável
-2000|b|rocknac|Rita Lee|Pagu
-2001|b|rocknac|Titãs|Epitáfio
-2001|b|rocknac|Charlie Brown Jr.|Lugar ao Sol
-2001|b|rocknac|Cássia Eller|Relicário
-2001|b|rocknac|Cássia Eller|Vá Morar com o Diabo
-2001|b|rocknac|Los Hermanos|Todo Carnaval Tem Seu Fim
-2001|b|rocknac|Los Hermanos|A Flor
-2001|b|rocknac|CPM 22|Tarde de Outubro
-2001|b|rocknac|Titãs|Isso
-2002|b|rocknac|Jota Quest|Só Hoje
-2002|b|rocknac|Jota Quest|Do Seu Lado
-2002|b|rocknac|CPM 22|Não Sei Viver Sem Ter Você
-2002|b|rocknac|CPM 22|Regina Let's Go
-2002|b|rocknac|Detonautas Roque Clube|Outro Lugar
-2002|b|rocknac|Detonautas Roque Clube|Quando o Sol Se For
-2002|b|rocknac|Capital Inicial|Quatro Vezes Você
-2002|b|rocknac|Charlie Brown Jr.|Vícios e Virtudes
-2003|b|rocknac|Pitty|Máscara
-2003|b|rocknac|Los Hermanos|O Vencedor
-2003|b|rocknac|Skank|Vou Deixar
-2003|b|rocknac|Pitty|Admirável Chip Novo
-2003|b|rocknac|Charlie Brown Jr.|Papo Reto
-2003|b|rocknac|Skank|Dois Rios
-2003|b|rocknac|O Rappa|Rodo Cotidiano
-2003|b|rocknac|CPM 22|Desconfio
-2004|b|rocknac|Pitty|Teto de Vidro
-2004|b|rocknac|Charlie Brown Jr.|Champanhe e Água Benta
-2004|b|rocknac|Pitty|Equalize
-2004|b|rocknac|CPM 22|Dias Atrás
-2004|b|rocknac|Skank|Vamos Fugir
-2004|b|rocknac|Skank|Acima do Sol
-2004|b|rocknac|Detonautas Roque Clube|Olhos Certos
-2004|b|rocknac|Ira! feat. Pitty|Eu Quero Sempre Mais
-2005|b|rocknac|CPM 22|Um Minuto para o Fim do Mundo
-2005|b|rocknac|Pitty|Na Sua Estante
-2005|b|rocknac|Pitty|Memórias
-2005|b|rocknac|Detonautas Roque Clube|Você Me Faz Tão Bem
-2005|b|rocknac|Los Hermanos|O Vento
-2005|b|rocknac|Los Hermanos|Morena
-2005|b|rocknac|Charlie Brown Jr.|Ela Vai Voltar (Todos os Defeitos de uma Mulher Perfeita)
-2005|b|rocknac|Jota Quest|Além do Horizonte
-2006|b|rocknac|NX Zero|Razões e Emoções
-2006|b|rocknac|NX Zero|Além de Mim
-2006|b|rocknac|Skank|Uma Canção É pra Isso
-2006|b|rocknac|Skank|Mil Acasos
-2006|b|rocknac|Charlie Brown Jr.|Senhor do Tempo
-2006|b|rocknac|Pitty|Déjà Vu
-2006|b|rocknac|CPM 22|Irreversível
-2006|b|rocknac|Cachorro Grande|Sinceramente
-2007|b|rocknac|NX Zero|Pela Última Vez
-2007|b|rocknac|NX Zero|Apenas Mais uma de Amor
-2007|b|rocknac|Capital Inicial|Depois da Meia-Noite
-2007|b|rocknac|Capital Inicial|Eu Nunca Disse Adeus
-2007|b|rocknac|Pitty|Pulsos
-2007|b|rocknac|Charlie Brown Jr.|Dona do Meu Pensamento
-2007|b|rocknac|Detonautas Roque Clube|O Dia Que Não Terminou
-2007|b|rocknac|Cachorro Grande|Você Não Sabe o Que Perdeu
-2008|b|rocknac|Skank|Ainda Gosto Dela
-2008|b|rocknac|NX Zero|Cedo ou Tarde
-2008|b|rocknac|NX Zero|Daqui pra Frente
-2008|b|rocknac|Fresno|Uma Música
-2008|b|rocknac|Fresno|Desde Quando Você Se Foi
-2008|b|rocknac|O Rappa|Monstro Invisível
-2008|b|rocknac|Jota Quest|Na Moral
-2008|b|rocknac|Strike|Paraíso Proibido
-2009|b|rocknac|Pitty|Me Adora
-2009|b|rocknac|Charlie Brown Jr.|Só os Loucos Sabem
-2009|b|rocknac|Pitty|Desconstruindo Amélia
-2009|b|rocknac|NX Zero|Só Rezo
-2009|b|rocknac|Skank|Sutilmente
-2009|b|rocknac|Restart|Recomeçar
-2009|b|rocknac|Charlie Brown Jr.|Dias de Luta, Dias de Glória
-2009|b|rocknac|Restart|Levo Comigo
-
-1992|b|rapnac|Gabriel o Pensador|Tô Feliz (Matei o Presidente)
-1992|b|rapnac|Racionais MC's|Voz Ativa
-1992|b|rapnac|Racionais MC's|Negro Limitado
-1992|b|rapnac|Racionais MC's|Pânico na Zona Sul
-1992|b|rapnac|Racionais MC's|Racistas Otários
-1992|b|rapnac|Racionais MC's|Tempos Difíceis
-1992|b|rapnac|Thaíde & DJ Hum|Nada Pode Me Parar
-1992|b|rapnac|RZO|Pobre no Brasil Só Leva Chute
-1993|b|rapnac|Racionais MC's|Fim de Semana no Parque
-1993|b|rapnac|Gabriel o Pensador|Lôraburra
-1993|b|rapnac|Racionais MC's|Homem na Estrada
-1993|b|rapnac|Racionais MC's|Mano na Porta do Bar
-1993|b|rapnac|Gabriel o Pensador|Retrato de um Playboy
-1993|b|rapnac|Gabriel o Pensador|175 Nada Especial
-1993|b|rapnac|Câmbio Negro|Sub-Raça
-1993|b|rapnac|Gabriel o Pensador|Lavagem Cerebral
-1994|b|rapnac|Athalyba e a Firma|Política
-1994|b|rapnac|RPW|Pule ou Empurre
-1994|b|rapnac|Sistema Negro|Cada um por Si
-1994|b|rapnac|Visão de Rua|Confidências de uma Presidiária
-1995|b|rapnac|Planet Hemp|Legalize Já
-1995|b|rapnac|Planet Hemp|Mantenha o Respeito
-1995|b|rapnac|Gabriel o Pensador|Estudo Errado
-1995|b|rapnac|Gabriel o Pensador|Pega Ladrão
-1996|b|rapnac|Thaíde & DJ Hum|Sr. Tempo Bom
-1996|b|rapnac|Thaíde & DJ Hum|Preste Atenção
-1996|b|rapnac|GOG|Periferia Segue Sangrando
-1996|b|rapnac|Pavilhão 9|Vietnan
-1997|b|rapnac|Racionais MC's|Diário de um Detento
-1997|b|rapnac|Racionais MC's|Capítulo 4, Versículo 3
-1997|b|rapnac|Gabriel o Pensador|Cachimbo da Paz
-1997|b|rapnac|Planet Hemp|Queimando Tudo
-1998|b|rapnac|Marcelo D2|Eu Tiro É Onda
-1998|b|rapnac|DJ Jamaika|Tô Só Observando
-1998|b|rapnac|DMN|H.Aço
-1998|b|rapnac|Xis|De Esquina
-1999|b|rapnac|MV Bill|Traficando Informação
-1999|b|rapnac|MV Bill|Soldado do Morro
-1999|b|rapnac|Facção Central|Isso Aqui É uma Guerra
-1999|b|rapnac|RZO|O Trem
-2000|b|rapnac|Sabotage|Rap É Compromisso
-2000|b|rapnac|Sabotage|No Brooklin
-2000|b|rapnac|Planet Hemp|Contexto
-2000|b|rapnac|GOG|Brasil com P
-2001|b|rapnac|Sabotage|Um Bom Lugar
-2001|b|rapnac|Gabriel o Pensador|Até Quando?
-2001|b|rapnac|Xis|Chapa o Côco
-2001|b|rapnac|Rappin' Hood|Sou Negrão
-2002|b|rapnac|Racionais MC's|Negro Drama
-2002|b|rapnac|Racionais MC's|Vida Loka, Pt. 2
-2002|b|rapnac|Racionais MC's|Jesus Chorou
-2002|b|rapnac|MV Bill|Só Deus Pode Me Julgar
-2003|b|rapnac|Marcelo D2|Qual É?
-2003|b|rapnac|Marcelo D2|À Procura da Batida Perfeita
-2003|b|rapnac|Facção Central|Eu Não Pedi pra Nascer
-2003|b|rapnac|Gabriel o Pensador|Racismo É Burrice
-2004|b|rapnac|A Família|Castelo de Madeira
-2004|b|rapnac|Black Alien|Como Eu Te Quero
-2004|b|rapnac|Negra Li & Helião|Exército do Rap
-2004|b|rapnac|Marcelo D2|Loadeando
-2005|b|rapnac|Gabriel o Pensador|Palavras Repetidas
-2005|b|rapnac|Gabriel o Pensador|Cavaleiro Andante
-2005|b|rapnac|Marcelo D2|CB (Sangue Bom)
-2005|b|rapnac|Inquérito|Mais Louco Que U Barato!
-2006|b|rapnac|MV Bill & Kmila CDD|Estilo Vagabundo
-2006|b|rapnac|MV Bill|O Bagulho É Doido
-2006|b|rapnac|Negra Li|Você Vai Estar na Minha
-2006|b|rapnac|Criolo Doido|Ainda Há Tempo
-2007|b|rapnac|Marcelo D2|Meu Samba É Assim
-2007|b|rapnac|Marcelo D2|Dor de Verdade
-2007|b|rapnac|Rappin' Hood|Rap du Bom
-2007|b|rapnac|Kamau|Só
-2008|b|rapnac|Marcelo D2|Desabafo
-2008|b|rapnac|Marcelo D2|Ela Disse
-2008|b|rapnac|Emicida|Triunfo
-2008|b|rapnac|Kamau|A Quem Possa Interessar
-2009|b|rapnac|Flora Matos|Pretin
-2009|b|rapnac|Filipe Ret|Asfalto do Catete
-2009|b|rapnac|Emicida|E.M.I.C.I.D.A.
-2009|b|rapnac|Emicida|Rinha (Já Ouviu Falar?)
-2010|b|rapnac|Emicida|Avua Besouro
-2010|b|rapnac|Emicida|Então Toma!
-2010|b|rapnac|Cone Crew Diretoria|Chama os Mulekes
-2010|b|rapnac|Criolo|Grajauex
-2011|b|rapnac|Criolo|Não Existe Amor em SP
-2011|b|rapnac|Criolo|Subirusdoistiozin
-2011|b|rapnac|Emicida|Zica, Vai Lá
-2011|b|rapnac|Projota|Desci a Ladeira
-2012|b|rapnac|Racionais MC's|Mil Faces de um Homem Leal (Marighella)
-2012|b|rapnac|Filipe Ret|Neurótico de Guerra
-2012|b|rapnac|Emicida|Dedo na Ferida
-2012|b|rapnac|Karol Conká|Boa Noite
-2013|b|rapnac|Emicida|Levanta e Anda
-2013|b|rapnac|Emicida feat. Pitty|Hoje Cedo
-2013|b|rapnac|Edi Rock feat. Seu Jorge|That's My Way
-2013|b|rapnac|Projota|Mulher
-2014|b|rapnac|Racionais MC's|Eu Compro
-2014|b|rapnac|Racionais MC's|Quanto Vale o Show?
-2014|b|rapnac|Criolo|Convoque Seu Buda
-2014|b|rapnac|Karol Conká feat. Tropkillaz|Tombei
-2015|b|rapnac|Emicida feat. J. Ghetto|Boa Esperança
-2015|b|rapnac|Karol Conká|É o Poder
-2015|b|rapnac|Filipe Ret|Invicto
-2015|b|rapnac|Filipe Ret|Isso Que É Vida
-2016|b|rapnac|Baco Exu do Blues|Sujismundo
-2016|b|rapnac|Emicida|Mandume
-2016|b|rapnac|Rincon Sapiência|Ponta de Lança (Verso Livre)
-2016|b|rapnac|Emicida feat. Vanessa da Mata|Passarinhos
-2017|b|rapnac|Baco Exu do Blues|Te Amo Disgraça
-2017|b|rapnac|Djonga|Olho de Tigre
-2017|b|rapnac|Matuê|Anos Luz
+2017|b|popbr|Pabllo Vittar|K.O.
+2017|b|funk|Nego do Borel|Você Partiu Meu Coração
+2017|b|funk|MC Kevinho|Olha a Explosão
+2017|b|popbr|Iza|Pesadão
+2017|b|pag|Thiaguinho|Fotos Antigas
+2017|b|pag|Sorriso Maroto|Indiferença
 2017|b|rapnac|Pineapple StormTv|Poesia Acústica #2: Sobre Nós
-2018|b|rapnac|Baco Exu do Blues|Me Desculpa Jay-Z
+2018|b|sert|Gusttavo Lima|Apelido Carinhoso
+2018|b|sert|Zé Neto & Cristiano|Largado às Traças
+2018|b|sert|Thiago Brava|Dona Maria
+2018|b|funk|MC L da Vinte & MC Gury|Parado no Bailão
+2018|b|sert|Felipe Araújo|Atrasadinha
+2018|b|sert|Gabriel Diniz|Jenifer
+2018|b|popbr|Vitor Kley|O Sol
 2018|b|rapnac|Djonga|Junho de 94
-2018|b|rapnac|Matuê|Banco
-2018|b|rapnac|Filipe Ret|Louco Pra Voltar
-2019|b|rapnac|Matuê|Kenny G
-2019|b|rapnac|Emicida, Majur & Pabllo Vittar|AmarElo
-2019|b|rapnac|Djonga|Hat-Trick
-2019|b|rapnac|Pineapple StormTv|Era uma Vez
-2020|b|rapnac|Matuê|Máquina do Tempo
-2020|b|rapnac|Matuê|Gorilla Roxo
-2020|b|rapnac|Xamã|Malvadão
-2020|b|rapnac|Orochi|Balão
-2021|b|rapnac|Matuê, Teto & WIU|Vampiro
-2021|b|rapnac|L7NNON & Os Hawaianos|Desenrola, Bate, Joga de Ladin
-2021|b|rapnac|Orochi|Amor de Fim de Noite
-2021|b|rapnac|Teto|Paypal
-2022|b|rapnac|Xamã, Gustah & Neo Beats|Malvadão 3
-2022|b|rapnac|Baco Exu do Blues & Luísa Sonza|Hotel Caro
-2022|b|rapnac|Teto|Fim de Semana no Rio
-2022|b|rapnac|Filipe Ret|Tudo Nosso
-2023|b|rapnac|Veigh|Novo Balanço
-2023|b|rapnac|Matuê|Quer Voar
-2023|b|rapnac|Teto|Mustang Preto
-2023|b|rapnac|Matuê feat. Rich the Kid|Conexões de Máfia
-
-1994|b|funk|Cidinho & Doca|Rap da Felicidade
-1994|b|funk|MC Markynhos & MC Dollores|Rap da Diferença
-1994|b|funk|MC Danda & Taffarel|Rap do Festival
-1994|b|funk|Copacabana Beat|Mel da Sua Boca
-1995|b|funk|MC Bob Rum|Rap do Silva
-1995|b|funk|MC Júnior & MC Leonardo|Rap das Armas
-1995|b|funk|William & Duda|Rap do Borel
-1995|b|funk|MC Marcinho|Rap do Solitário
-1996|b|funk|Claudinho & Buchecha|Conquista
-1996|b|funk|Claudinho & Buchecha|Rap do Salgueiro
-1996|b|funk|MC Marcinho|Garota Nota 100
-1996|b|funk|MC Júnior & MC Leonardo|Endereço dos Bailes
-1997|b|funk|Claudinho & Buchecha|Nosso Sonho
-1997|b|funk|Claudinho & Buchecha|Quero Te Encontrar
-1997|b|funk|MC Marcinho & MC Cacau|Porque Te Amo
-1997|b|funk|Claudinho & Buchecha|Tempos Modernos
-1998|b|funk|Claudinho & Buchecha|Só Love
-1998|b|funk|Claudinho & Buchecha|Xereta
-1998|b|funk|Amilcka & Chocolate|Som de Preto
-1998|b|funk|MC Marcinho|Princesa
-1999|b|funk|Pepê & Neném|Mania de Você
-1999|b|funk|Pepê & Neném|Mais Uma Vez
-1999|b|funk|Claudinho & Buchecha|Enquanto Eu Viver
-1999|b|funk|Claudinho & Buchecha|Coisa de Cinema
-2000|b|funk|Furacão 2000|Tapinha
-2000|b|funk|De Falla|Popozuda Rock 'n' Roll
-2000|b|funk|Pepê & Neném|Nada Me Faz Esquecer
-2000|b|funk|Claudinho & Buchecha|Berreco
-2001|b|funk|Bonde do Tigrão|Cerol na Mão
-2001|b|funk|Bonde do Tigrão|Tchu Tchuca
-2001|b|funk|MC Marcinho|Glamurosa
-2001|b|funk|Bonde do Tigrão|O Baile Todo (Só as Cachorras)
-2002|b|funk|Claudinho & Buchecha|Fico Assim Sem Você
-2002|b|funk|Claudinho & Buchecha|Gostosa
-2002|b|funk|Bonde do Tigrão|Sai do Chão
-2002|b|funk|Bonde do Tigrão|Estátua (Morto, Vivo)
-2003|b|funk|MC Serginho & Lacraia|Eguinha Pocotó
-2003|b|funk|MC Serginho & Lacraia|Vai Lacraia
-2003|b|funk|MC Marcinho|Catucar
-2003|b|funk|Bola de Fogo|Atoladinha
-2004|b|funk|Tati Quebra Barraco|Boladona
-2004|b|funk|Deize Tigrona|Injeção
-2004|b|funk|Tati Quebra Barraco|Dako é Bom
-2004|b|funk|Bonde do Tigrão|Tia Rocha, Tia Tocha
-2005|b|funk|Perlla|Tremendo Vacilão
-2005|b|funk|Tati Quebra Barraco|Sou Feia Mais Tô na Moda
-2005|b|funk|Dennis DJ|Joga a Perereca
-2005|b|funk|MC Leozinho|Ela Só Pensa em Beijar
-2006|b|funk|Mr. Catra|Adultério
-2006|b|funk|Perlla|Totalmente Demais
-2006|b|funk|MC Sapão|Tô Tranquilão
-2006|b|funk|MC Leozinho|O Show
-2007|b|funk|MC Leozinho|Sente a Pegada
-2007|b|funk|Gaiola das Popozudas|Quero Te Dar
-2007|b|funk|Perlla feat. Belo|Depois do Amor
-2007|b|funk|Bonde do Rolê|Solta o Frango
-2008|b|funk|MC Créu|Dança do Créu
-2008|b|funk|Mc Buiu|Aquecimento das Panteras
-2008|b|funk|Mulher Melancia|Velocidade 6
-2008|b|funk|MC Backdi & MC Bio G3|Bonde da Juju
-2009|b|funk|Naldo Benny|Na Veia
-2009|b|funk|Mc Koringa|Kika no Calcanhar
-2009|b|funk|Valesca Popozuda|Bebida Que Pisca
-2009|b|funk|MC Smith|Vida Bandida
-2010|b|funk|Os Avassaladores|Sou Foda
-2010|b|funk|Mc Koringa|Dança Sensual
-2010|b|funk|Mulher Filé|Estaladinha
-2010|b|funk|Bonde do Tigrão|Prisioneira
-2011|b|funk|MC Boy do Charmes|Megane
-2011|b|funk|MC Guimê|Tá Patrão
-2011|b|funk|Naldo Benny|Meu Corpo Quer Você
-2011|b|funk|MC Carol|Jorginho Me Empresta a 12
-2012|b|funk|MC Guimê|Plaque de 100
-2012|b|funk|Naldo Benny|Amor de Chocolate
-2012|b|funk|Naldo Benny|Se Joga
-2012|b|funk|MC Rodolfinho|Como É Bom Ser Vida Loka
-2013|b|funk|Bonde das Maravilhas|Quadradinho de Oito
-2013|b|funk|MC Federado e os Leleks|Passinho do Volante (Ah Lelek Lek Lek)
-2013|b|funk|MC Gui|O Bonde Passou
-2013|b|funk|MC Guimê|Na Pista Eu Arraso
-2014|b|funk|Valesca Popozuda|Beijinho no Ombro
-2014|b|funk|MC Guimê feat. Emicida|País do Futebol
-2014|b|funk|Ludmilla|Hoje
-2014|b|funk|MC Gui|Sonhar
-2015|b|funk|MC João|Baile de Favela
-2015|b|funk|MC Bin Laden|Tá Tranquilo, Tá Favorável
-2015|b|funk|MC Delano|Na Ponta Ela Fica
-2015|b|funk|Ludmilla|Te Ensinei Certin
-2016|b|funk|MC Zaac & Jerry|Bumbum Granada
-2016|b|funk|Dennis DJ feat. MC Nandinho & MC Nego Bam|Malandramente
-2016|b|funk|MC Livinho|Cheia de Marra
-2016|b|funk|MC Kevinho|Olha a Explosão
-2017|b|funk|MC Fioti|Bum Bum Tam Tam
-2017|b|funk|MC G15|Deu Onda
-2017|b|funk|MC Zaac & Jerry Smith|Vai Embrazando
-2017|b|funk|MC Kevinho|Rabiola
-2018|b|funk|Jojo Maronttinni|Que Tiro Foi Esse
-2018|b|funk|MC Loma e as Gêmeas Lacração|Envolvimento
-2018|b|funk|MC Kevinho & MC Kekel|O Bebê
-2018|b|funk|MC Kevinho|Papum
-2019|b|funk|Kevin o Chris|Vamos pra Gaiola
-2019|b|funk|Kevin o Chris|Ela É do Tipo
-2019|b|funk|MC Niack|Oh Juliana
+2018|b|rapnac|Recayd Mob|Plaqtudum
+2018|b|rapnac|Baco Exu do Blues|Me Desculpa Jay Z
+2019|b|sert|Luan Santana|Quando a Bad Bater
+2019|b|sert|Marília Mendonça|Todo Mundo Vai Sofrer
 2019|b|funk|Dadá Boladão feat. Tati Zaqui & OIK|Surtada
-2020|b|funk|Ludmilla|Rainha da Favela
-2020|b|funk|Pedro Sampaio|Galopa
-2020|b|funk|Pedro Sampaio feat. Lexa|Chama Ela
-2020|b|funk|MC Niack|Na Raba Toma Tapão
-2021|b|funk|Pedro Sampaio|Sentadão
-2021|b|funk|Kevin o Chris|Tipo Gin (E Ela Tá Movimentando)
-2021|b|funk|Dennis DJ feat. Ludmilla & Xamã|Deixa de Onda
-2021|b|funk|Anitta & Pedro Sampaio|No Chão Novinha
-2022|b|funk|DJ LK da Escócia|Tubarão Te Amo
-2022|b|funk|Pedro Sampaio & MC Pedrinho|Dançarina
-2022|b|funk|Thiaguinho MT feat. Mila & JS o Mão de Ouro|Tudo OK
-2022|b|funk|Ludmilla|Maldivas
-2023|b|funk|Dennis & MC Kevin o Chris|Tá OK
-2023|b|funk|Bibi Babydoll & DJ Brunin XM|Automotivo Bibi Fogosa
-2023|b|funk|Kevin o Chris & DJ NK da Serra|Faz um Vuk Vuk
-2023|b|funk|Treyce|Lovezinho
-
-1980|b|pag|João Nogueira|Poder da Criação
-1980|b|pag|Fundo de Quintal|Prazer da Serrinha
-1980|b|pag|Fundo de Quintal|Bar da Esquina
-1980|b|pag|Alcione|E Vamos à Luta
-1980|b|pag|Beth Carvalho|A Chuva Cai
-1980|b|pag|Clara Nunes|Morena de Angola
-1980|b|pag|Benito di Paula|Pagode da Pesada
-1980|b|pag|Clara Nunes|Viola de Penedo
-1981|b|pag|Clara Nunes|Portela na Avenida
-1981|b|pag|Martinho da Vila|Ex-Amor
-1981|b|pag|Paulinho da Viola|Onde a Dor Não Tem Razão
-1981|b|pag|João Nogueira|O Homem dos 40
-1981|b|pag|Dona Ivone Lara|Sorriso Negro
-1981|b|pag|Almir Guineto|Mordomia
-1981|b|pag|Beth Carvalho|Dança da Solidão
-1981|b|pag|Fundo de Quintal|A Amizade
-1982|b|pag|Clara Nunes|Nação
-1982|b|pag|Beth Carvalho|Traço de União
-1982|b|pag|Paulinho da Viola|Rumo dos Ventos
-1982|b|pag|Almir Guineto|Mel de Marimbondo
-1982|b|pag|Clara Nunes|Ijexá (Filhos de Gandhi)
-1982|b|pag|Bezerra da Silva|Vizinha Faladeira
-1982|b|pag|Roberto Ribeiro|Bum Bum Paticumbum Prugurudum
-1982|b|pag|União da Ilha do Governador|É Hoje
-1983|b|pag|Beth Carvalho|Firme e Forte
-1983|b|pag|Beth Carvalho|Camarão que Dorme a Onda Leva
-1983|b|pag|Paulinho da Viola|Mais Quem Disse Que Eu Te Esqueço
-1983|b|pag|Alcione|Um Ser de Luz
-1983|b|pag|Fundo de Quintal|Caciqueando
-1983|b|pag|Fundo de Quintal|Canto de Rainha
-1983|b|pag|Bezerra da Silva|Pai Véio 171
-1983|b|pag|Bezerra da Silva|Minha Sogra Parece Sapatão
-1984|b|pag|Agepê|Deixa Eu Te Amar
-1984|b|pag|Fundo de Quintal|Seja Sambista Também
-1984|b|pag|Fundo de Quintal|Castelo de Cera
-1984|b|pag|Beth Carvalho|Coração Feliz
-1984|b|pag|Bezerra da Silva|Defunto Caguete
-1984|b|pag|Bezerra da Silva|O Rei da Cocada Preta
-1984|b|pag|Fundo de Quintal|Parei
-1984|b|pag|Agepê|Mama
-1985|b|pag|Leci Brandão|Zé do Caroço
-1985|b|pag|Almir Guineto|Jibóia
-1985|b|pag|Zeca Pagodinho|Bagaço da Laranja
-1985|b|pag|Fundo de Quintal|Ópio
-1985|b|pag|Bezerra da Silva|Overdose de Cocada
-1985|b|pag|Alcione|Mesa de Bar
-1985|b|pag|Jovelina Pérola Negra|Feirinha da Pavuna (Confusão de Legumes)
-1985|b|pag|Beth Carvalho|Malandro Sou
-1986|b|pag|Zeca Pagodinho|Judia de Mim
-1986|b|pag|Zeca Pagodinho|SPC
-1986|b|pag|Jorge Aragão|Coisa de Pele
-1986|b|pag|Alcione|Garoto Maroto
-1986|b|pag|Fundo de Quintal|O Mapa da Mina
-1986|b|pag|Bezerra da Silva|Malandragem Dá um Tempo
-1986|b|pag|Almir Guineto|Caxambu
-1986|b|pag|Almir Guineto|Conselho
-1987|b|pag|Zeca Pagodinho|Maneiras
-1987|b|pag|Zeca Pagodinho|Patota de Cosme
-1987|b|pag|Jovelina Pérola Negra|Luz do Repente
-1987|b|pag|Jovelina Pérola Negra|Sonho Juvenil (Garoto Zona Sul)
-1987|b|pag|Fundo de Quintal|Do Fundo do Nosso Quintal
-1987|b|pag|Alcione|Meu Vício É Você
-1987|b|pag|Bezerra da Silva|A Semente
-1987|b|pag|Almir Guineto|Perfume de Champagne
-1988|b|pag|Fundo de Quintal|O Show Tem Que Continuar
-1988|b|pag|Martinho da Vila|Kizomba, Festa da Raça
-1988|b|pag|Bezerra da Silva|Candidato Caô Caô
-1988|b|pag|Zeca Pagodinho|Jeito Moleque
-1988|b|pag|Zeca Pagodinho|Feira do Acari
-1988|b|pag|Fundo de Quintal|A Oitava Cor
-1988|b|pag|Beth Carvalho|Toque de Malícia
-1988|b|pag|Almir Guineto|Meiguice Descarada
-1989|b|pag|Paulinho da Viola|Eu Canto Samba
-1989|b|pag|Beth Carvalho|Saudades da Guanabara
-1989|b|pag|Zeca Pagodinho|Boêmio Feliz
-1989|b|pag|Zeca Pagodinho|Minta Meu Sonho
-1989|b|pag|Fundo de Quintal|Ciranda do Povo
-1989|b|pag|Fundo de Quintal|Miudinho, Meu Bem, Miudinho
-1989|b|pag|Bezerra da Silva|Se Não Fosse o Samba
-1989|b|pag|Martinho da Vila|Madalena do Jucu
-1990|b|pag|Zeca Pagodinho|Mania da Gente
-1990|b|pag|Zeca Pagodinho|Lavadeira
-1990|b|pag|Bezerra da Silva|Quando o Morcego Doar Sangue
-1990|b|pag|Bezerra da Silva|Eu Não Sou Santo
-1990|b|pag|Jorge Aragão|Papel de Pão
-1990|b|pag|Jorge Aragão|A Seu Favor
-1990|b|pag|Jovelina Pérola Negra|Sorriso Aberto
-1990|b|pag|Grupo Raça|Seja Mais Você
-1991|b|pag|Raça Negra|Cheia de Manias
-1991|b|pag|Raça Negra|Quero Ver Você Chorar
-1991|b|pag|Raça Negra|Caroline
-1991|b|pag|Zeca Pagodinho|Pixote
-1991|b|pag|Zeca Pagodinho|Samba no Chão
-1991|b|pag|Fundo de Quintal|É Aí Que Quebra a Rocha
-1991|b|pag|Fundo de Quintal|Lucidez
-1991|b|pag|Grupo Raça|Eu e Ela
-1992|b|pag|Raça Negra|Cigana
-1992|b|pag|Raça Negra|Jeito Felino
-1992|b|pag|Raça Negra|Pensando em Você
-1992|b|pag|João Nogueira|Além do Espelho
-1992|b|pag|Jorge Aragão|Identidade
-1992|b|pag|Exaltasamba|Quero Sentir de Novo
-1992|b|pag|Katinguelê|Um Doce Sabor
-1992|b|pag|Agepê|Me Leva
-1993|b|pag|Só Pra Contrariar|Que Se Chama Amor
-1993|b|pag|Só Pra Contrariar|A Barata
-1993|b|pag|Só Pra Contrariar|Domingo
-1993|b|pag|Fundo de Quintal|A Batucada dos Nossos Tantãs
-1993|b|pag|Raça Negra|Estou Mal
-1993|b|pag|Negritude Júnior|Conto de Fadas
-1993|b|pag|Zeca Pagodinho|Alô Mundo
-1993|b|pag|Art Popular|Ôa Ôa (Canção do Amor)
-1994|b|pag|Molejo|Caçamba
-1994|b|pag|Só Pra Contrariar|Essa Tal Liberdade
-1994|b|pag|Só Pra Contrariar|É Bom Demais
-1994|b|pag|Raça Negra|Me Leva Junto com Você
-1994|b|pag|Raça Negra|Te Quero Comigo
-1994|b|pag|Negritude Júnior|Beijo Geladinho
-1994|b|pag|Negritude Júnior|Olhos Vermelhos
-1994|b|pag|Exaltasamba|24 Horas de Amor
-1995|b|pag|Raça Negra|É Tarde Demais
-1995|b|pag|Martinho da Vila|Mulheres
-1995|b|pag|Só Pra Contrariar|Tão Só
-1995|b|pag|Só Pra Contrariar|Te Amar Sem Medo
-1995|b|pag|Negritude Júnior|Cohab City
-1995|b|pag|Negritude Júnior|Absoluta
-1995|b|pag|Zeca Pagodinho|Samba pras Moças
-1995|b|pag|Martinho da Vila|Devagar, Devagarinho
-1996|b|pag|Molejo|Cilada
-1996|b|pag|Só Pra Contrariar|Dói Demais
-1996|b|pag|Negritude Júnior|Tanajura
-1996|b|pag|Art Popular|Temporal
-1996|b|pag|Art Popular|Pimpolho
-1996|b|pag|Exaltasamba|Telegrama
-1996|b|pag|Exaltasamba|Luz do Desejo
-1996|b|pag|Zeca Pagodinho|Verdade
-1997|b|pag|Só Pra Contrariar|Mineirinho
-1997|b|pag|Art Popular|Agamamou
-1997|b|pag|Só Pra Contrariar|Depois do Prazer
-1997|b|pag|Negritude Júnior|Que Dure Para Sempre
-1997|b|pag|Os Travessos|Quando a Gente Ama
-1997|b|pag|Molejo|Brincadeira de Criança
-1997|b|pag|Zeca Pagodinho|Faixa Amarela
-1997|b|pag|Os Morenos|Marrom Bombom
-1998|b|pag|Só Pra Contrariar|Quando É Amor
-1998|b|pag|Só Pra Contrariar|Tá Por Fora
-1998|b|pag|Katinguelê|Inaraí
-1998|b|pag|Exaltasamba|Me Apaixonei pela Pessoa Errada
-1998|b|pag|Molejo|Samba Rock do Molejão
-1998|b|pag|Katinguelê|Recado à Minha Amada (Lua Vai)
-1998|b|pag|Art Popular|Requebrabum
-1998|b|pag|Zeca Pagodinho|Vai Vadiar
-1999|b|pag|Só Pra Contrariar|Sai da Minha Aba
-1999|b|pag|Só Pra Contrariar|Interfone
-1999|b|pag|Jorge Aragão|Moleque Atrevido
-1999|b|pag|Jorge Aragão|Eu e Você Sempre
-1999|b|pag|Soweto|Farol das Estrelas
-1999|b|pag|Fundo de Quintal|Chega pra Sambar
-1999|b|pag|Raça Negra|Deus Me Livre
-1999|b|pag|Exaltasamba|Gamei
-2000|b|pag|Belo|Desafio
-2000|b|pag|Belo|Tua Boca
-2000|b|pag|Só Pra Contrariar|Não Chora
-2000|b|pag|Revelação|Na Palma da Mão
-2000|b|pag|Os Travessos|Tô Te Filmando (Sorria)
-2000|b|pag|Exaltasamba|Mega Star
-2000|b|pag|Zeca Pagodinho|Água da Minha Sede
-2000|b|pag|Kiloucura|Meu Casamento
-2001|b|pag|Revelação|Virou Religião
-2001|b|pag|Revelação|Esqueci de Te Esquecer
-2001|b|pag|Exaltasamba feat. Zeca Pagodinho|Choro de Alegria
-2001|b|pag|Os Travessos|Vou Te Procurar
-2001|b|pag|Só Pra Contrariar|Teu Olhar
-2001|b|pag|Fundo de Quintal|Papo de Samba
-2001|b|pag|Belo|Perfume
-2001|b|pag|Alcione|Você Me Vira a Cabeça (Me Tira do Sério)
-2002|b|pag|Zeca Pagodinho|Deixa a Vida Me Levar
-2002|b|pag|Revelação|Deixa Acontecer
-2002|b|pag|Revelação|Grades do Coração
-2002|b|pag|Revelação|Coração Radiante
-2002|b|pag|Só Pra Contrariar feat. Caetano Veloso|Final Feliz
-2002|b|pag|Exaltasamba|Como Nunca Amei Ninguém
-2002|b|pag|Alcione|A Loba
-2002|b|pag|Jorge Aragão|Já É
-2003|b|pag|Revelação|Preciso Te Amar
-2003|b|pag|Revelação|Essência da Paixão
-2003|b|pag|Exaltasamba|Estrela
-2003|b|pag|Só Pra Contrariar|Minha Fantasia
-2003|b|pag|Só Pra Contrariar|A Rede
-2003|b|pag|Zeca Pagodinho|Vacilão
-2003|b|pag|Belo|Reinventar
-2003|b|pag|Fundo de Quintal|Não Tá Nem Aí
-2004|b|pag|Revelação|Talvez
-2004|b|pag|Revelação|Horizonte de Emoção
-2004|b|pag|Só Pra Contrariar|Ela É Jogo Duro
-2004|b|pag|Só Pra Contrariar|Do Jeito Q' Eu Gosto
-2004|b|pag|Alcione|Faz uma Loucura por Mim
-2004|b|pag|Jeito Moleque|Eu Nunca Amei Assim
-2004|b|pag|Katinguelê|Corpo Lúcido
-2004|b|pag|Sorriso Maroto|Ainda Gosto de Você
-2005|b|pag|Revelação|Compasso do Amor
-2005|b|pag|Revelação|Verdadeira Paixão
-2005|b|pag|Alcione|Meu Ébano
-2005|b|pag|Zeca Pagodinho|Pra São Jorge
-2005|b|pag|Zeca Pagodinho|O Pai Coruja
-2005|b|pag|Jeito Moleque|Me Faz Feliz
-2005|b|pag|Sorriso Maroto|Futuro Prometido
-2005|b|pag|Inimigos da HP|Eu Sei de Cor
-2006|b|pag|Revelação|Velocidade da Luz
-2006|b|pag|Exaltasamba|Faz Falta
-2006|b|pag|Sorriso Maroto|É Diferente
-2006|b|pag|Sorriso Maroto|Tenho Medo
-2006|b|pag|Pixote|Insegurança
-2006|b|pag|Zeca Pagodinho|Quando a Gira Girou
-2006|b|pag|Jeito Moleque|Sobrenatural
-2006|b|pag|Inimigos da HP|Toca um Samba Aí
-2007|b|pag|Revelação|Baixa Essa Guarda
-2007|b|pag|Revelação|Capaz de Tudo
-2007|b|pag|Grupo Bom Gosto|Ninguém É Dono de Ninguém
-2007|b|pag|Grupo Bom Gosto|O Amor Chegou
-2007|b|pag|Sorriso Maroto|Não Tem Perdão
-2007|b|pag|Arlindo Cruz|Meu Lugar
-2007|b|pag|Exaltasamba|Tchau e Bença
-2007|b|pag|Diogo Nogueira|Fé em Deus
-2008|b|pag|Exaltasamba|Livre pra Voar
-2008|b|pag|Sorriso Maroto|Assim Você Mata o Papai
-2008|b|pag|Zeca Pagodinho|Ogum
-2008|b|pag|Zeca Pagodinho|Então Leva
-2008|b|pag|Zeca Pagodinho|Uma Prova de Amor
-2008|b|pag|Revelação|Aventureiro
-2008|b|pag|Exaltasamba|Valeu
-2008|b|pag|Grupo Revelação|Medo de Amar
-2009|b|pag|Revelação|Tá Escrito
-2009|b|pag|Revelação|Ajoelhou Tem Que Rezar
-2009|b|pag|Sorriso Maroto|E Agora Nós?
-2009|b|pag|Sorriso Maroto|Sinais
-2009|b|pag|Turma do Pagode feat. Leci Brandão|Vai com Deus
-2009|b|pag|Exaltasamba|Abandonado
-2009|b|pag|Exaltasamba|Até o Sol Quis Ver
-2009|b|pag|Arlindo Cruz|O Que É o Amor
-2010|b|pag|Exaltasamba|Tá Vendo Aquela Lua
-2010|b|pag|Revelação|Coração Blindado
-2010|b|pag|Revelação|Saudade do Amor
-2010|b|pag|Turma do Pagode|Camisa 10
-2010|b|pag|Turma do Pagode|Toma Jeito Coração
-2010|b|pag|Alexandre Pires feat. Seu Jorge|Eu Sou o Samba
-2010|b|pag|Alexandre Pires|Quem É Você
-2010|b|pag|Exaltasamba|Não Tem Hora Nem Lugar
-2011|b|pag|Revelação|Trilha do Amor
-2011|b|pag|Revelação|Pai
-2011|b|pag|Turma do Pagode|Lancinho
-2011|b|pag|Grupo Bom Gosto|Deixa Eu Cantar Meu Samba
-2011|b|pag|Grupo Bom Gosto|Patricinha de Olho Azul
-2011|b|pag|Diogo Nogueira|Pé na Areia
-2011|b|pag|Arlindo Cruz|O Bem
-2011|b|pag|Turma do Pagode|Cobertor de Orelha
-2012|b|pag|Thiaguinho|Ousadia e Alegria
-2012|b|pag|Péricles|Amei
-2012|b|pag|Péricles|Linguagem dos Olhos
-2012|b|pag|Revelação|Filho da Simplicidade
-2012|b|pag|Revelação|Só Vai de Camarote
-2012|b|pag|Mumuzinho|Curto Circuito
-2012|b|pag|Grupo Bom Gosto|Curtindo a Vida
-2012|b|pag|Thiaguinho|Buquê de Flores
-2013|b|pag|Thiaguinho|Desencana
-2013|b|pag|Thiaguinho|Será Que É Amor
-2013|b|pag|Péricles feat. Luan Santana|Cuidado Cupido
-2013|b|pag|Péricles|Se Eu Largar o Freio
-2013|b|pag|Revelação|Fala Baixinho (Shiii)
-2013|b|pag|Revelação|Mulher Traída
-2013|b|pag|Sorriso Maroto|Fofinha Delícia
-2013|b|pag|Thiaguinho|Sou o Cara pra Você
-2014|b|pag|Péricles|Até Que Durou
-2014|b|pag|Thiaguinho|Caraca, Muleke!
-2014|b|pag|Thiaguinho|Sem Você a Vida É Tão Sem Graça
-2014|b|pag|Péricles|Final de Tarde
-2014|b|pag|Dilsinho|Já Que Você Não Me Quer Mais
-2014|b|pag|Dilsinho|A Vingança
-2014|b|pag|Ferrugem|Climatizar
-2014|b|pag|Xande de Pilares|Clareou
-2015|b|pag|Péricles|Erro Meu
-2015|b|pag|Péricles|Feito pra Durar
-2015|b|pag|Thiaguinho feat. Rodriguinho|Pra Que Viver Nesse Mundo
-2015|b|pag|Thiaguinho|Hey, Mundo!
-2015|b|pag|Belo|Porta Aberta
-2015|b|pag|Belo|Tatuagem
-2015|b|pag|Mumuzinho|Fulminante
-2015|b|pag|Turma do Pagode|Sua Mãe Vai Me Amar
-2016|b|pag|Thiaguinho|Cancún
-2016|b|pag|Thiaguinho|Vamo Que Vamo
-2016|b|pag|Dilsinho|Trovão
-2016|b|pag|Dilsinho|Refém
-2016|b|pag|Sorriso Maroto|Dependente
-2016|b|pag|Exaltasamba|Pé na Porta
-2016|b|pag|Péricles|Lembranças de Nós Dois
-2016|b|pag|Pixote|Nem de Graça
-2017|b|pag|Ferrugem|Pra Você Acreditar
-2017|b|pag|Dilsinho|Péssimo Negócio
-2017|b|pag|Thiaguinho feat. Ludmilla|Só Vem!
-2017|b|pag|Thiaguinho|Já Fui de Você
-2017|b|pag|Péricles|Costumes Iguais
-2017|b|pag|Ferrugem|Eu Sou Feliz Assim
-2017|b|pag|Sorriso Maroto|Anjos Guardiões de Amor
-2017|b|pag|Dilsinho|Piquenique
-2018|b|pag|Thiaguinho|Acredito no Amor
-2018|b|pag|Thiaguinho|Ponto Fraco
-2018|b|pag|Péricles|Logo de Manhã
-2018|b|pag|Dilsinho|12 Horas
-2018|b|pag|Dilsinho feat. Ivete Sangalo|Ioiô
-2018|b|pag|Ferrugem|Pirata e Tesouro
-2018|b|pag|Ferrugem|Sinto Sua Falta
-2018|b|pag|Mumuzinho|Eu Mereço Ser Feliz
-2019|b|pag|Thiaguinho|Domingando
-2019|b|pag|Thiaguinho|Deixa Tudo Como Tá
-2019|b|pag|Péricles feat. Thiaguinho|No Fundo dos Meus Olhos
-2019|b|pag|Dilsinho|Controle Remoto
+2019|b|funk|Pedro Sampaio|Sentadão
+2019|b|rapnac|Matuê|Kenny G
+2019|b|rapnac|Djonga|Leal
+2019|b|rapnac|Pineapple StormTv|Poesia Acústica #6: Era Uma Vez
+2019|b|funk|Kevin o Chris|Ela É do Tipo
 2019|b|pag|Dilsinho|Onze e Pouquinho
-2019|b|pag|Ferrugem|Chopp Garotinho
-2019|b|pag|Menos É Mais|Vai Me Dando Corda
-2019|b|pag|Ferrugem|Atrasadinha
-2020|b|pag|Thiaguinho|Era Uma Vez
-2020|b|pag|Thiaguinho|A Fila Anda
-2020|b|pag|Péricles|Tô Achando Que É Amor
-2020|b|pag|Dilsinho|Deixa pra Amanhã
-2020|b|pag|Menos É Mais|Recaída
-2020|b|pag|Menos É Mais|Adorei
-2020|b|pag|Ludmilla|Amor Difícil
-2020|b|pag|Mumuzinho|Mantra
-2021|b|pag|Menos É Mais|Melhor Eu Ir
-2021|b|pag|Menos É Mais & Matheus Fernandes|Lapada Dela
-2021|b|pag|Menos É Mais|Pagando Mal com Mal
-2021|b|pag|Péricles|Eu Odeio Te Amar
-2021|b|pag|Dilsinho|Porre
-2021|b|pag|Mumuzinho|Tomara
-2021|b|pag|Ludmilla|Não É Por Maldade
-2021|b|pag|Thiaguinho|Falta Você
-
+2019|b|sert|Gusttavo Lima|Cem Mil
+2020|b|sert|Gustavo Mioto|Com ou Sem Mim
+2020|b|sert|Barões da Pisadinha|Recairei
+2020|b|sert|Jonas Esticado|Investe em Mim
+2020|b|funk|MC Niack|Oh Juliana
+2020|b|rapnac|Orochi|Amor de Fim de Noite
+2020|b|rapnac|Matuê|Máquina do Tempo
+2020|b|pag|Grupo Menos É Mais|Melhor Eu Ir / Ligando os Fatos / Sonho de Amor / Deixa Eu Te Querer
+2020|b|sert|João Gomes|Dengo
+2020|b|rapnac|Teto|M4
+2020|b|sert|Barões da Pisadinha|Tá Rocheda
+2021|b|sert|Luan Santana|Morena
+2021|b|sert|Zé Neto & Cristiano|Alô Ambev
+2021|b|sert|Tierry|Hackearam-me
+2021|b|rapnac|L7nnon|Freio da Blazer
+2021|b|popbr|Gloria Groove|Bonekinha
+2021|b|popbr|Gloria Groove|A Queda
+2021|b|rapnac|Matuê|Sem Dó
+2021|b|sert|Matheus Fernandes|Baby Me Atende
+2021|b|sert|Gustavo Mioto|Despedida de Casal
+2021|b|sert|Israel & Rodolffo|Batom de Cereja
+2022|b|funk|Pedro Sampaio|Dançarina
+2022|b|funk|Wiu & MC Ryan SP|Felina
+2022|b|rapnac|Teto|Fim de Semana no Rio
+2022|b|popbr|Jão|Idiota
+2022|b|popbr|Gloria Groove|Vermelho
+2022|b|popbr|Luísa Sonza|Cachorrinhas
+2022|b|funk|MC Hariel|O Fim É Triste
+2022|b|sert|Hugo & Guilherme feat. Marília Mendonça|Mal Feito
+2022|b|funk|MC Paiva|Casei com a Putaria
+2022|b|sert|Matheus Fernandes|Balanço da Rede
+2023|b|sert|Simone Mendes|Erro Gostoso
+2023|b|sert|Zé Neto & Cristiano|Oi Balde
+2023|b|funk|Dennis DJ & MC Kevin o Chris|Tá OK
+2023|b|funk|Bibi Babydoll & DJ Brunin XM|Automotivo Bibi Fogosa
+2023|b|rapnac|Veigh|Novo Balanço
+2023|b|rapnac|Matuê feat. Rich the Kid|Conexões de Máfia
+2023|b|rapnac|Vulgo FK|2023
+2023|b|pag|Sorriso Maroto|Segredos
+2023|b|popbr|Luísa Sonza|Chico
+2023|b|rapnac|Marcos Baroni|Melhor Dia 11: Ilusão com Autoestima
+2024|b|sert|Manu & Simone Mendes|Daqui Pra Sempre
+2024|b|sert|Lauana Prado|Escrito nas Estrelas
+2024|b|sert|Simone Mendes|Dois Tristes
+2024|b|funk|MC IG|Let's Go 4
+2024|b|funk|MC PH|Os Menino Tá com Pacote
+2024|b|rapnac|Matuê|Crack com Mussilon
+2024|b|pag|Ferrugem|Me Bloqueia
+2024|b|popbr|Pabllo Vittar|São Amores
+2024|b|sert|Grelo|Só Fé
+2024|b|sert|J. Eskine|Resenha do Arrocha
+2025|b|sert|Simone Mendes|Me Ama ou Me Larga
+2025|b|funk|Major RD|Só Rock 3
+2025|b|pag|Grupo Menos É Mais & Simone Mendes|P do Pecado
+2025|b|pag|Grupo Menos É Mais|Coração Partido
+2025|b|rapnac|Kayblack|Discreto
+2025|b|rapnac|BK|Cacos de Vidro
+2025|b|rapnac|BK|Planos
+2025|b|sert|Matheus & Kauan|Ilusão de Ótica
+2025|b|funk|DG & Batidão Stronda|Mãe Solteira
+2025|b|pag|Vitinho Imperador|Eu Me Apaixonei
 1980|g|pop|Olivia Newton-John|Magic
 1980|g|pop|Christopher Cross|Sailing
 1980|g|pop|ABBA|The Winner Takes It All
@@ -1932,7 +841,6 @@
 2025|g|pop|Justin Bieber|Daisies
 2025|g|pop|HUNTR/X|Golden
 2025|g|pop|Chappell Roan|Pink Pony Club
-
 1980|g|rock|AC/DC|Back in Black
 1980|g|rock|Queen|Another One Bites the Dust
 1980|g|rock|AC/DC|You Shook Me All Night Long
@@ -2269,7 +1177,6 @@
 2021|g|rock|Royal Blood|Typhoons
 2021|g|rock|Twenty One Pilots|Shy Away
 2021|g|rock|Wolf Alice|Smile
-
 1980|g|hip|Kurtis Blow|The Breaks
 1980|g|hip|Yarbrough & Peoples|Don't Stop the Music
 1980|g|hip|Stevie Wonder|Master Blaster (Jammin')
@@ -2519,7 +1426,7 @@
 2010|g|hip|Trey Songz feat. Nicki Minaj|Bottoms Up
 2010|g|hip|Usher feat. will.i.am|OMG
 2011|g|hip|Nicki Minaj|Super Bass
-2011|g|hip|Jay-Z & Kanye West|Otis
+2011|g|hip|Lil Wayne|How to Love
 2011|g|hip|Drake|Headlines
 2011|g|hip|The Weeknd|Wicked Games
 2011|g|hip|Beyoncé|Love On Top
@@ -2630,7 +1537,6 @@
 2024|g|hip|Muni Long|Made for Me
 2024|g|hip|Jack Harlow|Lovin On Me
 2024|g|hip|The Weeknd & Playboi Carti|Timeless
-
 1990|g|ele|Snap!|The Power
 1990|g|ele|Deee-Lite|Groove Is in the Heart
 1990|g|ele|Black Box|Everybody Everybody
@@ -2903,7 +1809,6 @@
 2023|g|ele|Skrillex, Fred again.. & Flowdan|Rumble
 2023|g|ele|Cassö, Raye & D-Block Europe|Prada
 2023|g|ele|Mau P|Drugs from Amsterdam
-
 1996|g|lat|Los del Río|Macarena
 1996|g|lat|Shakira|Estoy Aquí
 1996|g|lat|Enrique Iglesias|Experiencia Religiosa
@@ -3152,30 +2057,14 @@
     pop: 'Pop', rock: 'Rock', hip: 'Hip-Hop & R&B', ele: 'Eletrônica', lat: 'Latino'
   };
 
-  // type: 'br' = só Brasil, 'gr' = só gringa, 'mix' = Brasil x gringa
-  // mix: as rodadas mostram até 4 músicas de cada lado
+  // type: 'br' = só Brasil, 'mix' = Brasil x gringa
+  // br: 10 músicas brasileiras por ano; mix: 5 brasileiras (sorteadas entre as 10 do ano) x 5 gringas
   const CATEGORIES = [
-    { key: 'br-todos', type: 'br', name: 'Todo o Brasil', genres: ['sert', 'funk', 'pag', 'mpb', 'rocknac', 'rapnac', 'popbr'] },
-    { key: 'sertanejo', type: 'br', name: 'Sertanejo', genres: ['sert'] },
-    // Rap Nacional não tem 8 músicas em todo ano, então joga junto com o Funk
-    { key: 'rap-funk', type: 'br', name: 'Rap & Funk', genres: ['rapnac', 'funk'] },
-    { key: 'pagode', type: 'br', name: 'Pagode & Samba', genres: ['pag'] },
-    // MPB e Pop BR se completam: juntas têm 8 músicas em todo ano de 1969 a 2023
-    { key: 'mpb-pop', type: 'br', name: 'MPB & Pop BR', genres: ['mpb', 'popbr'] },
-    { key: 'rock-nacional', type: 'br', name: 'Rock Nacional', genres: ['rocknac'] },
-    { key: 'gr-todos', type: 'gr', name: 'Toda a gringa', genres: ['pop', 'rock', 'hip', 'ele', 'lat'] },
-    { key: 'pop', type: 'gr', name: 'Pop', genres: ['pop'] },
-    { key: 'rock', type: 'gr', name: 'Rock', genres: ['rock'] },
-    { key: 'hiphop', type: 'gr', name: 'Hip-Hop & R&B', genres: ['hip'] },
-    { key: 'eletronica', type: 'gr', name: 'Eletrônica', genres: ['ele'] },
-    { key: 'latino', type: 'gr', name: 'Latino', genres: ['lat'] },
-    { key: 'br-x-gringa', type: 'mix', name: 'Brasil x Gringa', genres: null },
-    { key: 'pop-x-pop', type: 'mix', name: 'Pop BR x Pop gringo', genres: ['popbr', 'pop'] },
-    { key: 'rock-x-rock', type: 'mix', name: 'Rock BR x Rock gringo', genres: ['rocknac', 'rock'] },
-    { key: 'rap-x-rap', type: 'mix', name: 'Rap BR x Rap gringo', genres: ['rapnac', 'hip'] }
+    { key: 'br-todos', type: 'br', name: 'Todo o Brasil', genres: null },
+    { key: 'br-x-gringa', type: 'mix', name: 'Brasil x Gringa', genres: null }
   ];
 
-  const MAX_OPTIONS = 8;
+  const MAX_OPTIONS = 10;
 
   function slug(s) {
     return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()

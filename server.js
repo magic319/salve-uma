@@ -210,7 +210,7 @@ async function previewFor(songId) {
 
 app.get('/api/preview', async (req, res, next) => {
   try {
-    const ids = String(req.query.ids || '').split(',').filter((id) => Game.SONG_BY_ID[id]).slice(0, 8);
+    const ids = String(req.query.ids || '').split(',').filter((id) => Game.SONG_BY_ID[id]).slice(0, 10);
     const out = {};
     await Promise.all(ids.map(async (id) => {
       try { out[id] = await previewFor(id); } catch { out[id] = null; }

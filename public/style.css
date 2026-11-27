@@ -160,7 +160,7 @@ body.is-playing .logo-disc { animation: logo-spin 1.8s linear infinite; }
 .cover-sm { width: 44px; border-radius: 6px; }
 .cover-sm .cover-initials { font-size: 0.85rem; }
 
-.options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.options { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 860px) { .options { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .opt {
   position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 12px;

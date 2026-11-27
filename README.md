@@ -1,12 +1,11 @@
 # Salve Uma
 
-Jogo de música: a cada rodada aparece um ano e 8 músicas lançadas nele, uma por vez, cada uma com a capa do álbum e tocando um trechinho. Um botão de play na capa continua a música ou pausa. Você salva uma e vê quantos por cento das pessoas salvaram cada música.
+Jogo de música: a cada rodada aparece um ano e 10 músicas que fizeram sucesso nele, uma por vez, cada uma com a capa do álbum e tocando um trechinho. Um botão de play na capa continua a música ou pausa. Você salva uma e vê quantos por cento das pessoas salvaram cada música.
 
-As categorias são divididas em três grupos:
+São duas categorias:
 
-- **Só Brasil**: Todo o Brasil, Sertanejo, Rap & Funk, MPB & Pop BR, Pagode & Samba, Rock Nacional
-- **Só gringa**: Toda a gringa, Pop, Rock, Hip-Hop & R&B, Eletrônica, Latino
-- **Misturado**: Brasil x Gringa, Pop BR x Pop gringo, Rock BR x Rock gringo, Rap BR x Rap gringo
+- **Todo o Brasil**: as 10 músicas brasileiras escolhidas para o ano
+- **Brasil x Gringa**: 5 dessas 10 contra 5 músicas gringas do mesmo ano
 
 ## Rodar localmente
 
@@ -41,7 +40,7 @@ ano|origem|gênero|artista|título
 - gêneros BR: `sert`, `funk`, `pag`, `mpb`, `rocknac`, `rapnac`, `popbr`
 - gêneros gringos: `pop`, `rock`, `hip`, `ele`, `lat`
 
-O jogo vai de 1980 em diante. A ideia é que cada ano tenha os 8 maiores hits do gênero (paradas de fim de ano quando existem; nas décadas sem parada, os sucessos mais lembrados). Cada categoria tem 8 músicas em todos os anos do seu intervalo, sem pular ano. Nas categorias juntadas a divisão é fixa: Rap & Funk = 4 + 4 (1992–1993 só rap); MPB & Pop BR = 4 + 4 (8 de MPB até 1982, 8 de Pop BR em 2022–2023). O ano de cada música é o ano em que ela fez sucesso. Cada rodada mostra até 8 músicas, revezando entre os gêneros da categoria; nas misturadas são 4 brasileiras e 4 gringas. Um ano só aparece como rodada quando a categoria tem pelo menos 2 músicas naquele ano. As opções de cada rodada são sorteadas de forma fixa, então todo mundo vê as mesmas e as porcentagens são comparáveis.
+O jogo vai de 1980 em diante. Cada ano tem 10 músicas brasileiras escolhidas a dedo, todas aparecem em "Todo o Brasil". O ano de cada música é o ano em que ela fez sucesso. No "Brasil x Gringa", 5 das 10 brasileiras e 5 gringas do mesmo ano são sorteadas de forma fixa, então todo mundo vê as mesmas e as porcentagens são comparáveis. O gênero de cada música não muda as rodadas, só organiza a lista.
 
 Atenção: incluir ou remover músicas de um ano pode mudar as opções daquela rodada. Votos em músicas que saíram da rodada deixam de contar.
 
@@ -65,7 +64,7 @@ O script lista no final as músicas que não encontrou; elas aparecem com as ini
 | `GET /api/results?cat=sertanejo` | votos por rodada e por música da categoria |
 | `POST /api/vote` `{voterId, roundId, songId}` | registra ou troca o voto e devolve a contagem da rodada |
 | `GET /api/top[?cat=...]` | 10 músicas mais salvas |
-| `GET /api/preview?ids=a,b,...` | link do trecho de 30 s de até 8 músicas (`null` quando não tem) |
+| `GET /api/preview?ids=a,b,...` | link do trecho de 30 s de até 10 músicas (`null` quando não tem) |
 | `GET /health` | status e tipo de armazenamento |
 
 Cada navegador recebe um id anônimo guardado no `localStorage`, com 1 voto por rodada. Há um limite de 90 votos por minuto por IP. Isso segura spam simples, mas não impede alguém determinado de votar várias vezes limpando o navegador. Se precisar de mais segurança, adicione login ou captcha.
