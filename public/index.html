@@ -52,6 +52,15 @@
         <div class="cat-head"><span class="pill pill-mix">BR × GRINGA</span><h2>Brasil x Gringa</h2></div>
         <div class="cat-grid" id="cats-mix"></div>
       </div>
+      <div class="cat-section live-section">
+        <div class="cat-head"><span class="pill pill-live">KICK</span><h2>Modo live</h2></div>
+        <p class="note">Para streamers: conecte o chat do seu canal e abra a votação em cada ano. O chat vota digitando o número da música, de 1 a 10. Os votos do chat aparecem só na sua tela e não entram nas porcentagens do site. Para experimentar sem live, use o canal <strong>teste</strong>.</p>
+        <form class="live-form" id="live-form">
+          <input id="live-channel" class="live-input" placeholder="nome do canal na Kick" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Nome do canal na Kick">
+          <button class="btn" type="submit" id="live-connect">Conectar ao chat</button>
+        </form>
+        <p class="note" id="live-status" role="status"></p>
+      </div>
 
       <div class="top-section">
         <h2>Mais salvas até agora</h2>
@@ -87,6 +96,14 @@
         <label class="tool volume" for="volume"><span>Volume</span><input type="range" id="volume" min="0" max="1" step="0.05" value="0.8" aria-label="Volume"></label>
         <button type="button" class="tool" id="skip" hidden>Mostrar todas</button>
       </div>
+      <div class="live-panel" id="live-panel" hidden>
+        <span class="live-dot" id="live-dot" aria-hidden="true"></span>
+        <span class="live-info" id="live-info" role="status"></span>
+        <select id="live-time" class="tool live-time" aria-label="Tempo da votação do chat">
+          <option value="15">15 s</option><option value="30" selected>30 s</option><option value="45">45 s</option><option value="60">60 s</option><option value="90">90 s</option>
+        </select>
+        <button type="button" class="btn btn-live" id="live-open">Abrir votação do chat</button>
+      </div>
       <div class="options" id="options"></div>
       <div class="round-foot">
         <p class="note" id="round-note" role="status"></p>
@@ -116,6 +133,7 @@
         <p>Você salva uma. Depois do voto aparece a porcentagem de pessoas que salvou cada música naquele ano.</p>
         <p>Cada pessoa tem um voto por rodada. Se jogar a mesma rodada de novo, o voto novo substitui o anterior.</p>
         <p>No Brasil x Gringa, cada rodada coloca cinco músicas brasileiras contra cinco gringas.</p>
+        <p>No modo live, o streamer conecta o chat do canal dele na Kick e abre a votação em cada ano. O chat vota digitando o número da música, de 1 a 10, e cada pessoa tem um voto por votação (vale o último número). Os votos do chat ficam só na tela da live e não entram nas porcentagens do site.</p>
         <p>As músicas aparecem uma por vez, cada uma tocando um trechinho. Use o botão de play na capa para ouvir mais um pouco ou pausar, e "Mostrar todas" para pular a apresentação. "Ouvir" abre a música inteira no YouTube. Capas e trechos vêm do Deezer.</p>
       </div>
     </section>

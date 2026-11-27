@@ -24,7 +24,7 @@
   // ---------- navegação ----------
   const VIEWS = ['home', 'decade', 'round', 'summary', 'how'];
   function show(view) {
-    if (view !== 'round' && typeof endIntro === 'function') { endIntro(); stopAudio(false); }
+    if (view !== 'round' && typeof endIntro === 'function') { endIntro(); stopAudio(false); cancelVote(); }
     VIEWS.forEach((v) => { $('view-' + v).hidden = v !== view; });
     window.scrollTo(0, 0);
     if (view === 'home') loadTop();
@@ -437,6 +437,7 @@
       ]);
       box.append(card);
     });
+    liveDecorate(round);
     runIntro(round);
     const nextRound = state.rounds[state.index + 1];
     preloadCovers(nextRound);
@@ -548,6 +549,241 @@
       $('share').textContent = 'Copie o texto abaixo';
     }
   });
+
+  // ---------- modo live: o chat da Kick vota digitando o número da música ----------
+  // Os votos do chat ficam só na tela do streamer: não vão para o servidor nem para as
+  // porcentagens do site. Cada pessoa do chat tem um voto por votação (vale o último número).
+  // O chat é lido pela mesma conexão que o site da Kick usa (Pusher). Não é a API oficial,
+  // então pode parar de funcionar se a Kick mudar algo. A chave do Pusher muda de tempos em
+  // tempos (mudou em out/2026), então é pedida para a Kick a cada conexão; a fixa abaixo só
+  // é usada se esse pedido falhar.
+  const KICK_FALLBACK = { app_key: '34bf7a0ff419a2a775b9', cluster: 'us2' };
+  const SAFE_KEY = /^[A-Za-z0-9_-]{2,64}$/;
+  const kickWsUrl = (c) => 'wss://ws-' + c.cluster + '.pusher.com/app/' + c.app_key + '?protocol=7&client=js&version=8.4.0&flash=false';
+  function pickCreds(c) { return c && SAFE_KEY.test(c.app_key || '') && SAFE_KEY.test(c.cluster || '') ? { app_key: c.app_key, cluster: c.cluster } : null; }
+  async function kickCreds() {
+    // 1) direto na Kick, pelo navegador
+    try {
+      const r = await fetch('https://web.kick.com/api/v1/realtime/connection', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ client: { id: 'salve-uma', type: 'web' }, capabilities: { accepted_providers: [{ provider: 'pusher' }] } })
+      });
+      if (r.ok) {
+        const b = await r.json();
+        const conns = (b && b.data && b.data.connections) || b.connections || [];
+        const c = pickCreds((conns.find((x) => x.provider === 'pusher') || {}).credentials);
+        if (c) return c;
+      }
+    } catch { /* a Kick pode não deixar o navegador pedir: tenta pelo servidor */ }
+    // 2) pelo nosso servidor
+    try {
+      const c = pickCreds(await api('/api/kick/connection'));
+      if (c) return c;
+    } catch { /* usa a chave fixa */ }
+    return KICK_FALLBACK;
+  }
+  const VOTE_RE = /^\s*#?(10|[1-9])\s*$/;
+  const live = { on: false, channel: '', status: 'off', conn: null, voting: false, closed: false, endsAt: 0, timer: null, votes: new Map(), paint: 0 };
+
+  function connectKick(channel, onMsg, onStatus) {
+    let ws = null, stopped = false, retry = 0, chatroomId = null;
+    async function resolveRoom() {
+      if (/^\d+$/.test(channel)) return Number(channel); // id do chat digitado direto
+      const r = await fetch('https://kick.com/api/v2/channels/' + encodeURIComponent(channel), { headers: { Accept: 'application/json' } });
+      if (r.status === 404) throw new Error('Não achei o canal "' + channel + '" na Kick.');
+      if (!r.ok) throw new Error('A Kick não respondeu (erro ' + r.status + '). Tente de novo.');
+      const j = await r.json();
+      if (!j.chatroom || !j.chatroom.id) throw new Error('Não achei o chat desse canal.');
+      return j.chatroom.id;
+    }
+    let lastError = '';
+    async function open() {
+      const creds = await kickCreds(); // a cada (re)conexão: a chave pode ter mudado
+      if (stopped) return;
+      ws = new WebSocket(kickWsUrl(creds));
+      ws.onmessage = (m) => {
+        let d; try { d = JSON.parse(m.data); } catch { return; }
+        if (d.event === 'pusher:connection_established') {
+          ws.send(JSON.stringify({ event: 'pusher:subscribe', data: { auth: '', channel: 'chatrooms.' + chatroomId + '.v2' } }));
+        } else if (d.event === 'pusher_internal:subscription_succeeded') {
+          retry = 0; lastError = ''; onStatus('on');
+        } else if (d.event === 'pusher:ping') {
+          ws.send(JSON.stringify({ event: 'pusher:pong', data: {} }));
+        } else if (d.event === 'pusher:error') {
+          const e = typeof d.data === 'string' ? (() => { try { return JSON.parse(d.data); } catch { return {}; } })() : (d.data || {});
+          lastError = (e.code ? e.code + ' ' : '') + (e.message || '');
+        } else if (d.event === 'App\\Events\\ChatMessageEvent') {
+          let x; try { x = typeof d.data === 'string' ? JSON.parse(d.data) : d.data; } catch { return; }
+          const s = x.sender || {};
+          onMsg({ user: String(s.id || s.username || ''), text: String(x.content || '') });
+        }
+      };
+      ws.onclose = (ev) => {
+        if (stopped) return;
+        if (!lastError && ev && ev.code && ev.code !== 1000) lastError = 'código ' + ev.code + (ev.reason ? ' ' + ev.reason : '');
+        retry++;
+        // depois de algumas tentativas, mostra o motivo que a Kick deu
+        onStatus('reconnecting', retry >= 3 && lastError ? 'Reconectando ao chat… (a Kick recusou: ' + lastError + ')' : '');
+        setTimeout(() => { if (!stopped) open(); }, Math.min(15000, 1000 * 2 ** retry));
+      };
+    }
+    resolveRoom()
+      .then((id) => { chatroomId = id; if (!stopped) open(); })
+      .catch((e) => { if (!stopped) onStatus('error', e.message || 'Não deu para falar com a Kick.'); });
+    return { stop() { stopped = true; if (ws) ws.close(); } };
+  }
+
+  // Canal "teste": um chat de mentira votando sem parar, para experimentar sem live.
+  function simulatedChat(onMsg, onStatus) {
+    const weights = Array.from({ length: 10 }, () => Math.random() ** 2);
+    const sum = weights.reduce((a, b) => a + b, 0);
+    const noise = ['kkkkk', 'essa é boa demais', 'salve', 'que ano', 'PRIMEIRO', '11', 'vota no 3 galera'];
+    const t = setInterval(() => {
+      const user = 'viewer' + Math.floor(Math.random() * 300);
+      if (Math.random() < 0.2) return onMsg({ user, text: noise[Math.floor(Math.random() * noise.length)] });
+      let r = Math.random() * sum, n = 0;
+      while (r > weights[n] && n < 9) r -= weights[n++];
+      onMsg({ user, text: String(n + 1) });
+    }, 120);
+    setTimeout(() => onStatus('on'), 300);
+    return { stop() { clearInterval(t); } };
+  }
+
+  const LIVE_TEXT = { off: '', connecting: 'Conectando ao chat…', on: 'Chat conectado', reconnecting: 'Reconectando ao chat…', error: '' };
+  function setLiveStatus(status, msg) {
+    live.status = status;
+    const text = msg || (LIVE_TEXT[status] + (status === 'on' ? ': ' + live.channel : ''));
+    $('live-status').textContent = text;
+    $('live-status').classList.toggle('error', status === 'error');
+    $('live-connect').textContent = live.on ? 'Desconectar' : 'Conectar ao chat';
+    $('live-channel').disabled = live.on;
+    $('live-panel').hidden = !live.on;
+    $('live-dot').dataset.status = status;
+    if (!live.voting) $('live-info').textContent = text;
+    if (status === 'error') stopLive(true);
+  }
+
+  function startLive(channel) {
+    live.on = true;
+    live.channel = channel;
+    save('salvauma:kick', channel);
+    setLiveStatus('connecting');
+    const onStatus = (s, msg) => setLiveStatus(s, msg);
+    live.conn = channel.toLowerCase() === 'teste' ? simulatedChat(onChat, onStatus) : connectKick(channel, onChat, onStatus);
+    const round = state.rounds[state.index];
+    if (!$('view-round').hidden && round) liveDecorate(round);
+  }
+  function stopLive(keepMessage) {
+    if (live.conn) live.conn.stop();
+    live.conn = null;
+    live.on = false;
+    cancelVote();
+    document.querySelectorAll('.opt-num, .chat-row').forEach((n) => n.remove());
+    if (!keepMessage) setLiveStatus('off');
+    else { $('live-connect').textContent = 'Conectar ao chat'; $('live-channel').disabled = false; $('live-panel').hidden = true; }
+  }
+  $('live-channel').value = load('salvauma:kick', '');
+  $('live-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (live.on) return stopLive();
+    const channel = $('live-channel').value.trim().replace(/^.*kick\.com\//i, '').replace(/[/?#].*$/, '');
+    if (!channel) { $('live-channel').focus(); return; }
+    $('live-channel').value = channel;
+    startLive(channel);
+  });
+
+  // Número grande em cada capa e uma barrinha com os votos do chat
+  function liveDecorate(round) {
+    cancelVote();
+    if (!live.on) return;
+    [...$('options').querySelectorAll('.opt')].forEach((card, i) => {
+      if (!card.querySelector('.opt-num')) card.querySelector('.opt-media').append(el('span', { class: 'opt-num', text: String(i + 1), 'aria-hidden': 'true' }));
+      if (!card.querySelector('.chat-row')) {
+        card.querySelector('.opt-body').append(el('div', { class: 'chat-row', hidden: '' }, [
+          el('span', { class: 'chat-bar' }, [el('span')]), el('span', { class: 'chat-n' })
+        ]));
+      }
+    });
+    $('live-open').textContent = 'Abrir votação do chat';
+  }
+
+  function onChat(msg) {
+    if (!live.voting || !msg.user) return;
+    const m = msg.text.match(VOTE_RE);
+    const round = state.rounds[state.index];
+    if (!m || !round || Number(m[1]) > round.options.length) return;
+    live.votes.set(msg.user, Number(m[1]));
+    if (!live.paint) live.paint = requestAnimationFrame(paintChat);
+  }
+
+  function chatCounts() {
+    const counts = new Array(10).fill(0);
+    live.votes.forEach((n) => { counts[n - 1]++; });
+    return counts;
+  }
+  function paintChat() {
+    live.paint = 0;
+    const counts = chatCounts();
+    const total = live.votes.size;
+    [...$('options').querySelectorAll('.opt')].forEach((card, i) => {
+      const row = card.querySelector('.chat-row');
+      if (!row) return;
+      row.hidden = false;
+      const pct = total ? Math.round(counts[i] / total * 100) : 0;
+      row.querySelector('.chat-bar span').style.width = pct + '%';
+      row.querySelector('.chat-n').textContent = counts[i] + ' · ' + pct + '%';
+    });
+    if (live.voting) {
+      const left = Math.max(0, Math.ceil((live.endsAt - Date.now()) / 1000));
+      $('live-info').textContent = 'Chat votando: digite de 1 a ' + state.rounds[state.index].options.length + ' · ' + total + (total === 1 ? ' voto' : ' votos') + ' · ' + left + ' s';
+    }
+  }
+
+  function openVote() {
+    endIntro(true); // mostra todas as músicas para o chat ver os números
+    document.querySelectorAll('.opt.chat-win').forEach((c) => c.classList.remove('chat-win'));
+    document.querySelectorAll('.badge-chat').forEach((b) => b.remove());
+    live.votes.clear();
+    live.voting = true;
+    live.endsAt = Date.now() + Number($('live-time').value) * 1000;
+    $('live-open').textContent = 'Encerrar agora';
+    $('live-panel').classList.add('voting');
+    clearInterval(live.timer);
+    live.timer = setInterval(() => { if (Date.now() >= live.endsAt) closeVote(); else paintChat(); }, 250);
+    paintChat();
+  }
+  function closeVote() {
+    if (!live.voting) return;
+    live.voting = false;
+    clearInterval(live.timer);
+    $('live-panel').classList.remove('voting');
+    paintChat();
+    const counts = chatCounts();
+    const total = live.votes.size;
+    const max = Math.max(...counts);
+    const cards = [...$('options').querySelectorAll('.opt')];
+    const winners = cards.filter((c, i) => max > 0 && counts[i] === max);
+    winners.forEach((card) => {
+      card.classList.add('chat-win');
+      card.querySelector('.opt-tags').append(el('span', { class: 'badge badge-chat', text: 'Chat salvou' }));
+    });
+    const names = winners.map((c) => SONG_BY_ID[c.dataset.id].title);
+    $('live-info').textContent = !total ? 'Votação encerrada: ninguém votou.'
+      : 'Votação encerrada: ' + total + (total === 1 ? ' voto' : ' votos') + '. ' + (names.length > 1 ? 'Empate: ' + names.join(', ') : 'O chat salvou ' + names[0]) + '.';
+    $('live-open').textContent = 'Votar de novo';
+    const last = state.index === state.rounds.length - 1;
+    $('next').textContent = last ? 'Ver minha lista →' : 'Próximo ano →';
+    $('next').hidden = false;
+  }
+  function cancelVote() {
+    live.voting = false;
+    clearInterval(live.timer);
+    if (live.paint) { cancelAnimationFrame(live.paint); live.paint = 0; }
+    const panel = $('live-panel');
+    if (panel) panel.classList.remove('voting');
+    if (live.on) $('live-info').textContent = LIVE_TEXT[live.status] + (live.status === 'on' ? ': ' + live.channel : '');
+  }
+  $('live-open').addEventListener('click', () => (live.voting ? closeVote() : openVote()));
 
   renderCategories();
   show('home');

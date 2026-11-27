@@ -12,6 +12,8 @@
   --gr: #3c55b8;
   --sun: #e5a50a;
   --sun-ink: #2a1d00;
+  --live: #2fb10a;      /* modo live (verde da Kick, mais escuro no tema claro) */
+  --live-ink: #0b1a05;
   --danger: #b3261e;
   --buoy: #e2553a;
   --buoy-base: #fbf8f2; /* faixas claras da boia */
@@ -32,6 +34,8 @@
     --gr: #8fa4ff;
     --sun: #ffc83d;
     --sun-ink: #241a00;
+    --live: #53fc18;
+    --live-ink: #0b1a05;
     --danger: #ff8a80;
     --buoy: #ff6b4a;
     --buoy-base: #1f1f1f; /* no disco claro, as faixas viram escuras */
@@ -260,4 +264,47 @@ body.is-playing .logo-disc { animation: logo-spin 1.8s linear infinite; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
   body.is-playing .logo-disc { animation: none; }
+}
+
+/* Modo live (chat da Kick) */
+.pill-live { background: var(--live); color: var(--live-ink); }
+.live-section .note { margin: 0 0 12px; max-width: 64ch; }
+.live-section .note strong { color: var(--ink); }
+.live-form { display: flex; gap: 8px; flex-wrap: wrap; }
+.live-input {
+  flex: 1 1 220px; max-width: 320px; padding: 12px 16px; border-radius: 999px; border: 2px solid var(--line);
+  background: var(--surface); color: var(--ink); font: 600 1rem/1 var(--font-body);
+}
+.live-input:focus-visible { outline: none; border-color: var(--ink); }
+.live-input:disabled { opacity: .7; }
+#live-status { margin-top: 10px; min-height: 1.4em; }
+#live-status.error { color: var(--danger); }
+.live-panel {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; padding: 10px 12px 10px 16px;
+  background: var(--surface); border: 2px solid var(--line); border-radius: 14px;
+}
+.live-panel.voting { border-color: var(--live); }
+.live-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
+.live-dot[data-status="on"] { background: var(--live); box-shadow: 0 0 0 4px color-mix(in srgb, var(--live) 25%, transparent); }
+.live-dot[data-status="reconnecting"], .live-dot[data-status="connecting"] { background: var(--sun); }
+.live-panel.voting .live-dot { animation: live-pulse 1s ease-in-out infinite; }
+@keyframes live-pulse { 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--live) 10%, transparent); } }
+.live-info { flex: 1 1 240px; font: 600 0.92rem/1.3 var(--font-body); font-variant-numeric: tabular-nums; }
+.live-time { padding-right: 10px; }
+.btn-live { background: var(--live); color: var(--live-ink); padding: 11px 18px; }
+.opt-num {
+  position: absolute; top: 6px; left: 6px; z-index: 3; min-width: 38px; height: 38px; padding: 0 8px; border-radius: 10px;
+  display: grid; place-items: center; background: var(--ink); color: var(--bg);
+  font: 800 1.35rem/1 var(--font-display); font-variant-numeric: tabular-nums; box-shadow: 0 2px 8px rgb(0 0 0 / .35);
+}
+.chat-row { display: flex; align-items: center; gap: 8px; position: relative; z-index: 1; }
+.chat-bar { flex: 1; height: 8px; border-radius: 8px; background: var(--surface-2); overflow: hidden; }
+.chat-bar span { display: block; height: 100%; width: 0; background: var(--live); border-radius: 8px; transition: width .3s ease; }
+.chat-n { font: 600 0.75rem/1 var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.opt.chat-win { border-color: var(--live); }
+.opt.chat-win .opt-num { background: var(--live); color: var(--live-ink); }
+.badge-chat { background: var(--live); color: var(--live-ink); }
+@media (max-width: 560px) {
+  .opt-num { top: 4px; left: 4px; min-width: 28px; height: 28px; font-size: 1rem; border-radius: 8px; }
+  .btn-live { width: 100%; }
 }

@@ -219,6 +219,33 @@ app.get('/api/preview', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// Modo live: chave atual do chat da Kick (Pusher). A Kick troca essa chave sem aviso, então
+// ela é pedida para a própria Kick. O navegador tenta pedir direto; esta rota é o plano B
+// caso a Kick não deixe o navegador fazer o pedido. Guarda a resposta por 10 min.
+const SAFE_KEY = /^[A-Za-z0-9_-]{2,64}$/;
+let kickCache = null; // { creds, until }
+app.get('/api/kick/connection', async (req, res) => {
+  if (kickCache && kickCache.until > Date.now()) return res.json(kickCache.creds);
+  try {
+    const r = await fetch('https://web.kick.com/api/v1/realtime/connection', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ client: { id: 'salve-uma', type: 'web' }, capabilities: { accepted_providers: [{ provider: 'pusher' }] } }),
+      signal: AbortSignal.timeout(6000)
+    });
+    if (!r.ok) throw new Error('Kick respondeu ' + r.status);
+    const body = await r.json();
+    const conns = (body && body.data && body.data.connections) || body.connections || [];
+    const c = conns.find((x) => x.provider === 'pusher');
+    const creds = c && c.credentials && { app_key: c.credentials.app_key, cluster: c.credentials.cluster };
+    if (!creds || !SAFE_KEY.test(creds.app_key || '') || !SAFE_KEY.test(creds.cluster || '')) throw new Error('resposta inesperada da Kick');
+    kickCache = { creds, until: Date.now() + 10 * 60_000 };
+    res.json(creds);
+  } catch (e) {
+    res.status(502).json({ error: 'Não deu para pegar a chave do chat da Kick: ' + e.message });
+  }
+});
+
 app.get('/health', (req, res) => res.json({ ok: true, store: store.kind }));
 
 // ---------------------------------------------------------------------------

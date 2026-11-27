@@ -7,6 +7,15 @@ São duas categorias:
 - **Todo o Brasil**: as 10 músicas brasileiras escolhidas para o ano
 - **Brasil x Gringa**: 5 dessas 10 contra 5 músicas gringas do mesmo ano
 
+## Modo live (Kick)
+
+Na página inicial, o streamer digita o nome do canal na Kick e conecta o chat. Em cada rodada aparece um número de 1 a 10 em cada capa e o botão "Abrir votação do chat", com tempo de 15 a 90 s. Durante esse tempo, mensagens que sejam só um número contam como voto; cada pessoa do chat tem um voto por votação e vale o último número que mandou. No fim aparece a música que o chat salvou.
+
+- Os votos do chat ficam só no navegador do streamer: não vão para o servidor nem entram nas porcentagens do site.
+- O chat é lido direto pelo navegador, pela mesma conexão que o site da Kick usa (Pusher). Não é a API oficial da Kick, então pode parar de funcionar se a Kick mudar algo. Se isso acontecer, o caminho estável é a API oficial (`chat.message.sent` por webhook), que exige criar um app no portal de desenvolvedor da Kick.
+- O canal `teste` simula um chat votando, para experimentar sem live.
+- Se a Kick não deixar o navegador buscar o canal pelo nome, dá para digitar o id numérico do chat no lugar.
+
 ## Rodar localmente
 
 ```bash
