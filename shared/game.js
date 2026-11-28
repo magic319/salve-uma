@@ -470,7 +470,7 @@
 2025|b|pag|Grupo Menos É Mais|Coração Partido
 2025|b|rapnac|Kayblack|Discreto
 2025|b|rapnac|BK|Cacos de Vidro
-2025|b|rapnac|BK|Planos
+2025|b|sert|Ana Castela|Olha Onde Eu Tô
 2025|b|sert|Matheus & Kauan|Ilusão de Ótica
 2025|b|funk|DG & Batidão Stronda|Mãe Solteira
 2025|b|pag|Vitinho Imperador|Eu Me Apaixonei
@@ -2163,7 +2163,8 @@
   // br: 10 músicas brasileiras por ano; mix: 5 brasileiras (sorteadas entre as 10 do ano) x 5 gringas
   const CATEGORIES = [
     { key: 'br-todos', type: 'br', name: 'Todo o Brasil', genres: null },
-    { key: 'br-x-gringa', type: 'mix', name: 'Brasil x Gringa', genres: null },
+    // off: true = categoria desligada (some da página inicial, mas as músicas e os votos continuam guardados)
+    { key: 'br-x-gringa', type: 'mix', name: 'Brasil x Gringa', genres: null, off: true },
     { key: 'kpop', type: 'kpop', name: 'K-pop', genres: ['kpop'] }
   ];
 

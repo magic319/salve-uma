@@ -98,7 +98,7 @@
     ['br', 'mix', 'kpop'].forEach((type) => {
       const grid = $('cats-' + type);
       grid.replaceChildren();
-      CATEGORIES.filter((c) => c.type === type).forEach((cat) => {
+      CATEGORIES.filter((c) => c.type === type && !c.off).forEach((cat) => {
         const rounds = roundsFor(cat.key);
         if (!rounds.length) return;
         const btn = el('button', { type: 'button', class: 'cat', 'data-type': type }, [
@@ -108,7 +108,11 @@
         btn.addEventListener('click', () => openDecades(cat));
         grid.append(btn);
       });
+      // seção sem nenhuma categoria ligada não aparece
+      grid.closest('.cat-section').hidden = !grid.children.length;
     });
+    const mixOn = CATEGORIES.some((c) => c.type === 'mix' && !c.off);
+    document.querySelectorAll('.only-mix').forEach((n) => { n.hidden = !mixOn; });
   }
 
   async function loadTop() {
