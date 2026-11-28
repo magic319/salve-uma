@@ -2139,7 +2139,7 @@
 2018|k|kpop|EXO|Tempo
 2018|k|kpop|(G)I-DLE|LATATA
 2018|k|kpop|BTS|Fake Love
-2018|k|kpop|EXID|Lady
+2018|k|kpop|PENTAGON|Shine
 2019|k|kpop|BLACKPINK|Kill This Love
 2019|k|kpop|ITZY|ICY
 2019|k|kpop|Red Velvet|Psycho

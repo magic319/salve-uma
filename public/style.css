@@ -326,3 +326,27 @@ body.is-playing .logo-disc { animation: logo-spin 1.8s linear infinite; }
   .sum-list li.vs-row .vs-cell { grid-column: 2; }
   .sum-list li.vs-row .sum-tag { grid-column: 2; text-align: left; }
 }
+
+/* Mata-mata */
+.btn-sun { background: var(--sun); color: var(--sun-ink); }
+.bk-title { margin: 4px 0 6px; }
+.bk-hint { margin: 0 0 18px; }
+.duel { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 16px; align-items: center; max-width: 760px; }
+.duel-opt .opt-title { font-size: 1.3rem; }
+.duel-vs { font: 800 2rem/1 var(--font-display); color: var(--muted); text-transform: uppercase; }
+.pill-year { background: var(--surface-2); color: var(--ink); }
+@media (max-width: 560px) {
+  .duel { grid-template-columns: 1fr; gap: 8px; }
+  .duel-vs { justify-self: center; font-size: 1.4rem; }
+}
+.champ-wrap .eyebrow { margin-bottom: 14px; }
+.champ { display: grid; grid-template-columns: minmax(140px, 260px) 1fr; gap: 24px; align-items: center; }
+.champ-cover { width: 100%; border-radius: 16px; box-shadow: 0 0 0 4px var(--sun); }
+.champ-body { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+.champ-title { font: 800 clamp(1.8rem, 6vw, 3.2rem)/1 var(--font-display); letter-spacing: -0.03em; overflow-wrap: anywhere; }
+.champ-artist { font-size: 1.1rem; color: var(--muted); }
+.champ-path-title { margin: 36px 0 0; font: 700 1.2rem/1.2 var(--font-display); }
+.bk-stage-tag { font-size: 0.72rem; line-height: 1.2; white-space: normal; }
+.bk-vs { display: block; font: 600 0.68rem/1.2 var(--font-mono); font-style: normal; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+#bk-path li { grid-template-columns: 6.5em 44px 1fr; }
+@media (max-width: 560px) { .champ { grid-template-columns: 1fr; } .champ-cover { max-width: 220px; } }

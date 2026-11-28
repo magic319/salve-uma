@@ -122,10 +122,38 @@
       <p class="lede" id="sum-lede"></p>
       <ol class="sum-list" id="sum-list"></ol>
       <div class="sum-actions">
+        <button type="button" class="btn btn-sun" id="bracket-start" hidden>Mata-mata das minhas →</button>
         <button type="button" class="btn" id="share">Copiar minha lista</button>
         <button type="button" class="btn btn-ghost" data-go="home">Jogar outra categoria</button>
       </div>
       <textarea id="share-fallback" class="share-fallback" readonly hidden aria-label="Texto para compartilhar"></textarea>
+    </section>
+
+    <!-- MATA-MATA -->
+    <section id="view-bracket" class="view" hidden>
+      <div class="round-top">
+        <button type="button" class="back" data-go="summary">← Voltar para a lista</button>
+        <span class="progress" id="bk-progress"></span>
+      </div>
+      <div class="progress-bar"><span id="bk-fill"></span></div>
+      <div id="bk-play">
+        <p class="eyebrow" id="bk-stage"></p>
+        <h1 class="bk-title">Qual fica?</h1>
+        <p class="note bk-hint" id="bk-hint">Clique na música que segue no mata-mata.</p>
+        <div class="duel" id="bk-duel"></div>
+      </div>
+      <div id="bk-champ" class="champ-wrap" hidden>
+        <p class="eyebrow">Mata-mata · campeã</p>
+        <div class="champ" id="bk-champ-card"></div>
+        <h2 class="champ-path-title">Caminho até o título</h2>
+        <ol class="sum-list" id="bk-path"></ol>
+        <div class="sum-actions">
+          <button type="button" class="btn" id="bk-share">Copiar resultado</button>
+          <button type="button" class="btn btn-ghost" id="bk-again">Refazer mata-mata</button>
+          <button type="button" class="btn btn-ghost" data-go="home">Jogar outra categoria</button>
+        </div>
+        <textarea id="bk-share-fallback" class="share-fallback" readonly hidden aria-label="Texto para compartilhar"></textarea>
+      </div>
     </section>
 
     <!-- COMO FUNCIONA -->
@@ -134,6 +162,7 @@
       <h1>Como funciona</h1>
       <div class="prose">
         <p>Cada rodada é um ano. Aparecem dez músicas que fizeram sucesso naquele ano, e todo mundo vê as mesmas opções.</p>
+        <p>No fim, as músicas que você salvou podem disputar um mata-mata: duas por vez, você escolhe qual segue, até sobrar a campeã.</p>
         <p>Você salva uma. Depois do voto aparece a porcentagem de pessoas que salvou cada música naquele ano.</p>
         <p>Cada pessoa tem um voto por rodada. Se jogar a mesma rodada de novo, o voto novo substitui o anterior.</p>
         <p class="only-mix">No Brasil x Gringa, cada rodada coloca cinco músicas brasileiras contra cinco gringas.</p>

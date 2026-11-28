@@ -8,6 +8,10 @@ São duas categorias:
 - **Brasil x Gringa**: 5 dessas 10 contra 5 músicas gringas do mesmo ano
 - **K-pop**: 10 músicas de K-pop por ano, a partir de 2010 (não entram no Brasil x Gringa)
 
+## Mata-mata
+
+No fim de cada partida, as músicas que a pessoa salvou podem disputar um mata-mata: duas por vez, a pessoa escolhe qual segue, até sobrar a campeã. A ordem dos duelos é sorteada e, com número ímpar, uma música passa direto para a fase seguinte. No modo live, os anos em que o streamer não votou entram com a escolha do chat, e o chat também pode votar em cada duelo (1 ou 2).
+
 ## Modo live (Kick)
 
 Na página inicial, o streamer digita o nome do canal na Kick e conecta o chat. Em cada rodada aparece um número de 1 a 10 em cada capa e o botão "Abrir votação do chat", com tempo de 15 a 90 s. Durante esse tempo, mensagens que sejam só um número contam como voto; cada pessoa do chat tem um voto por votação e vale o último número que mandou. No fim aparece a música que o chat salvou.

@@ -22,12 +22,13 @@
   const state = { cat: null, rounds: [], index: 0, results: {}, picks: [], chatPicks: {} };
 
   // ---------- navegação ----------
-  const VIEWS = ['home', 'decade', 'round', 'summary', 'how'];
+  const VIEWS = ['home', 'decade', 'round', 'summary', 'bracket', 'how'];
   function show(view) {
     if (view !== 'round' && typeof endIntro === 'function') { endIntro(); stopAudio(false); cancelVote(); }
     VIEWS.forEach((v) => { $('view-' + v).hidden = v !== view; });
     window.scrollTo(0, 0);
     if (view === 'home') loadTop();
+    if (view === 'summary') $('bracket-start').hidden = bracketSongs().length < 2;
   }
   document.addEventListener('click', (e) => {
     const go = e.target.closest('[data-go]');
@@ -443,7 +444,7 @@
       ]);
       box.append(card);
     });
-    liveDecorate(round);
+    liveDecorate(roundTarget());
     runIntro(round);
     const nextRound = state.rounds[state.index + 1];
     preloadCovers(nextRound);
@@ -609,6 +610,120 @@
     }
   });
 
+  // ---------- mata-mata com as músicas salvas ----------
+  // Duas por vez, a pessoa escolhe qual segue, até sobrar uma. Com número ímpar, uma
+  // passa direto para a fase seguinte. No modo live, anos em que o streamer não votou
+  // entram com a escolha do chat.
+  const bk = { songs: [], round: [], next: [], i: 0, stage: 0, played: 0, history: [] };
+  function bracketSongs() {
+    const byRound = {};
+    state.picks.forEach((p) => { byRound[p.round.id] = p.song; });
+    Object.entries(state.chatPicks || {}).forEach(([rid, c]) => { if (!byRound[rid] && c.ids.length) byRound[rid] = SONG_BY_ID[c.ids[0]]; });
+    const seen = new Set();
+    return Object.values(byRound).filter((x) => x && !seen.has(x.id) && seen.add(x.id));
+  }
+  function stageName(n) {
+    if (n <= 2) return 'Final';
+    if (n <= 4) return 'Semifinal';
+    if (n <= 8) return 'Quartas de final';
+    if (n <= 16) return 'Oitavas de final';
+    return 'Primeira fase · ' + n + ' músicas';
+  }
+  function startBracket() {
+    const songs = bracketSongs();
+    if (songs.length < 2) return;
+    for (let i = songs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [songs[i], songs[j]] = [songs[j], songs[i]]; }
+    Object.assign(bk, { songs, round: songs, next: [], i: 0, stage: songs.length, played: 0, history: [] });
+    $('bk-play').hidden = false;
+    $('bk-champ').hidden = true;
+    show('bracket');
+    nextDuel();
+  }
+  function nextDuel() {
+    if (bk.i >= bk.round.length) { bk.round = bk.next; bk.next = []; bk.i = 0; bk.stage = bk.round.length; }
+    if (bk.round.length === 1) return showChampion(bk.round[0]);
+    if (bk.i === bk.round.length - 1) { bk.next.push(bk.round[bk.i]); bk.i++; return nextDuel(); } // passa direto
+    renderDuel(bk.round[bk.i], bk.round[bk.i + 1]);
+  }
+  function renderDuel(a, b) {
+    stopAudio(false);
+    const total = bk.songs.length - 1;
+    $('bk-progress').textContent = 'Duelo ' + (bk.played + 1) + ' de ' + total;
+    $('bk-fill').style.width = (bk.played / total * 100) + '%';
+    $('bk-stage').textContent = stageName(bk.stage);
+    const box = $('bk-duel');
+    box.replaceChildren();
+    [a, b].forEach((song, idx) => {
+      if (idx === 1) box.append(el('span', { class: 'duel-vs', text: 'x', 'aria-hidden': 'true' }));
+      const pickBtn = el('button', { type: 'button', class: 'opt-pick', 'aria-label': 'Escolher ' + song.title + ', de ' + song.artist });
+      pickBtn.addEventListener('click', () => choose(song, idx === 0 ? b : a));
+      const playBtn = el('button', { type: 'button', class: 'play', 'data-state': 'play', 'data-title': song.title, 'aria-label': 'Tocar ' + song.title });
+      playBtn.addEventListener('click', () => togglePlay(song));
+      box.append(el('div', { class: 'opt duel-opt', 'data-id': song.id }, [
+        el('span', { class: 'fill' }),
+        pickBtn,
+        el('div', { class: 'opt-media' }, [cover(song, 'opt-cover', 500), playBtn, el('span', { class: 'playbar' }, [el('span')])]),
+        el('div', { class: 'opt-body' }, [
+          el('div', { class: 'opt-tags' }, [el('span', { class: 'pill pill-year', text: String(song.year) }), originPill(song.origin)]),
+          el('div', { class: 'opt-title', text: song.title }),
+          el('div', { class: 'opt-artist', text: song.artist })
+        ])
+      ]));
+    });
+    loadPreviews({ options: [a, b] });
+    liveDecorate(duelTarget());
+    window.scrollTo(0, 0);
+  }
+  function choose(winner, loser) {
+    cancelVote();
+    bk.history.push({ stage: stageName(bk.stage), winner, loser });
+    bk.next.push(winner);
+    bk.i += 2;
+    bk.played++;
+    nextDuel();
+  }
+  let bkShareText = '';
+  function showChampion(song) {
+    stopAudio(false);
+    cancelVote();
+    $('bk-fill').style.width = '100%';
+    $('bk-progress').textContent = bk.played + (bk.played === 1 ? ' duelo' : ' duelos');
+    $('bk-play').hidden = true;
+    $('bk-champ').hidden = false;
+    const path = bk.history.filter((h) => h.winner.id === song.id);
+    $('bk-champ-card').replaceChildren(
+      cover(song, 'champ-cover', 500),
+      el('div', { class: 'champ-body' }, [
+        el('span', { class: 'badge badge-top', text: 'Campeã' }),
+        el('div', { class: 'champ-title', text: song.title }),
+        el('div', { class: 'champ-artist', text: song.artist + ' · ' + song.year }),
+        el('p', { class: 'note', text: 'Venceu ' + path.length + (path.length === 1 ? ' duelo' : ' duelos') + ' entre ' + bk.songs.length + ' músicas salvas.' })
+      ])
+    );
+    const list = $('bk-path');
+    list.replaceChildren();
+    path.forEach((h) => list.append(el('li', {}, [
+      el('span', { class: 'sum-year bk-stage-tag', text: h.stage.split(' · ')[0] }),
+      cover(h.loser, 'cover-sm', 56),
+      el('span', { class: 'sum-song' }, [el('em', { class: 'bk-vs', text: 'eliminou' }), document.createTextNode(h.loser.title), el('small', { text: h.loser.artist + ' · ' + h.loser.year })])
+    ])));
+    const final = path[path.length - 1];
+    bkShareText = ['Salve Uma · mata-mata (' + state.cat.name + ')', '',
+      'Campeã: ' + song.title + ' (' + song.artist + ', ' + song.year + ')',
+      final ? 'Na final, eliminou ' + final.loser.title + ' (' + final.loser.artist + ')' : '',
+      'Entre ' + bk.songs.length + ' músicas salvas.', location.origin].filter(Boolean).join('\n');
+    $('bk-share').textContent = 'Copiar resultado';
+    $('bk-share-fallback').hidden = true;
+    window.scrollTo(0, 0);
+  }
+  $('bracket-start').addEventListener('click', startBracket);
+  $('bk-again').addEventListener('click', startBracket);
+  $('bk-share').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(bkShareText); $('bk-share').textContent = 'Copiado'; } catch {
+      const ta = $('bk-share-fallback'); ta.value = bkShareText; ta.hidden = false; ta.select(); $('bk-share').textContent = 'Copie o texto abaixo';
+    }
+  });
+
   // ---------- modo live: o chat da Kick vota digitando o número da música ----------
   // Os votos do chat ficam só na tela do streamer: não vão para o servidor nem para as
   // porcentagens do site. Cada pessoa do chat tem um voto por votação (vale o último número).
@@ -729,8 +844,8 @@
     setLiveStatus('connecting');
     const onStatus = (s, msg) => setLiveStatus(s, msg);
     live.conn = channel.toLowerCase() === 'teste' ? simulatedChat(onChat, onStatus) : connectKick(channel, onChat, onStatus);
-    const round = state.rounds[state.index];
-    if (!$('view-round').hidden && round) liveDecorate(round);
+    if (!$('view-bracket').hidden) liveDecorate(duelTarget());
+    else if (!$('view-round').hidden && state.rounds[state.index]) liveDecorate(roundTarget());
   }
   function stopLive(keepMessage) {
     if (live.conn) live.conn.stop();
@@ -752,10 +867,32 @@
   });
 
   // Número grande em cada capa e uma barrinha com os votos do chat
-  function liveDecorate(round) {
+  // Onde a votação do chat acontece: nas rodadas (10 músicas) ou nos duelos do mata-mata (2).
+  let liveTarget = null;
+  function roundTarget() {
+    return {
+      box: $('options'), badge: 'Chat salvou',
+      count: () => (state.rounds[state.index] ? state.rounds[state.index].options.length : 0),
+      onOpen: () => endIntro(true), // mostra todas as músicas para o chat ver os números
+      onClose: (winners, max, total) => {
+        const round = state.rounds[state.index];
+        if (total) state.chatPicks[round.id] = { ids: winners.map((c) => c.dataset.id), pct: Math.round(max / total * 100), total };
+        else delete state.chatPicks[round.id];
+        const last = state.index === state.rounds.length - 1;
+        $('next').textContent = last ? 'Ver minha lista →' : 'Próximo ano →';
+        $('next').hidden = false;
+      }
+    };
+  }
+  function duelTarget() {
+    return { box: $('bk-duel'), badge: 'Chat escolheu', count: () => 2, onOpen: () => {}, onClose: () => {} };
+  }
+  function liveDecorate(target) {
     cancelVote();
+    liveTarget = target;
+    target.box.before($('live-panel')); // o painel do chat fica logo acima das músicas
     if (!live.on) return;
-    [...$('options').querySelectorAll('.opt')].forEach((card, i) => {
+    [...target.box.querySelectorAll('.opt')].forEach((card, i) => {
       if (!card.querySelector('.opt-num')) card.querySelector('.opt-media').append(el('span', { class: 'opt-num', text: String(i + 1), 'aria-hidden': 'true' }));
       if (!card.querySelector('.chat-row')) {
         card.querySelector('.opt-body').append(el('div', { class: 'chat-row', hidden: '' }, [
@@ -769,8 +906,7 @@
   function onChat(msg) {
     if (!live.voting || !msg.user) return;
     const m = msg.text.match(VOTE_RE);
-    const round = state.rounds[state.index];
-    if (!m || !round || Number(m[1]) > round.options.length) return;
+    if (!m || !liveTarget || Number(m[1]) > liveTarget.count()) return;
     live.votes.set(msg.user, Number(m[1]));
     if (!live.paint) live.paint = requestAnimationFrame(paintChat);
   }
@@ -784,7 +920,8 @@
     live.paint = 0;
     const counts = chatCounts();
     const total = live.votes.size;
-    [...$('options').querySelectorAll('.opt')].forEach((card, i) => {
+    if (!liveTarget) return;
+    [...liveTarget.box.querySelectorAll('.opt')].forEach((card, i) => {
       const row = card.querySelector('.chat-row');
       if (!row) return;
       row.hidden = false;
@@ -794,12 +931,13 @@
     });
     if (live.voting) {
       const left = Math.max(0, Math.ceil((live.endsAt - Date.now()) / 1000));
-      $('live-info').textContent = 'Chat votando: digite de 1 a ' + state.rounds[state.index].options.length + ' · ' + total + (total === 1 ? ' voto' : ' votos') + ' · ' + left + ' s';
+      $('live-info').textContent = 'Chat votando: digite de 1 a ' + liveTarget.count() + ' · ' + total + (total === 1 ? ' voto' : ' votos') + ' · ' + left + ' s';
     }
   }
 
   function openVote() {
-    endIntro(true); // mostra todas as músicas para o chat ver os números
+    if (!liveTarget) return;
+    liveTarget.onOpen();
     document.querySelectorAll('.opt.chat-win').forEach((c) => c.classList.remove('chat-win'));
     document.querySelectorAll('.badge-chat').forEach((b) => b.remove());
     live.votes.clear();
@@ -820,23 +958,17 @@
     const counts = chatCounts();
     const total = live.votes.size;
     const max = Math.max(...counts);
-    const cards = [...$('options').querySelectorAll('.opt')];
+    const cards = [...liveTarget.box.querySelectorAll('.opt')];
     const winners = cards.filter((c, i) => max > 0 && counts[i] === max);
     winners.forEach((card) => {
       card.classList.add('chat-win');
-      card.querySelector('.opt-tags').append(el('span', { class: 'badge badge-chat', text: 'Chat salvou' }));
+      card.querySelector('.opt-tags').append(el('span', { class: 'badge badge-chat', text: liveTarget.badge }));
     });
     const names = winners.map((c) => SONG_BY_ID[c.dataset.id].title);
     $('live-info').textContent = !total ? 'Votação encerrada: ninguém votou.'
-      : 'Votação encerrada: ' + total + (total === 1 ? ' voto' : ' votos') + '. ' + (names.length > 1 ? 'Empate: ' + names.join(', ') : 'O chat salvou ' + names[0]) + '.';
+      : 'Votação encerrada: ' + total + (total === 1 ? ' voto' : ' votos') + '. ' + (names.length > 1 ? 'Empate: ' + names.join(', ') : (liveTarget.badge === 'Chat escolheu' ? 'O chat escolheu ' : 'O chat salvou ') + names[0]) + '.';
     $('live-open').textContent = 'Votar de novo';
-    // guarda a escolha do chat para a tela final (votar de novo substitui)
-    const round = state.rounds[state.index];
-    if (total) state.chatPicks[round.id] = { ids: winners.map((c) => c.dataset.id), pct: Math.round(max / total * 100), total };
-    else delete state.chatPicks[round.id];
-    const last = state.index === state.rounds.length - 1;
-    $('next').textContent = last ? 'Ver minha lista →' : 'Próximo ano →';
-    $('next').hidden = false;
+    liveTarget.onClose(winners, max, total); // rodada: guarda a escolha do chat (votar de novo substitui)
   }
   function cancelVote() {
     live.voting = false;
