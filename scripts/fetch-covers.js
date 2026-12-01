@@ -38,7 +38,7 @@ function artistParts(a) {
 const CANON_WORDS = /\b(?:original|us|uk|radio|single|album|lp|main|video|short|7["”]?|7-inch|soundtrack|edit|version|mix|remaster(?:ed)?|remasterizad[oa]|em|mono|stereo|\d{4})\b/gi;
 const isCanon = (x) => !x.replace(CANON_WORDS, '').replace(/[\s;,/&.'’-]+/g, '');
 // Versões que não são a gravação conhecida. Só valem se o próprio título no jogo pedir.
-const ALTERED = /\b(re-?mix|rmx|mix(?:ed)?|medley|mashup|extended|sped ?up|slowed|reverb|karaok\w*|instrumental|a ?cc?app?ella|cover|tribute|lullaby|8.?bit|piano|orchestral|orquestra\w*|bootleg|edit|dub|lo-?fi|ac[uú]stic[oa]|acoustic|unplugged|demo|re-?record(?:ed|ing)|remake|reimagined|reprise|powermix|club|bonus|rehe?arsal|taylor.s version|vers[aã]o|version|ensaio|vs\.?|incidenta(?:l|is))\b/i;
+const ALTERED = /\b(re-?mix|rem\/x|rmx|mix(?:ed)?|medley|mashup|extended|sped ?up|slowed|reverb|karaok\w*|instrumental|a ?cc?app?ella|cover|tribute|lullaby|8.?bit|piano|orchestral|orquestra\w*|bootleg|edit|dub|lo-?fi|ac[uú]stic[oa]|acoustic|unplugged|demo|re-?record(?:ed|ing)|remake|reimagined|reprise|powermix|club|bonus|rehe?arsal|taylor.s version|vers[aã]o|version|ensaio|vs\.?|incidenta(?:l|is))\b/i;
 const LIVE = /\b(ao vivo|live|en vivo|en directo|sessions?|multishow|dvd|mtv|gravad[oa] na deezer|el[eé]trico|ac[uú]stico|acoustic|unplugged)\b/i;
 // Coletâneas de festa/remix costumam trazer outra gravação da faixa (coletânea de
 // sucessos com a gravação original não perde nada).
@@ -65,6 +65,9 @@ function score(song, t, anyArtist) {
   const got = norm(t.title_short || t.title);
   const ts = titleScore(want, got);
   if (ts < 0) return -Infinity;
+  // "Love the Way You Lie (Pt. 2)" é outra música: parte 2/3 só vale se o título do jogo pedir
+  const part = (x) => (String(x).match(/\b(?:pt|part|parte)\.?\s*(\d|ii+)\b/i) || [])[1];
+  if (part(t.title) && part(t.title) !== part(song.title)) return -Infinity;
   let s = ts;
   const artistName = (t.artist && t.artist.name) || '';
   const album = (t.album && t.album.title) || '';

@@ -563,6 +563,7 @@
 1978|g|rock|Dire Straits|Sultans of Swing
 1978|g|rock|The Police|Roxanne
 1978|g|rock|Queen|Don't Stop Me Now
+1978|g|ele|Bee Gees|Night Fever
 1979|g|rock|Pink Floyd|Another Brick in the Wall, Pt. 2
 1979|g|pop|Michael Jackson|Don't Stop 'Til You Get Enough
 1979|g|pop|Miki Matsubara|Stay With Me
@@ -672,6 +673,7 @@
 1989|g|hip|Soul II Soul|Back to Life (However Do You Want Me)
 1989|g|hip|Vanilla Ice|Ice Ice Baby
 1989|g|pop|Phil Collins|Another Day in Paradise
+1989|g|lat|Kaoma|Lambada
 1990|g|pop|Madonna|Vogue
 1990|g|hip|MC Hammer|U Can't Touch This
 1990|g|hip|A Tribe Called Quest|Can I Kick It?
@@ -741,6 +743,7 @@
 1996|g|hip|R. Kelly|I Believe I Can Fly
 1996|g|hip|Mark Morrison|Return of the Mack
 1996|g|hip|2Pac|Hit 'Em Up
+1996|g|lat|Los del Río|Macarena
 1997|g|rock|The Verve|Bitter Sweet Symphony
 1997|g|pop|Celine Dion|My Heart Will Go On
 1997|g|pop|Aqua|Barbie Girl
@@ -771,989 +774,266 @@
 1999|g|pop|Jamiroquai|Canned Heat
 1999|g|hip|Eminem|My Name Is
 1999|g|hip|Destiny's Child|Say My Name
-2000|g|pop|*NSYNC|Bye Bye Bye
-2000|g|pop|Britney Spears|Oops!... I Did It Again
-2000|g|pop|Christina Aguilera|Come On Over Baby (All I Want Is You)
-2000|g|pop|Madonna|Music
-2000|g|pop|Britney Spears|Lucky
-2000|g|pop|Robbie Williams|Rock DJ
-2000|g|pop|Backstreet Boys|Shape of My Heart
-2000|g|pop|*NSYNC|It's Gonna Be Me
 2000|g|rock|Linkin Park|In the End
 2000|g|rock|Coldplay|Yellow
-2000|g|rock|3 Doors Down|Kryptonite
-2000|g|rock|Creed|With Arms Wide Open
-2000|g|rock|Papa Roach|Last Resort
-2000|g|rock|U2|Beautiful Day
-2000|g|rock|Bon Jovi|It's My Life
-2000|g|rock|Red Hot Chili Peppers|Californication
-2000|g|hip|Eminem|The Real Slim Shady
 2000|g|hip|OutKast|Ms. Jackson
-2000|g|hip|Sisqó|Thong Song
-2000|g|hip|Jay-Z feat. UGK|Big Pimpin'
-2000|g|hip|DMX|Party Up (Up in Here)
-2000|g|hip|Dr. Dre feat. Eminem|Forgot About Dre
-2000|g|hip|Nelly|Country Grammar
-2000|g|ele|Daft Punk|One More Time
+2000|g|pop|NSYNC|Bye Bye Bye
 2000|g|ele|Modjo|Lady (Hear Me Tonight)
-2000|g|ele|Spiller|Groovejet (If This Ain't Love)
-2000|g|ele|Moby|Porcelain
-2000|g|ele|Fragma|Toca's Miracle
-2000|g|ele|ATC|Around the World (La La La La La)
-2000|g|ele|Moby|Natural Blues
-2000|g|ele|Bomfunk MC's|Freestyler
-2000|g|lat|Thalía|Arrasando
-2000|g|lat|Christina Aguilera|Genio Atrapado
-2000|g|lat|Enrique Iglesias|Be with You
-2000|g|lat|Alejandro Sanz|El Alma al Aire
-2000|g|lat|Alejandro Sanz|Cuando Nadie Me Ve
-2000|g|lat|Paulina Rubio|Y Yo Sigo Aquí
-2000|g|lat|Paulina Rubio|Lo Haré por Ti
-2000|g|lat|Son by Four|A Puro Dolor
-2001|g|pop|Kylie Minogue|Can't Get You Out of My Head
-2001|g|pop|*NSYNC|Pop
-2001|g|pop|Britney Spears|I'm a Slave 4 U
-2001|g|pop|Robbie Williams & Nicole Kidman|Somethin' Stupid
-2001|g|pop|Geri Halliwell|It's Raining Men
-2001|g|pop|Atomic Kitten|Whole Again
-2001|g|pop|Christina Aguilera, Lil' Kim, Mýa & Pink|Lady Marmalade
-2001|g|pop|Dido|Thank You
-2001|g|rock|The Strokes|Last Nite
+2000|g|hip|Eminem|The Real Slim Shady
+2000|g|hip|Shaggy feat. Rikrok|It Wasn't Me
+2000|g|hip|Alicia Keys|Fallin'
+2000|g|pop|Britney Spears|Oops!... I Did It Again
+2000|g|hip|Eminem feat. Dido|Stan
+2001|g|hip|Destiny's Child|Survivor
+2001|g|rock|System of a Down|Aerials
+2001|g|lat|Shakira|Whenever, Wherever
+2001|g|hip|Missy Elliott|Get Ur Freak On
+2001|g|ele|Daft Punk|Harder, Better, Faster, Stronger
 2001|g|rock|System of a Down|Chop Suey!
 2001|g|rock|Nickelback|How You Remind Me
-2001|g|rock|Weezer|Island in the Sun
-2001|g|rock|Staind|It's Been Awhile
-2001|g|rock|Lifehouse|Hanging by a Moment
-2001|g|rock|Jimmy Eat World|The Middle
-2001|g|rock|Train|Drops of Jupiter (Tell Me)
-2001|g|hip|Missy Elliott|Get Ur Freak On
-2001|g|hip|Destiny's Child|Survivor
-2001|g|hip|Alicia Keys|Fallin'
-2001|g|hip|Jay-Z|Izzo (H.O.V.A.)
-2001|g|hip|Ja Rule feat. Ashanti|Always on Time
-2001|g|hip|Aaliyah|Rock the Boat
-2001|g|hip|Usher|U Remind Me
 2001|g|hip|Mary J. Blige|Family Affair
-2001|g|ele|Daft Punk|Harder, Better, Faster, Stronger
-2001|g|ele|Basement Jaxx|Where's Your Head At
-2001|g|ele|Röyksopp|Eple
-2001|g|ele|Kosheen|Hide U
-2001|g|ele|Roger Sanchez|Another Chance
-2001|g|ele|Fatboy Slim|Weapon of Choice
-2001|g|ele|Ian Van Dahl|Castles in the Sky
-2001|g|ele|Safri Duo|Played-A-Live (The Bongo Song)
-2001|g|lat|Shakira|Whenever, Wherever
-2001|g|lat|Shakira|Te Aviso, Te Anuncio (Tango)
-2001|g|lat|Juan Gabriel|Abrázame Muy Fuerte
-2001|g|lat|Cristian Castro|Azul
-2001|g|lat|Cristian Castro|Lloran las Rosas
-2001|g|lat|Marc Anthony|Celos
-2001|g|lat|Enrique Iglesias|Héroe
-2001|g|lat|Ricky Martin & Christina Aguilera|Nobody Wants to Be Lonely
-2002|g|pop|Avril Lavigne|Complicated
-2002|g|pop|Avril Lavigne|Sk8er Boi
-2002|g|pop|Justin Timberlake|Like I Love You
-2002|g|pop|Justin Timberlake|Cry Me a River
-2002|g|pop|Christina Aguilera|Dirrty
-2002|g|pop|Vanessa Carlton|A Thousand Miles
-2002|g|pop|Kelly Clarkson|A Moment Like This
-2002|g|pop|Pink|Get the Party Started
-2002|g|rock|Red Hot Chili Peppers|By the Way
-2002|g|rock|Red Hot Chili Peppers|Can't Stop
-2002|g|rock|Queens of the Stone Age|No One Knows
-2002|g|rock|Coldplay|The Scientist
-2002|g|rock|Coldplay|Clocks
-2002|g|rock|Foo Fighters|All My Life
-2002|g|rock|Audioslave|Cochise
-2002|g|rock|System of a Down|Aerials
+2001|g|pop|Gorillaz|Clint Eastwood
+2001|g|rock|Train|Drops of Jupiter (Tell Me)
 2002|g|hip|Eminem|Lose Yourself
 2002|g|hip|Nelly|Hot in Herre
-2002|g|hip|Nelly feat. Kelly Rowland|Dilemma
-2002|g|hip|Missy Elliott|Work It
-2002|g|hip|Ashanti|Foolish
+2002|g|rock|Avril Lavigne|Complicated
+2002|g|hip|Eminem|'Till I Collapse
+2002|g|rock|Coldplay|The Scientist
 2002|g|hip|Eminem|Without Me
-2002|g|hip|Fat Joe feat. Ashanti|What's Luv?
-2002|g|hip|Cam'ron feat. Juelz Santana|Oh Boy
-2002|g|ele|DJ Sammy|Heaven
-2002|g|ele|Moby|We Are All Made of Stars
-2002|g|ele|Groove Coverage|Moonlight Shadow
-2002|g|ele|Elvis vs. JXL|A Little Less Conversation
-2002|g|ele|The Chemical Brothers|Star Guitar
-2002|g|ele|Paul Oakenfold|Starry Eyed Surprise
-2002|g|ele|Scooter|Nessaja
-2002|g|ele|Sophie Ellis-Bextor|Murder on the Dancefloor
-2002|g|lat|Las Ketchup|Aserejé
-2002|g|lat|Juanes|A Dios le Pido
-2002|g|lat|David Bisbal|Ave María
-2002|g|lat|Chayanne|Torero
-2002|g|lat|Ricardo Arjona|El Problema
-2002|g|lat|Bacilos|Mi Primer Millón
-2002|g|lat|Thalía|Tú y Yo
-2002|g|lat|Sin Bandera|Entra en Mi Vida
-2003|g|pop|Kelly Clarkson|Miss Independent
-2003|g|pop|Britney Spears feat. Madonna|Me Against the Music
-2003|g|pop|Justin Timberlake|Rock Your Body
-2003|g|pop|Avril Lavigne|I'm with You
-2003|g|pop|Christina Aguilera|Fighter
-2003|g|pop|Kylie Minogue|Slow
-2003|g|pop|Dido|White Flag
-2003|g|pop|Christina Aguilera|Beautiful
-2003|g|rock|The White Stripes|Seven Nation Army
-2003|g|rock|Evanescence|Bring Me to Life
-2003|g|rock|Linkin Park|Numb
-2003|g|rock|The Darkness|I Believe in a Thing Called Love
-2003|g|rock|Jet|Are You Gonna Be My Girl
-2003|g|rock|Muse|Time Is Running Out
-2003|g|rock|Three Days Grace|I Hate Everything About You
-2003|g|rock|Yeah Yeah Yeahs|Maps
-2003|g|hip|50 Cent|In da Club
-2003|g|hip|Beyoncé|Crazy in Love
+2002|g|pop|Vanessa Carlton|A Thousand Miles
+2002|g|pop|Justin Timberlake|Cry Me a River
+2002|g|hip|Nelly feat. Kelly Rowland|Dilemma
+2002|g|pop|Justin Timberlake|Rock Your Body
+2003|g|hip|Beyoncé feat. Jay-Z|Crazy in Love
 2003|g|hip|OutKast|Hey Ya!
-2003|g|hip|Chingy|Right Thurr
-2003|g|hip|Ludacris feat. Shawnna|Stand Up
-2003|g|hip|Lil Jon & The East Side Boyz feat. Ying Yang Twins|Get Low
-2003|g|hip|R. Kelly|Ignition (Remix)
-2003|g|hip|Busta Rhymes & Mariah Carey|I Know What You Want
-2003|g|ele|Room 5 feat. Oliver Cheatham|Make Luv
-2003|g|ele|Tomcraft|Loneliness
-2003|g|ele|Basement Jaxx feat. Lisa Kekaula|Good Luck
-2003|g|ele|Benny Benassi|Satisfaction
-2003|g|ele|Junior Senior|Move Your Feet
-2003|g|ele|Tiësto|Traffic
-2003|g|ele|Bob Sinclar|Kiss My Eyes
-2003|g|ele|Panjabi MC|Mundian To Bach Ke
-2003|g|lat|Ricky Martin|Tal Vez
-2003|g|lat|Sin Bandera|Mientes Tan Bien
-2003|g|lat|Celia Cruz|Ríe y Llora
-2003|g|lat|Don Omar|Dale Don Dale
-2003|g|lat|Alejandro Sanz|No Es lo Mismo
-2003|g|lat|La Oreja de Van Gogh|Puedes Contar Conmigo
-2003|g|lat|La Oreja de Van Gogh|Rosas
-2003|g|lat|Aventura|Obsesión
-2004|g|pop|Britney Spears|Toxic
-2004|g|pop|Avril Lavigne|My Happy Ending
-2004|g|pop|Anastacia|Left Outside Alone
-2004|g|pop|Ashlee Simpson|Pieces of Me
-2004|g|pop|Kelly Clarkson|Breakaway
-2004|g|pop|Gwen Stefani|What You Waiting For?
+2003|g|hip|Twista feat. Kanye West & Jamie Foxx|Slow Jamz
+2003|g|hip|50 Cent|In da Club
+2003|g|pop|Britney Spears|Toxic
+2003|g|rock|Linkin Park|Numb
+2003|g|rock|Evanescence|Bring Me to Life
+2003|g|hip|50 Cent|21 Questions
+2003|g|rock|The Killers|Mr. Brightside
+2003|g|hip|The Black Eyed Peas|Where Is the Love?
+2004|g|hip|Usher feat. Lil Jon & Ludacris|Yeah!
 2004|g|pop|Maroon 5|This Love
-2004|g|pop|Britney Spears|Everytime
-2004|g|rock|The Killers|Mr. Brightside
-2004|g|rock|Green Day|Boulevard of Broken Dreams
-2004|g|rock|Franz Ferdinand|Take Me Out
-2004|g|rock|Green Day|American Idiot
-2004|g|rock|The Killers|Somebody Told Me
-2004|g|rock|Keane|Somewhere Only We Know
-2004|g|rock|Modest Mouse|Float On
-2004|g|rock|Hoobastank|The Reason
-2004|g|hip|Usher|Yeah!
-2004|g|hip|Usher|Burn
-2004|g|hip|Kanye West|Jesus Walks
 2004|g|hip|Snoop Dogg feat. Pharrell|Drop It Like It's Hot
-2004|g|hip|Ciara feat. Petey Pablo|Goodies
+2004|g|rock|Green Day|American Idiot
+2004|g|hip|Mario|Let Me Love You
+2004|g|rock|Green Day|Boulevard of Broken Dreams
+2004|g|rock|Slipknot|Duality
+2004|g|rock|The Killers|Somebody Told Me
+2004|g|hip|Kanye West|Jesus Walks
 2004|g|hip|Alicia Keys|If I Ain't Got You
-2004|g|hip|Terror Squad|Lean Back
-2004|g|hip|Jay-Z|99 Problems
-2004|g|ele|Eric Prydz|Call on Me
-2004|g|ele|Mylo|Drop the Pressure
-2004|g|ele|Shapeshifters|Lola's Theme
-2004|g|ele|Tiësto feat. BT|Love Comes Again
-2004|g|ele|Global Deejays|The Sound of San Francisco
-2004|g|ele|Junior Jack|Stupidisco
-2004|g|ele|O-Zone|Dragostea Din Tei
-2004|g|ele|Uniting Nations|Out of Touch
-2004|g|lat|Daddy Yankee|Gasolina
-2004|g|lat|Daddy Yankee|Lo Que Pasó, Pasó
-2004|g|lat|N.O.R.E. feat. Daddy Yankee & Nina Sky|Oye Mi Canto
-2004|g|lat|Juanes|Nada Valgo Sin Tu Amor
-2004|g|lat|David Bisbal|Bulería
-2004|g|lat|Alejandro Fernández|Me Dediqué a Perderte
-2004|g|lat|Don Omar|Pobre Diabla
-2004|g|lat|Bebe|Malo
-2005|g|pop|Gwen Stefani|Hollaback Girl
-2005|g|pop|James Blunt|You're Beautiful
-2005|g|pop|The Pussycat Dolls feat. Busta Rhymes|Don't Cha
+2005|g|hip|Kanye West feat. Jamie Foxx|Gold Digger
 2005|g|pop|Madonna|Hung Up
-2005|g|pop|Kelly Clarkson|Because of You
-2005|g|pop|The Pussycat Dolls|Stickwitu
-2005|g|pop|Kelly Clarkson|Since U Been Gone
-2005|g|pop|Rihanna|Pon de Replay
-2005|g|rock|Coldplay|Fix You
-2005|g|rock|Gorillaz|Feel Good Inc.
-2005|g|rock|Foo Fighters|Best of You
-2005|g|rock|System of a Down|B.Y.O.B.
-2005|g|rock|Arctic Monkeys|I Bet You Look Good on the Dancefloor
-2005|g|rock|Fall Out Boy|Sugar, We're Goin Down
+2005|g|pop|Gorillaz|Feel Good Inc.
 2005|g|rock|Nickelback|Photograph
-2005|g|rock|Green Day|Wake Me Up When September Ends
-2005|g|hip|Kanye West|Gold Digger
-2005|g|hip|50 Cent feat. Olivia|Candy Shop
-2005|g|hip|Mike Jones feat. Slim Thug & Paul Wall|Still Tippin'
-2005|g|hip|The Game feat. 50 Cent|Hate It or Love It
-2005|g|hip|Ciara feat. Missy Elliott|1, 2 Step
-2005|g|hip|Chris Brown|Run It!
-2005|g|hip|Missy Elliott|Lose Control
-2005|g|hip|Mariah Carey|We Belong Together
-2005|g|ele|Daft Punk|Robot Rock
-2005|g|ele|Bob Sinclar|Love Generation
-2005|g|ele|Tiësto|Adagio for Strings
-2005|g|ele|Deep Dish|Say Hello
-2005|g|ele|Freemasons|Love on My Mind
-2005|g|ele|Daft Punk|Technologic
-2005|g|ele|Bodyrockers|I Like the Way
-2005|g|ele|Crazy Frog|Axel F
-2005|g|lat|Shakira feat. Alejandro Sanz|La Tortura
-2005|g|lat|Shakira|No
-2005|g|lat|Juanes|La Camisa Negra
-2005|g|lat|Daddy Yankee|Rompe
-2005|g|lat|Wisin & Yandel|Rakata
-2005|g|lat|Calle 13|Atrévete-te-te
-2005|g|lat|Aventura & Don Omar|Ella y Yo
-2005|g|lat|Don Omar|Reggaetón Latino
-2006|g|pop|Nelly Furtado|Promiscuous
-2006|g|pop|Justin Timberlake|SexyBack
-2006|g|pop|Nelly Furtado|Maneater
-2006|g|pop|Rihanna|SOS
-2006|g|pop|Fergie|London Bridge
-2006|g|pop|Justin Timberlake|My Love
-2006|g|pop|Daniel Powter|Bad Day
-2006|g|pop|Gnarls Barkley|Crazy
-2006|g|rock|My Chemical Romance|Welcome to the Black Parade
-2006|g|rock|Snow Patrol|Chasing Cars
-2006|g|rock|The Killers|When You Were Young
-2006|g|rock|Muse|Supermassive Black Hole
-2006|g|rock|The Fray|How to Save a Life
-2006|g|rock|Red Hot Chili Peppers|Dani California
-2006|g|rock|Red Hot Chili Peppers|Snow (Hey Oh)
-2006|g|rock|Panic! at the Disco|I Write Sins Not Tragedies
-2006|g|hip|Beyoncé|Irreplaceable
-2006|g|hip|Ne-Yo|So Sick
-2006|g|hip|T.I.|What You Know
-2006|g|hip|Chamillionaire feat. Krayzie Bone|Ridin'
-2006|g|hip|Jim Jones|We Fly High
-2006|g|hip|Akon feat. Eminem|Smack That
-2006|g|hip|Cassie|Me & U
-2006|g|hip|Yung Joc|It's Goin' Down
-2006|g|ele|Cascada|Everytime We Touch
-2006|g|ele|Bob Sinclar|Rock This Party (Everybody Dance Now)
-2006|g|ele|Basshunter|Boten Anna
-2006|g|ele|Fedde Le Grand|Put Your Hands Up for Detroit
-2006|g|ele|Justice vs. Simian|We Are Your Friends
-2006|g|ele|David Guetta vs. The Egg|Love Don't Let Me Go (Walking Away)
-2006|g|ele|Sharam|PATT (Party All the Time)
-2006|g|ele|Bob Sinclar feat. Steve Edwards|World, Hold On (Children of the Sky)
+2005|g|hip|Amerie|1 Thing
+2005|g|hip|Keyshia Cole|Love
+2005|g|hip|The Black Eyed Peas|Pump It
+2005|g|pop|James Blunt|You're Beautiful
+2005|g|pop|Sean Paul|Temperature
+2005|g|pop|Daniel Powter|Bad Day
 2006|g|lat|Shakira feat. Wyclef Jean|Hips Don't Lie
-2006|g|lat|Julieta Venegas|Me Voy
-2006|g|lat|R.K.M & Ken-Y|Down
-2006|g|lat|Don Omar|Angelito
-2006|g|lat|Wisin & Yandel|Llamé pa' Verte
-2006|g|lat|Tito El Bambino|Caile
-2006|g|lat|RBD|Ser o Parecer
-2006|g|lat|Maná|Labios Compartidos
-2007|g|pop|Rihanna|Umbrella
-2007|g|pop|Fergie|Big Girls Don't Cry
-2007|g|pop|Avril Lavigne|Girlfriend
-2007|g|pop|Mika|Grace Kelly
-2007|g|pop|Leona Lewis|Bleeding Love
-2007|g|pop|Britney Spears|Gimme More
-2007|g|pop|Rihanna|Don't Stop the Music
+2006|g|hip|Gnarls Barkley|Crazy
+2006|g|pop|Amy Winehouse|Rehab
+2006|g|pop|Justin Timberlake|SexyBack
+2006|g|rock|My Chemical Romance|Welcome to the Black Parade
+2006|g|rock|Panic! at the Disco|I Write Sins Not Tragedies
+2006|g|pop|Nelly Furtado feat. Timbaland|Promiscuous
+2006|g|pop|Rihanna|SOS
+2006|g|pop|Rascal Flatts|Life Is a Highway
+2006|g|hip|Akon feat. Eminem|Smack That
+2007|g|pop|Rihanna feat. Jay-Z|Umbrella
+2007|g|hip|Timbaland feat. Keri Hilson|The Way I Are
+2007|g|hip|Akon|Don't Matter
 2007|g|pop|Timbaland feat. OneRepublic|Apologize
-2007|g|rock|Paramore|Misery Business
-2007|g|rock|Foo Fighters|The Pretender
+2007|g|pop|Nelly Furtado|Say It Right
+2007|g|hip|Flo Rida feat. T-Pain|Low
+2007|g|pop|Sean Kingston|Beautiful Girls
+2007|g|hip|Kanye West feat. Dwele|Flashing Lights
 2007|g|rock|Linkin Park|What I've Done
-2007|g|rock|Linkin Park|Shadow of the Day
-2007|g|rock|Fall Out Boy|Thnks fr th Mmrs
-2007|g|rock|Arctic Monkeys|Fluorescent Adolescent
-2007|g|rock|Plain White T's|Hey There Delilah
-2007|g|rock|The White Stripes|Icky Thump
-2007|g|hip|Kanye West|Stronger
-2007|g|hip|Soulja Boy Tell 'Em|Crank That (Soulja Boy)
-2007|g|hip|T-Pain feat. Yung Joc|Buy U a Drank (Shawty Snappin')
-2007|g|hip|Alicia Keys|No One
-2007|g|hip|Chris Brown|Kiss Kiss
-2007|g|hip|Fabolous feat. Ne-Yo|Make Me Better
-2007|g|hip|Ne-Yo|Because of You
-2007|g|hip|Mims|This Is Why I'm Hot
-2007|g|ele|Justice|D.A.N.C.E.
-2007|g|ele|Basshunter|Now You're Gone
-2007|g|ele|Calvin Harris|Acceptable in the 80's
-2007|g|ele|Calvin Harris|The Girls
-2007|g|ele|Eric Prydz vs. Floyd|Proper Education
-2007|g|ele|Axwell|I Found U
-2007|g|ele|David Guetta feat. Cozi|Baby When the Light
-2007|g|ele|Alex Gaudino feat. Crystal Waters|Destination Calabria
-2007|g|lat|Juanes|Me Enamora
-2007|g|lat|Maná feat. Juan Luis Guerra|Bendita Tu Luz
-2007|g|lat|Wisin & Yandel|Sexy Movimiento
-2007|g|lat|Wisin & Yandel|Yo Te Quiero
-2007|g|lat|Daddy Yankee|Impacto
-2007|g|lat|Daddy Yankee|Ella Me Levantó
-2007|g|lat|Juan Luis Guerra|La Llave de Mi Corazón
-2007|g|lat|Enrique Iglesias|Dímelo
-2008|g|pop|Lady Gaga|Just Dance
-2008|g|pop|Katy Perry|I Kissed a Girl
-2008|g|pop|Rihanna|Disturbia
-2008|g|pop|Pink|So What
-2008|g|pop|Britney Spears|Womanizer
-2008|g|pop|Duffy|Mercy
-2008|g|pop|Lady Gaga|Poker Face
-2008|g|pop|Madonna feat. Justin Timberlake & Timbaland|4 Minutes
-2008|g|rock|Coldplay|Viva la Vida
-2008|g|rock|Kings of Leon|Use Somebody
-2008|g|rock|Kings of Leon|Sex on Fire
-2008|g|rock|The Killers|Human
-2008|g|rock|Metallica|The Day That Never Comes
-2008|g|rock|AC/DC|Rock N Roll Train
-2008|g|rock|MGMT|Kids
-2008|g|rock|Paramore|Decode
-2008|g|hip|Lil Wayne|Lollipop
-2008|g|hip|T.I. feat. Rihanna|Live Your Life
-2008|g|hip|T.I.|Whatever You Like
-2008|g|hip|Lil Wayne|A Milli
-2008|g|hip|Flo Rida feat. T-Pain|Low
+2007|g|hip|Kanye West|I Wonder
 2008|g|hip|Beyoncé|Single Ladies (Put a Ring on It)
-2008|g|hip|Kanye West|Love Lockdown
-2008|g|hip|Estelle feat. Kanye West|American Boy
-2008|g|ele|deadmau5 & Kaskade|I Remember
-2008|g|ele|Martin Solveig|C'est la vie
-2008|g|ele|Basshunter|All I Ever Wanted
-2008|g|ele|Laurent Wolf feat. Eric Carter|No Stress
-2008|g|ele|Sam Sparro|Black & Gold
-2008|g|ele|Armin van Buuren feat. Sharon den Adel|In and Out of Love
-2008|g|ele|Eric Prydz|Pjanoo
-2008|g|ele|Guru Josh Project|Infinity 2008
-2008|g|lat|Enrique Iglesias|¿Dónde Están Corazón?
-2008|g|lat|Camila|Todo Cambió
-2008|g|lat|Wisin & Yandel|Me Estás Tentando
-2008|g|lat|Jesse & Joy|Espacio Sideral
-2008|g|lat|Maná|Si No Te Hubieras Ido
-2008|g|lat|Flex|Te Quiero
-2008|g|lat|Daddy Yankee|Llamado de Emergencia
-2008|g|lat|Luis Fonsi|No Me Doy por Vencido
+2008|g|pop|Lady Gaga|Poker Face
+2008|g|rock|Coldplay|Viva la Vida
+2008|g|hip|Kanye West|Heartless
+2008|g|hip|Lil Wayne|A Milli
+2008|g|pop|Katy Perry|Hot n Cold
+2008|g|hip|Kid Cudi|Day 'n' Nite
+2008|g|pop|Katy Perry|I Kissed a Girl
+2008|g|hip|Ne-Yo|Closer
+2008|g|pop|Rihanna|Disturbia
 2009|g|pop|Lady Gaga|Bad Romance
-2009|g|pop|Lady Gaga|Paparazzi
-2009|g|pop|Kelly Clarkson|My Life Would Suck Without You
-2009|g|pop|Taylor Swift|You Belong with Me
+2009|g|hip|Jay-Z feat. Alicia Keys|Empire State of Mind
 2009|g|pop|Miley Cyrus|Party in the U.S.A.
-2009|g|pop|Britney Spears|3
-2009|g|pop|Owl City|Fireflies
-2009|g|pop|La Roux|Bulletproof
-2009|g|rock|Muse|Uprising
-2009|g|rock|Green Day|21 Guns
-2009|g|rock|The All-American Rejects|Gives You Hell
-2009|g|rock|Paramore|Ignorance
-2009|g|rock|Kasabian|Fire
-2009|g|rock|Arctic Monkeys|Crying Lightning
-2009|g|rock|Phoenix|1901
-2009|g|rock|Linkin Park|New Divide
-2009|g|hip|Jay-Z & Alicia Keys|Empire State of Mind
-2009|g|hip|Drake|Best I Ever Had
-2009|g|hip|Jay-Z feat. Rihanna & Kanye West|Run This Town
-2009|g|hip|Jeremih|Birthday Sex
-2009|g|hip|Eminem feat. Dr. Dre & 50 Cent|Crack a Bottle
-2009|g|hip|Jay Sean feat. Lil Wayne|Down
-2009|g|hip|Young Money feat. Lloyd|BedRock
-2009|g|hip|Keri Hilson feat. Kanye West & Ne-Yo|Knock You Down
-2009|g|ele|David Guetta feat. Kelly Rowland|When Love Takes Over
-2009|g|ele|David Guetta feat. Akon|Sexy Bitch
-2009|g|ele|Calvin Harris|I'm Not Alone
-2009|g|ele|Calvin Harris|Ready for the Weekend
-2009|g|ele|deadmau5 feat. Rob Swire|Ghosts 'n' Stuff
-2009|g|ele|The Prodigy|Omen
-2009|g|ele|The Black Eyed Peas|I Gotta Feeling
-2009|g|ele|Cascada|Evacuate the Dancefloor
-2009|g|lat|Shakira|Loba
-2009|g|lat|David Bisbal|Esclavo de Sus Besos
-2009|g|lat|Wisin & Yandel|Abusadora
-2009|g|lat|Aventura|Por un Segundo
-2009|g|lat|Aventura|El Perdedor
-2009|g|lat|Don Omar|Virtual Diva
-2009|g|lat|Alejandro Sanz feat. Alicia Keys|Looking for Paradise
-2009|g|lat|Paulina Rubio|Ni Rosas Ni Juguetes
-2010|g|pop|Katy Perry|California Gurls
-2010|g|pop|Kesha|Tik Tok
-2010|g|pop|Katy Perry|Teenage Dream
-2010|g|pop|Rihanna|Only Girl (In the World)
-2010|g|pop|Bruno Mars|Just the Way You Are
-2010|g|pop|Lady Gaga|Alejandro
-2010|g|pop|Justin Bieber feat. Ludacris|Baby
-2010|g|pop|Taio Cruz|Dynamite
-2010|g|rock|Linkin Park|The Catalyst
-2010|g|rock|Mumford & Sons|Little Lion Man
-2010|g|rock|Kings of Leon|Radioactive
-2010|g|rock|Train|Hey, Soul Sister
-2010|g|rock|Arcade Fire|The Suburbs
-2010|g|rock|The Black Keys|Tighten Up
-2010|g|rock|Neon Trees|Animal
-2010|g|rock|Avenged Sevenfold|Nightmare
+2009|g|ele|Owl City|Fireflies
+2009|g|hip|Flo Rida|Right Round
+2009|g|pop|The Black Eyed Peas|I Gotta Feeling
+2009|g|pop|Kesha|TiK ToK
+2009|g|hip|K'naan|Wavin' Flag
+2009|g|pop|Lady A|Need You Now
+2009|g|hip|Drake feat. Kanye West, Lil Wayne & Eminem|Forever
+2010|g|pop|Adele|Rolling in the Deep
 2010|g|hip|Eminem feat. Rihanna|Love the Way You Lie
+2010|g|pop|Bruno Mars|Just the Way You Are
+2010|g|pop|Justin Bieber feat. Ludacris|Baby
+2010|g|pop|Rihanna|Only Girl (In the World)
+2010|g|pop|Katy Perry|Firework
+2010|g|pop|Katy Perry feat. Snoop Dogg|California Gurls
+2010|g|hip|B.o.B feat. Hayley Williams|Airplanes
 2010|g|hip|Kanye West feat. Pusha T|Runaway
-2010|g|hip|B.o.B feat. Bruno Mars|Nothin' on You
-2010|g|hip|Rihanna|Rude Boy
-2010|g|hip|Drake|Over
-2010|g|hip|Eminem|Not Afraid
-2010|g|hip|Trey Songz feat. Nicki Minaj|Bottoms Up
-2010|g|hip|Usher feat. will.i.am|OMG
-2010|g|ele|Duck Sauce|Barbra Streisand
-2010|g|ele|Swedish House Mafia feat. Pharrell|One (Your Name)
-2010|g|ele|David Guetta feat. Kid Cudi|Memories
-2010|g|ele|Yolanda Be Cool & DCUP|We No Speak Americano
-2010|g|ele|Swedish House Mafia feat. Tinie Tempah|Miami 2 Ibiza
-2010|g|ele|Martin Solveig & Dragonette|Hello
-2010|g|ele|David Guetta & Chris Willis feat. Fergie & LMFAO|Gettin' Over You
-2010|g|ele|Stromae|Alors on danse
-2010|g|lat|Shakira|Waka Waka (This Time for Africa)
-2010|g|lat|Don Omar & Lucenzo|Danza Kuduro
-2010|g|lat|Enrique Iglesias|Cuando Me Enamoro
-2010|g|lat|Camila|Mientes
-2010|g|lat|Prince Royce|Stand by Me
-2010|g|lat|Prince Royce|Corazón Sin Cara
-2010|g|lat|Shakira feat. El Cata|Loca
-2010|g|lat|Chino & Nacho|Mi Niña Bonita
-2011|g|pop|Rihanna|S&M
-2011|g|pop|Lady Gaga|The Edge of Glory
-2011|g|pop|Lady Gaga|Born This Way
-2011|g|pop|Katy Perry|Last Friday Night (T.G.I.F.)
-2011|g|pop|Jessie J feat. B.o.B|Price Tag
-2011|g|pop|Maroon 5 feat. Christina Aguilera|Moves like Jagger
-2011|g|pop|Katy Perry|Firework
-2011|g|pop|Bruno Mars|Grenade
-2011|g|rock|Foster the People|Pumped Up Kicks
-2011|g|rock|Foo Fighters|Rope
-2011|g|rock|Foo Fighters|Walk
-2011|g|rock|The Black Keys|Lonely Boy
-2011|g|rock|Coldplay|Paradise
-2011|g|rock|Coldplay|Every Teardrop Is a Waterfall
-2011|g|rock|Florence + The Machine|Dog Days Are Over
-2011|g|rock|AWOLNATION|Sail
-2011|g|hip|Nicki Minaj|Super Bass
-2011|g|hip|Lil Wayne|How to Love
+2010|g|rock|Foster the People|Pumped Up Kicks
+2011|g|pop|Adele|Someone Like You
+2011|g|pop|Bruno Mars|The Lazy Song
+2011|g|pop|Rihanna feat. Calvin Harris|We Found Love
+2011|g|hip|Jay-Z & Kanye West|Ni**as in Paris
+2011|g|pop|Maroon 5 feat. Christina Aguilera|Moves Like Jagger
+2011|g|lat|Jennifer Lopez feat. Pitbull|On the Floor
+2011|g|pop|One Direction|What Makes You Beautiful
+2011|g|pop|Christina Perri|A Thousand Years
 2011|g|hip|Drake|Headlines
-2011|g|hip|The Weeknd|Wicked Games
-2011|g|hip|Beyoncé|Love On Top
-2011|g|hip|Tyga|Rack City
-2011|g|hip|Wiz Khalifa|Black and Yellow
-2011|g|hip|Chris Brown feat. Lil Wayne & Busta Rhymes|Look at Me Now
-2011|g|ele|Avicii|Levels
-2011|g|ele|LMFAO|Party Rock Anthem
-2011|g|ele|David Guetta feat. Sia|Titanium
-2011|g|ele|Rihanna feat. Calvin Harris|We Found Love
-2011|g|ele|David Guetta feat. Flo Rida & Nicki Minaj|Where Them Girls At
-2011|g|ele|Swedish House Mafia|Save the World
-2011|g|ele|Calvin Harris|Feel So Close
-2011|g|ele|Example|Changed the Way You Kiss Me
-2011|g|lat|Don Omar|Taboo
-2011|g|lat|Romeo Santos|You
-2011|g|lat|Romeo Santos feat. Usher|Promise
-2011|g|lat|Don Omar & Natti Natasha|Dutty Love
-2011|g|lat|Maná|El Verdadero Amor Perdona
-2011|g|lat|Jesse & Joy|¡Corre!
-2011|g|lat|Calle 13|Latinoamérica
-2011|g|lat|Shakira|Rabiosa
-2012|g|pop|Carly Rae Jepsen|Call Me Maybe
-2012|g|pop|PSY|Gangnam Style
-2012|g|pop|Gotye feat. Kimbra|Somebody That I Used to Know
-2012|g|pop|Taylor Swift|We Are Never Ever Getting Back Together
-2012|g|pop|Bruno Mars|Locked Out of Heaven
-2012|g|pop|Rihanna|Diamonds
-2012|g|pop|One Direction|What Makes You Beautiful
-2012|g|pop|Maroon 5 feat. Wiz Khalifa|Payphone
-2012|g|rock|Imagine Dragons|It's Time
-2012|g|rock|Muse|Madness
-2012|g|rock|Linkin Park|Burn It Down
-2012|g|rock|Arctic Monkeys|R U Mine?
-2012|g|rock|The Lumineers|Ho Hey
-2012|g|rock|Of Monsters and Men|Little Talks
-2012|g|rock|Mumford & Sons|I Will Wait
-2012|g|rock|fun.|Some Nights
+2011|g|pop|Gotye feat. Kimbra|Somebody That I Used to Know
 2012|g|hip|Kendrick Lamar|Swimming Pools (Drank)
-2012|g|hip|Frank Ocean|Thinkin Bout You
-2012|g|hip|2 Chainz feat. Kanye West|Birthday Song
-2012|g|hip|Kanye West feat. Big Sean, Pusha T & 2 Chainz|Mercy
-2012|g|hip|Drake feat. Rihanna|Take Care
-2012|g|hip|Chief Keef|Love Sosa
-2012|g|hip|Miguel|Adorn
-2012|g|hip|Usher|Climax
-2012|g|ele|Swedish House Mafia|Don't You Worry Child
-2012|g|ele|Calvin Harris feat. Ne-Yo|Let's Go
-2012|g|ele|Zedd feat. Foxes|Clarity
-2012|g|ele|Nicky Romero & Avicii|I Could Be the One
-2012|g|ele|David Guetta feat. Sia|She Wolf (Falling to Pieces)
-2012|g|ele|Calvin Harris feat. Florence Welch|Sweet Nothing
-2012|g|ele|Otto Knows|Million Voices
-2012|g|ele|Icona Pop feat. Charli XCX|I Love It
-2012|g|lat|Prince Royce|Las Cosas Pequeñas
-2012|g|lat|Prince Royce|Incondicional
-2012|g|lat|Daddy Yankee|Limbo
-2012|g|lat|Daddy Yankee|Lovumba
-2012|g|lat|Wisin & Yandel|Algo Me Gusta de Ti
-2012|g|lat|Don Omar|Hasta Que Salga el Sol
-2012|g|lat|Carlos Vives|Volví a Nacer
-2012|g|lat|Yandar & Yostin|Te Pintaron Pajaritos
-2013|g|pop|Miley Cyrus|Wrecking Ball
+2012|g|pop|Rihanna|Diamonds
+2012|g|pop|Bruno Mars|Locked Out of Heaven
+2012|g|pop|fun. feat. Janelle Monáe|We Are Young
+2012|g|pop|PSY|Gangnam Style
+2012|g|pop|Adele|Skyfall
+2012|g|pop|Carly Rae Jepsen|Call Me Maybe
+2012|g|rock|The Neighbourhood|Sweater Weather
+2012|g|pop|Maroon 5 feat. Wiz Khalifa|Payphone
+2012|g|hip|Macklemore & Ryan Lewis feat. Wanz|Thrift Shop
+2013|g|ele|Daft Punk feat. Pharrell Williams|Get Lucky
+2013|g|ele|Avicii|Wake Me Up
 2013|g|pop|Lorde|Royals
 2013|g|pop|Katy Perry|Roar
-2013|g|pop|Bruno Mars|When I Was Your Man
-2013|g|pop|Justin Timberlake|Mirrors
-2013|g|pop|Ellie Goulding|Burn
-2013|g|pop|Pink feat. Nate Ruess|Just Give Me a Reason
-2013|g|pop|OneRepublic|Counting Stars
-2013|g|rock|Arctic Monkeys|Do I Wanna Know?
-2013|g|rock|Arctic Monkeys|Why'd You Only Call Me When You're High?
-2013|g|rock|Imagine Dragons|Radioactive
+2013|g|hip|Eminem feat. Rihanna|The Monster
+2013|g|hip|Macklemore & Ryan Lewis feat. Ray Dalton|Can't Hold Us
+2013|g|pop|Miley Cyrus|Wrecking Ball
+2013|g|pop|P!nk feat. Nate Ruess|Just Give Me a Reason
+2013|g|pop|John Newman|Love Me Again
 2013|g|rock|Imagine Dragons|Demons
-2013|g|rock|Paramore|Still Into You
-2013|g|rock|Fall Out Boy|My Songs Know What You Did in the Dark (Light Em Up)
-2013|g|rock|The Neighbourhood|Sweater Weather
-2013|g|rock|Avenged Sevenfold|Hail to the King
-2013|g|hip|Drake|Hold On, We're Going Home
-2013|g|hip|Drake|Started from the Bottom
-2013|g|hip|J. Cole feat. Miguel|Power Trip
-2013|g|hip|Eminem|Rap God
-2013|g|hip|Kendrick Lamar feat. Drake|Poetic Justice
-2013|g|hip|Beyoncé feat. Jay-Z|Drunk in Love
-2013|g|hip|Macklemore & Ryan Lewis|Thrift Shop
-2013|g|hip|Macklemore & Ryan Lewis|Can't Hold Us
-2013|g|ele|Avicii|Wake Me Up
-2013|g|ele|Daft Punk feat. Pharrell Williams|Get Lucky
-2013|g|ele|Baauer|Harlem Shake
-2013|g|ele|Avicii|Hey Brother
-2013|g|ele|Calvin Harris feat. Ellie Goulding|I Need Your Love
-2013|g|ele|Martin Garrix|Animals
-2013|g|ele|Naughty Boy feat. Sam Smith|La La La
-2013|g|ele|Duke Dumont feat. A*M*E|Need U (100%)
-2013|g|lat|Marc Anthony|Vivir Mi Vida
-2013|g|lat|Pitbull|Echa Pa'lla (Manos Pa'rriba)
-2013|g|lat|Romeo Santos|Propuesta Indecente
-2013|g|lat|Wisin|Que Viva la Vida
-2013|g|lat|Enrique Iglesias|Loco
-2013|g|lat|Carlos Vives|Bailar Contigo
-2013|g|lat|Carlos Vives|Como Le Gusta a Tu Cuerpo
-2013|g|lat|Prince Royce|Darte un Beso
+2014|g|pop|Mark Ronson feat. Bruno Mars|Uptown Funk
 2014|g|pop|Taylor Swift|Shake It Off
-2014|g|pop|Meghan Trainor|All About That Bass
-2014|g|pop|Ariana Grande feat. Iggy Azalea|Problem
-2014|g|pop|Sam Smith|Stay with Me
-2014|g|pop|Taylor Swift|Blank Space
+2014|g|hip|The Weeknd|Often
 2014|g|pop|Sia|Chandelier
-2014|g|pop|Pharrell Williams|Happy
-2014|g|pop|John Legend|All of Me
-2014|g|rock|Royal Blood|Figure It Out
-2014|g|rock|Hozier|Take Me to Church
-2014|g|rock|Vance Joy|Riptide
-2014|g|rock|The Black Keys|Fever
-2014|g|rock|Fall Out Boy|Centuries
-2014|g|rock|Imagine Dragons|I Bet My Life
-2014|g|rock|Paramore|Ain't It Fun
-2014|g|rock|Arctic Monkeys|Arabella
-2014|g|hip|Iggy Azalea feat. Charli XCX|Fancy
-2014|g|hip|Nicki Minaj|Anaconda
-2014|g|hip|ILoveMakonnen feat. Drake|Tuesday
-2014|g|hip|Rae Sremmurd|No Type
-2014|g|hip|Kendrick Lamar|i
-2014|g|hip|Chris Brown feat. Lil Wayne & Tyga|Loyal
-2014|g|hip|Tinashe feat. ScHoolboy Q|2 On
-2014|g|hip|Eminem feat. Rihanna|The Monster
-2014|g|ele|Calvin Harris|Summer
+2014|g|hip|Fetty Wap|Trap Queen
+2014|g|pop|Maroon 5|Sugar
+2014|g|pop|Ariana Grande & The Weeknd|Love Me Harder
 2014|g|ele|Clean Bandit feat. Jess Glynne|Rather Be
-2014|g|ele|Calvin Harris feat. John Newman|Blame
-2014|g|ele|Kiesza|Hideaway
-2014|g|ele|Duke Dumont|I Got U
-2014|g|ele|David Guetta feat. Sam Martin|Lovers on the Sun
-2014|g|ele|Kygo feat. Conrad Sewell|Firestone
-2014|g|ele|Lilly Wood & The Prick and Robin Schulz|Prayer in C
-2014|g|lat|Enrique Iglesias|Bailando
-2014|g|lat|J Balvin|Ay Vamos
-2014|g|lat|J Balvin feat. Farruko|6 AM
-2014|g|lat|Nicky Jam|Travesuras
-2014|g|lat|Romeo Santos|Eres Mía
-2014|g|lat|Romeo Santos feat. Drake|Odio
-2014|g|lat|J Balvin|Tranquila
-2014|g|lat|Shakira|Nunca Me Acuerdo de Olvidarte
-2015|g|pop|OMI|Cheerleader (Felix Jaehn Remix)
-2015|g|pop|Justin Bieber|Sorry
-2015|g|pop|Mark Ronson feat. Bruno Mars|Uptown Funk
-2015|g|pop|Ellie Goulding|Love Me like You Do
-2015|g|pop|Taylor Swift feat. Kendrick Lamar|Bad Blood
-2015|g|pop|Justin Bieber|What Do You Mean?
-2015|g|pop|Shawn Mendes|Stitches
-2015|g|pop|Ed Sheeran|Thinking Out Loud
-2015|g|rock|Muse|Psycho
-2015|g|rock|Disturbed|The Sound of Silence
-2015|g|rock|Fall Out Boy|Uma Thurman
-2015|g|rock|Coldplay|Adventure of a Lifetime
-2015|g|rock|Bring Me the Horizon|Throne
-2015|g|rock|WALK THE MOON|Shut Up and Dance
-2015|g|rock|twenty one pilots|Stressed Out
-2015|g|rock|X Ambassadors|Renegades
-2015|g|hip|Kendrick Lamar|Alright
+2014|g|hip|J. Cole|No Role Modelz
+2014|g|pop|Nico & Vinz|Am I Wrong
 2015|g|hip|Drake|Hotline Bling
-2015|g|hip|The Weeknd|Can't Feel My Face
-2015|g|hip|Silentó|Watch Me (Whip/Nae Nae)
-2015|g|hip|Drake & Future|Jumpman
-2015|g|hip|Rihanna|Bitch Better Have My Money
-2015|g|hip|Fetty Wap feat. Remy Boyz|679
-2015|g|hip|Fetty Wap|Trap Queen
-2015|g|ele|Major Lazer & DJ Snake|Lean On
-2015|g|ele|Jack Ü feat. Justin Bieber|Where Are Ü Now
-2015|g|ele|Kygo feat. Parson James|Stole the Show
+2015|g|pop|Justin Bieber|Love Yourself
 2015|g|ele|Robin Schulz feat. Francesco Yates|Sugar
-2015|g|ele|Felix Jaehn feat. Jasmine Thompson|Ain't Nobody (Loves Me Better)
-2015|g|ele|Calvin Harris & Disciples|How Deep Is Your Love
-2015|g|ele|Avicii|Waiting for Love
-2015|g|ele|Lost Frequencies|Are You with Me
-2015|g|lat|Nicky Jam & Enrique Iglesias|El Perdón
-2015|g|lat|Gente de Zona feat. Marc Anthony|La Gozadera
-2015|g|lat|J Balvin|Ginza
-2015|g|lat|Ricky Martin|La Mordidita
-2015|g|lat|Maluma|Borró Cassette
-2015|g|lat|Daddy Yankee|Sígueme y Te Sigo
-2015|g|lat|Yandel|Encantadora
-2015|g|lat|Farruko|Chillax
-2016|g|pop|Sia|Cheap Thrills
-2016|g|pop|Justin Timberlake|Can't Stop the Feeling!
-2016|g|pop|Shawn Mendes|Treat You Better
-2016|g|pop|Fifth Harmony feat. Ty Dolla $ign|Work from Home
-2016|g|pop|Charlie Puth feat. Selena Gomez|We Don't Talk Anymore
-2016|g|pop|Bruno Mars|24K Magic
-2016|g|pop|Justin Bieber|Love Yourself
-2016|g|pop|Lukas Graham|7 Years
-2016|g|rock|Red Hot Chili Peppers|Dark Necessities
-2016|g|rock|twenty one pilots|Heathens
-2016|g|rock|Coldplay|Hymn for the Weekend
-2016|g|rock|KALEO|Way Down We Go
-2016|g|rock|The Lumineers|Ophelia
-2016|g|rock|Metallica|Hardwired
-2016|g|rock|Green Day|Bang Bang
-2016|g|rock|Radiohead|Burn the Witch
-2016|g|hip|Drake|One Dance
-2016|g|hip|Rae Sremmurd feat. Gucci Mane|Black Beatles
-2016|g|hip|Desiigner|Panda
-2016|g|hip|Beyoncé|Formation
-2016|g|hip|Kanye West|Famous
-2016|g|hip|The Weeknd feat. Daft Punk|Starboy
-2016|g|hip|Rihanna feat. Drake|Work
-2016|g|hip|Chance the Rapper feat. 2 Chainz & Lil Wayne|No Problem
+2015|g|ele|Major Lazer & DJ Snake feat. MØ|Lean On
+2015|g|pop|The Weeknd|Can't Feel My Face
+2015|g|hip|Wiz Khalifa feat. Charlie Puth|See You Again
+2015|g|rock|Twenty One Pilots|Stressed Out
+2015|g|hip|Kendrick Lamar|Alright
+2015|g|rock|Tame Impala|The Less I Know the Better
+2015|g|pop|The Weeknd|The Hills
+2016|g|hip|Drake feat. Wizkid & Kyla|One Dance
 2016|g|ele|The Chainsmokers feat. Halsey|Closer
+2016|g|pop|Sia feat. Sean Paul|Cheap Thrills
+2016|g|hip|Rae Sremmurd feat. Gucci Mane|Black Beatles
+2016|g|hip|Frank Ocean|Pink + White
 2016|g|ele|Calvin Harris feat. Rihanna|This Is What You Came For
-2016|g|ele|The Chainsmokers feat. Daya|Don't Let Me Down
-2016|g|ele|Major Lazer feat. Justin Bieber & MØ|Cold Water
-2016|g|ele|DJ Snake feat. Justin Bieber|Let Me Love You
-2016|g|ele|Mike Posner|I Took a Pill in Ibiza (Seeb Remix)
-2016|g|ele|Martin Garrix & Bebe Rexha|In the Name of Love
-2016|g|ele|Alan Walker|Faded
-2016|g|lat|Carlos Vives & Shakira|La Bicicleta
-2016|g|lat|Nicky Jam|Hasta el Amanecer
-2016|g|lat|Enrique Iglesias feat. Wisin|Duele el Corazón
-2016|g|lat|J Balvin|Bobo
-2016|g|lat|Daddy Yankee|Shaky Shaky
-2016|g|lat|CNCO|Reggaetón Lento (Bailemos)
-2016|g|lat|Shakira feat. Maluma|Chantaje
-2016|g|lat|Maluma|Cuatro Babys
-2017|g|pop|Ed Sheeran|Shape of You
-2017|g|pop|Dua Lipa|New Rules
-2017|g|pop|Ed Sheeran|Perfect
-2017|g|pop|Taylor Swift|Look What You Made Me Do
-2017|g|pop|Harry Styles|Sign of the Times
-2017|g|pop|Charlie Puth|Attention
-2017|g|pop|Sam Smith|Too Good at Goodbyes
-2017|g|pop|Bruno Mars|That's What I Like
-2017|g|rock|Imagine Dragons|Believer
-2017|g|rock|Imagine Dragons|Thunder
-2017|g|rock|Foo Fighters|Run
-2017|g|rock|Queens of the Stone Age|The Way You Used to Do
-2017|g|rock|Linkin Park|Heavy
-2017|g|rock|Portugal. The Man|Feel It Still
-2017|g|rock|Foster the People|Sit Next to Me
-2017|g|rock|The Killers|The Man
-2017|g|hip|Kendrick Lamar|HUMBLE.
-2017|g|hip|Cardi B|Bodak Yellow
-2017|g|hip|Migos feat. Lil Uzi Vert|Bad and Boujee
-2017|g|hip|Post Malone feat. 21 Savage|rockstar
-2017|g|hip|Lil Uzi Vert|XO Tour Llif3
-2017|g|hip|Future|Mask Off
-2017|g|hip|Logic feat. Alessia Cara & Khalid|1-800-273-8255
-2017|g|hip|French Montana feat. Swae Lee|Unforgettable
-2017|g|ele|The Chainsmokers & Coldplay|Something Just like This
-2017|g|ele|Kygo & Selena Gomez|It Ain't Me
-2017|g|ele|Calvin Harris feat. Pharrell Williams, Katy Perry & Big Sean|Feels
-2017|g|ele|Zedd & Alessia Cara|Stay
-2017|g|ele|Marshmello feat. Khalid|Silence
-2017|g|ele|Martin Garrix & Dua Lipa|Scared to Be Lonely
-2017|g|ele|David Guetta feat. Justin Bieber|2U
-2017|g|ele|Clean Bandit feat. Sean Paul & Anne-Marie|Rockabye
+2016|g|hip|Childish Gambino|Redbone
+2016|g|hip|Post Malone feat. Quavo|Congratulations
+2016|g|hip|Frank Ocean|Nights
+2016|g|pop|The Weeknd feat. Daft Punk|I Feel It Coming
 2017|g|lat|Luis Fonsi feat. Daddy Yankee|Despacito
-2017|g|lat|J Balvin & Willy William|Mi Gente
-2017|g|lat|Maluma|Felices los 4
-2017|g|lat|Shakira|Me Enamoré
-2017|g|lat|Nicky Jam|El Amante
-2017|g|lat|Becky G feat. Bad Bunny|Mayores
-2017|g|lat|Natti Natasha & Ozuna|Criminal
-2017|g|lat|Enrique Iglesias|Súbeme la Radio
-2018|g|pop|Ariana Grande|thank u, next
-2018|g|pop|Ariana Grande|no tears left to cry
-2018|g|pop|Lady Gaga & Bradley Cooper|Shallow
-2018|g|pop|Dua Lipa|IDGAF
-2018|g|pop|Maroon 5 feat. Cardi B|Girls Like You
-2018|g|pop|Taylor Swift|Delicate
-2018|g|pop|Camila Cabello feat. Young Thug|Havana
-2018|g|pop|5 Seconds of Summer|Youngblood
-2018|g|rock|Greta Van Fleet|When the Curtain Falls
-2018|g|rock|Arctic Monkeys|Four Out of Five
-2018|g|rock|Imagine Dragons|Natural
-2018|g|rock|Muse|Thought Contagion
-2018|g|rock|Panic! at the Disco|High Hopes
-2018|g|rock|Imagine Dragons|Whatever It Takes
-2018|g|rock|Bring Me the Horizon|Mantra
-2018|g|rock|Ghost|Rats
+2017|g|hip|Tyler, the Creator feat. Kali Uchis|See You Again
+2017|g|hip|Kendrick Lamar|HUMBLE.
+2017|g|hip|Post Malone feat. 21 Savage|Rockstar
+2017|g|hip|Playboi Carti|Magnolia
+2017|g|pop|Bruno Mars|That's What I Like
+2017|g|hip|Lil Uzi Vert|XO Tour Llif3
+2017|g|rock|Imagine Dragons|Believer
+2017|g|pop|Sam Smith|Too Good at Goodbyes
+2017|g|pop|Camila Cabello feat. Young Thug|Havana
 2018|g|hip|Drake|God's Plan
-2018|g|hip|Travis Scott|SICKO MODE
-2018|g|hip|Childish Gambino|This Is America
-2018|g|hip|Drake|In My Feelings
+2018|g|pop|MGMT|Little Dark Age
+2018|g|hip|XXXTENTACION|SAD!
+2018|g|hip|Travis Scott feat. Drake|SICKO MODE
 2018|g|hip|Juice WRLD|Lucid Dreams
-2018|g|hip|Kendrick Lamar & SZA|All the Stars
-2018|g|hip|Post Malone feat. Ty Dolla $ign|Psycho
-2018|g|hip|Ella Mai|Boo'd Up
-2018|g|ele|Calvin Harris & Dua Lipa|One Kiss
-2018|g|ele|Marshmello & Bastille|Happier
+2018|g|hip|Post Malone & Swae Lee|Sunflower
+2018|g|pop|Lady Gaga & Bradley Cooper|Shallow
 2018|g|ele|Zedd, Maren Morris & Grey|The Middle
-2018|g|ele|Marshmello & Anne-Marie|Friends
-2018|g|ele|Clean Bandit feat. Demi Lovato|Solo
-2018|g|ele|Calvin Harris & Sam Smith|Promises
-2018|g|ele|David Guetta feat. Sia|Flames
-2018|g|ele|Dynoro & Gigi D'Agostino|In My Mind
-2018|g|lat|Cardi B, Bad Bunny & J Balvin|I Like It
-2018|g|lat|DJ Snake, Selena Gomez, Ozuna & Cardi B|Taki Taki
-2018|g|lat|Daddy Yankee|Dura
-2018|g|lat|Nicky Jam & J Balvin|X (Equis)
-2018|g|lat|Bad Bunny feat. Drake|Mía
-2018|g|lat|Becky G & Natti Natasha|Sin Pijama
-2018|g|lat|Casper Mágico, Nio García, Darell, Nicky Jam, Ozuna & Bad Bunny|Te Boté (Remix)
-2018|g|lat|Rosalía|Malamente
+2018|g|ele|Calvin Harris & Dua Lipa|One Kiss
+2018|g|pop|Joji|Slow Dancing in the Dark
 2019|g|pop|Billie Eilish|bad guy
-2019|g|pop|Ariana Grande|7 rings
-2019|g|pop|Shawn Mendes & Camila Cabello|Señorita
-2019|g|pop|Ed Sheeran & Justin Bieber|I Don't Care
-2019|g|pop|Jonas Brothers|Sucker
-2019|g|pop|Selena Gomez|Lose You to Love Me
-2019|g|pop|Halsey|Without Me
-2019|g|pop|Lewis Capaldi|Someone You Loved
-2019|g|rock|Bring Me the Horizon|Ludens
-2019|g|rock|The Black Keys|Lo/Hi
-2019|g|rock|Green Day|Father of All...
-2019|g|rock|Slipknot|Unsainted
-2019|g|rock|Panic! at the Disco|Hey Look Ma, I Made It
-2019|g|rock|Tool|Fear Inoculum
-2019|g|rock|Imagine Dragons|Bad Liar
-2019|g|rock|twenty one pilots|Chlorine
-2019|g|hip|Lil Nas X|Old Town Road
-2019|g|hip|DaBaby|Suge
-2019|g|hip|Megan Thee Stallion feat. Nicki Minaj & Ty Dolla $ign|Hot Girl Summer
-2019|g|hip|Lil Tecca|Ransom
-2019|g|hip|Travis Scott|HIGHEST IN THE ROOM
-2019|g|hip|Khalid|Talk
+2019|g|pop|The Weeknd|Blinding Lights
+2019|g|hip|Roddy Ricch|The Box
 2019|g|hip|Tyler, the Creator|EARFQUAKE
-2019|g|hip|Post Malone|Wow.
-2019|g|ele|Avicii feat. Aloe Blacc|SOS
-2019|g|ele|Marshmello feat. CHVRCHES|Here with Me
-2019|g|ele|Calvin Harris & Rag'n'Bone Man|Giant
-2019|g|ele|Kygo & Whitney Houston|Higher Love
-2019|g|ele|Regard|Ride It
-2019|g|ele|Meduza feat. Goodboys|Piece of Your Heart
-2019|g|ele|The Chainsmokers feat. 5 Seconds of Summer|Who Do You Love
-2019|g|ele|Martin Garrix feat. Macklemore & Patrick Stump|Summer Days
-2019|g|lat|Rosalía & J Balvin|Con Altura
-2019|g|lat|Daddy Yankee feat. Snow|Con Calma
-2019|g|lat|Karol G & Nicki Minaj|Tusa
-2019|g|lat|Sech feat. Darell|Otro Trago
-2019|g|lat|Anuel AA, Daddy Yankee & Karol G feat. J Balvin & Ozuna|China
-2019|g|lat|Bad Bunny & Tainy|Callaita
-2019|g|lat|J Balvin & Bad Bunny|Qué Pretendes
-2019|g|lat|Pedro Capó & Farruko|Calma (Remix)
-2020|g|pop|Harry Styles|Watermelon Sugar
-2020|g|pop|Lady Gaga & Ariana Grande|Rain on Me
+2019|g|hip|Post Malone|Circles
+2019|g|hip|Juice WRLD|Robbery
+2019|g|pop|BTS feat. Halsey|Boy With Luv
+2019|g|pop|Ariana Grande|7 rings
+2019|g|hip|Travis Scott|HIGHEST IN THE ROOM
+2019|g|pop|Halsey|Without Me
+2020|g|pop|Glass Animals|Heat Waves
 2020|g|pop|BTS|Dynamite
-2020|g|pop|Taylor Swift|cardigan
-2020|g|pop|Ariana Grande|positions
-2020|g|pop|The Weeknd|Blinding Lights
-2020|g|pop|Dua Lipa|Don't Start Now
-2020|g|pop|Maroon 5|Memories
-2020|g|rock|AC/DC|Shot in the Dark
-2020|g|rock|Foo Fighters|Shame Shame
-2020|g|rock|The Killers|Caution
-2020|g|rock|The Strokes|The Adults Are Talking
-2020|g|rock|All Time Low|Monsters
-2020|g|rock|Machine Gun Kelly|Bloody Valentine
-2020|g|rock|Bring Me the Horizon|Parasite Eve
-2020|g|rock|Royal Blood|Trouble's Coming
-2020|g|hip|DaBaby feat. Roddy Ricch|ROCKSTAR
-2020|g|hip|Megan Thee Stallion|Savage
-2020|g|hip|Cardi B feat. Megan Thee Stallion|WAP
-2020|g|hip|Jack Harlow|WHATS POPPIN
-2020|g|hip|Drake|Toosie Slide
-2020|g|hip|Future feat. Drake|Life Is Good
+2020|g|pop|Dua Lipa|Levitating
+2020|g|pop|The Weeknd|Save Your Tears
+2020|g|lat|Bad Bunny & Jhay Cortez|DÁKITI
 2020|g|hip|Pop Smoke feat. Lil Baby & DaBaby|For the Night
-2020|g|hip|Roddy Ricch|The Box
-2020|g|ele|Joel Corry feat. MNEK|Head & Heart
-2020|g|ele|Regard & Raye|Secrets
-2020|g|ele|Joel Corry|Lonely
-2020|g|ele|Tiësto|The Business
-2020|g|ele|Clean Bandit & Mabel feat. 24kGoldn|Tick Tock
-2020|g|ele|Calvin Harris & The Weeknd|Over Now
-2020|g|ele|Kygo & OneRepublic|Lose Somebody
-2020|g|ele|Topic & A7S|Breaking Me
-2020|g|lat|Bad Bunny & Jhay Cortez|Dákiti
-2020|g|lat|Bad Bunny|Safaera
-2020|g|lat|Bad Bunny|Yo Perreo Sola
-2020|g|lat|Rauw Alejandro|Tattoo
-2020|g|lat|Maluma|Hawái
-2020|g|lat|Karol G|Bichota
-2020|g|lat|Camilo|Vida de Rico
-2020|g|lat|Myke Towers & Juhn|Bandido
+2020|g|pop|Dua Lipa|Break My Heart
+2020|g|hip|DaBaby feat. Roddy Ricch|ROCKSTAR
+2020|g|hip|Future feat. Drake|Life Is Good
+2020|g|pop|Ariana Grande|positions
+2021|g|hip|Justin Bieber feat. Daniel Caesar & Giveon|Peaches
+2021|g|pop|Silk Sonic|Leave the Door Open
+2021|g|hip|Lil Nas X|MONTERO (Call Me By Your Name)
+2021|g|pop|Billie Eilish|Happier Than Ever
+2021|g|pop|Doja Cat feat. SZA|Kiss Me More
 2021|g|pop|Olivia Rodrigo|drivers license
-2021|g|pop|Ed Sheeran|Bad Habits
+2021|g|hip|Drake feat. Travis Scott|Fair Trade
+2021|g|hip|Lil Nas X feat. Jack Harlow|INDUSTRY BABY
 2021|g|pop|Olivia Rodrigo|good 4 u
-2021|g|pop|The Kid LAROI & Justin Bieber|Stay
-2021|g|pop|Adele|Easy on Me
-2021|g|pop|BTS|Butter
-2021|g|pop|Dua Lipa|Levitating
-2021|g|pop|The Weeknd|Save Your Tears
-2021|g|rock|Måneskin|Beggin'
-2021|g|rock|Måneskin|Zitti e buoni
-2021|g|rock|Måneskin|I Wanna Be Your Slave
-2021|g|rock|Imagine Dragons & JID|Enemy
-2021|g|rock|Foo Fighters|Waiting on a War
-2021|g|rock|Royal Blood|Typhoons
-2021|g|rock|Twenty One Pilots|Shy Away
-2021|g|rock|Wolf Alice|Smile
-2021|g|hip|Lil Nas X|MONTERO (Call Me by Your Name)
-2021|g|hip|Doja Cat feat. SZA|Kiss Me More
-2021|g|hip|Drake feat. Future & Young Thug|Way 2 Sexy
-2021|g|hip|Silk Sonic|Leave the Door Open
-2021|g|hip|Polo G|RAPSTAR
-2021|g|hip|Lil Nas X & Jack Harlow|INDUSTRY BABY
-2021|g|hip|Masked Wolf|Astronaut in the Ocean
-2021|g|hip|Cardi B|Up
-2021|g|ele|Joel Corry, Raye & David Guetta|Bed
-2021|g|ele|Elton John & Dua Lipa|Cold Heart (PNAU Remix)
-2021|g|ele|Riton x Nightcrawlers feat. Mufasa & Hypeman|Friday
-2021|g|ele|Becky Hill & David Guetta|Remember
-2021|g|ele|Acraze feat. Cherish|Do It to It
-2021|g|ele|Tiësto & Ava Max|The Motto
-2021|g|ele|Imanbek & Byor|Belly Dancer
-2021|g|ele|Fred again.. & The Blessed Madonna|Marea (We've Lost Dancing)
-2021|g|lat|Rauw Alejandro|Todo de Ti
-2021|g|lat|Farruko|Pepas
-2021|g|lat|Bad Bunny|Yonaguni
-2021|g|lat|Aventura & Bad Bunny|Volví
-2021|g|lat|Karol G|El Makinon
-2021|g|lat|Rauw Alejandro & Chencho Corleone|Desesperados
-2021|g|lat|Sebastián Yatra & Myke Towers|Pareja del Año
-2021|g|lat|Tainy, Bad Bunny & Julieta Venegas|Lo Siento BB:/
+2021|g|pop|The Kid LAROI & Justin Bieber|STAY
 2022|g|pop|Harry Styles|As It Was
-2022|g|pop|Taylor Swift|Anti-Hero
-2022|g|pop|Lizzo|About Damn Time
-2022|g|pop|Sam Smith & Kim Petras|Unholy
-2022|g|pop|Meghan Trainor|Made You Look
-2022|g|pop|Nicky Youre & dazy|Sunroof
-2022|g|pop|Glass Animals|Heat Waves
-2022|g|pop|Justin Bieber|Ghost
-2022|g|hip|Jack Harlow|First Class
-2022|g|hip|Kendrick Lamar|N95
-2022|g|hip|Future feat. Drake & Tems|WAIT FOR U
+2022|g|pop|The Weeknd|Is There Someone Else?
+2022|g|pop|Joji|Glimpse of Us
+2022|g|hip|SZA|Snooze
 2022|g|hip|Steve Lacy|Bad Habit
-2022|g|hip|Central Cee|Doja
-2022|g|hip|Drake & 21 Savage|Rich Flex
-2022|g|hip|Kodak Black|Super Gremlin
-2022|g|hip|Latto|Big Energy
-2022|g|ele|David Guetta & Bebe Rexha|I'm Good (Blue)
-2022|g|ele|Tiësto feat. Tate McRae|10:35
-2022|g|ele|Eliza Rose & Interplanetary Criminal|B.O.T.A. (Baddest of Them All)
-2022|g|ele|LF System|Afraid to Feel
-2022|g|ele|Calvin Harris, Dua Lipa & Young Thug|Potion
-2022|g|ele|Oliver Tree & Robin Schulz|Miss You
-2022|g|ele|Meduza & James Carter|Bad Memories
-2022|g|ele|Tiësto & Charli XCX|Hot in It
+2022|g|hip|Metro Boomin feat. Future & Chris Brown|Superhero (Heroes & Villains)
 2022|g|lat|Bad Bunny|Tití Me Preguntó
-2022|g|lat|Bad Bunny & Chencho Corleone|Me Porto Bonito
-2022|g|lat|Manuel Turizo|La Bachata
-2022|g|lat|Bad Bunny & Bomba Estéreo|Ojitos Lindos
-2022|g|lat|Becky G & Karol G|MAMIII
-2022|g|lat|Rosalía|DESPECHÁ
-2022|g|lat|Karol G|Provenza
-2022|g|lat|Bizarrap & Quevedo|Quevedo: Bzrp Music Sessions, Vol. 52
-2023|g|pop|Miley Cyrus|Flowers
-2023|g|pop|Olivia Rodrigo|vampire
-2023|g|pop|Dua Lipa|Dance the Night
-2023|g|pop|Billie Eilish|What Was I Made For?
-2023|g|pop|Tate McRae|greedy
+2022|g|pop|Taylor Swift|Anti-Hero
+2022|g|hip|SZA|Kill Bill
+2022|g|hip|Drake feat. 21 Savage|Jimmy Cooks
 2023|g|pop|Jung Kook feat. Latto|Seven
-2023|g|pop|Taylor Swift|Cruel Summer
-2023|g|pop|The Weeknd & Ariana Grande|Die for You (Remix)
-2023|g|hip|Doja Cat|Paint the Town Red
-2023|g|hip|Metro Boomin, The Weeknd & 21 Savage|Creepin'
-2023|g|hip|Travis Scott|FE!N
-2023|g|hip|SZA|Snooze
-2023|g|hip|Ice Spice & Nicki Minaj|Princess Diana
-2023|g|hip|Lil Durk feat. J. Cole|All My Life
-2023|g|hip|Drake feat. J. Cole|First Person Shooter
-2023|g|hip|SZA|Kill Bill
-2023|g|ele|Calvin Harris & Ellie Goulding|Miracle
-2023|g|ele|Kenya Grace|Strangers
-2023|g|ele|Peggy Gou|(It Goes Like) Nanana
-2023|g|ele|Calvin Harris & Sam Smith|Desire
-2023|g|ele|David Guetta, Anne-Marie & Coi Leray|Baby Don't Hurt Me
-2023|g|ele|Skrillex, Fred again.. & Flowdan|Rumble
-2023|g|ele|Cassö, Raye & D-Block Europe|Prada
-2023|g|ele|Mau P|Drugs from Amsterdam
-2023|g|lat|Karol G & Shakira|TQG
-2023|g|lat|Bizarrap & Shakira|Shakira: Bzrp Music Sessions, Vol. 53
-2023|g|lat|Grupo Frontera & Bad Bunny|un x100to
+2023|g|hip|Drake feat. Yeat|IDGAF
 2023|g|lat|Eslabon Armado & Peso Pluma|Ella Baila Sola
-2023|g|lat|Bad Bunny|WHERE SHE GOES
-2023|g|lat|Bad Bunny|MONACO
-2023|g|lat|Karol G|Mi Ex Tenía Razón
-2023|g|lat|Yng Lvcas & Peso Pluma|La Bebé (Remix)
+2023|g|pop|Olivia Rodrigo|vampire
+2023|g|hip|Doja Cat|Paint the Town Red
+2023|g|hip|Drake feat. J. Cole|First Person Shooter
+2023|g|hip|Travis Scott feat. Playboi Carti|FE!N
+2023|g|pop|Miley Cyrus|Flowers
+2023|g|pop|Rema & Selena Gomez|Calm Down
+2023|g|pop|The Weeknd feat. Madonna & Playboi Carti|Popular
 2024|g|pop|Sabrina Carpenter|Espresso
-2024|g|pop|Chappell Roan|Good Luck, Babe!
-2024|g|pop|Billie Eilish|Birds of a Feather
-2024|g|pop|Lady Gaga & Bruno Mars|Die with a Smile
-2024|g|pop|ROSÉ & Bruno Mars|APT.
-2024|g|pop|Benson Boone|Beautiful Things
-2024|g|pop|Sabrina Carpenter|Please Please Please
-2024|g|pop|Teddy Swims|Lose Control
 2024|g|hip|Kendrick Lamar|Not Like Us
-2024|g|hip|Tommy Richman|Million Dollar Baby
-2024|g|hip|Future, Metro Boomin & Kendrick Lamar|Like That
-2024|g|hip|SZA|Saturn
-2024|g|hip|Kanye West & Ty Dolla $ign|CARNIVAL
-2024|g|hip|Muni Long|Made for Me
-2024|g|hip|Jack Harlow|Lovin On Me
-2024|g|hip|The Weeknd & Playboi Carti|Timeless
-2024|g|lat|Karol G|Si Antes Te Hubiera Conocido
-2024|g|lat|Shakira|Soltera
-2024|g|lat|FloyyMenor & Cris MJ|Gata Only
-2024|g|lat|Xavi|La Diabla
-2024|g|lat|Feid & ATL Jacob|LUNA
-2024|g|lat|Kapo|Ohnana
-2024|g|lat|Luck Ra & KHEA|Hola Perdida
-2024|g|lat|Rauw Alejandro & Bad Bunny|Qué Pasaría...
+2024|g|pop|Chappell Roan|Good Luck, Babe!
+2024|g|pop|The Weeknd & Playboi Carti|Timeless
+2024|g|pop|Billie Eilish|BIRDS OF A FEATHER
+2024|g|pop|Teddy Swims|Lose Control
+2024|g|rock|Benson Boone|Beautiful Things
+2024|g|pop|Lady Gaga & Bruno Mars|Die With a Smile
+2024|g|rock|Hozier|Too Sweet
+2024|g|hip|Tyler, the Creator|Like Him
+2025|g|pop|The Weeknd|Cry for Me
 2025|g|pop|Alex Warren|Ordinary
-2025|g|pop|Lady Gaga|Abracadabra
-2025|g|pop|Sabrina Carpenter|Manchild
-2025|g|pop|Tate McRae|Sports Car
-2025|g|pop|Taylor Swift|The Fate of Ophelia
-2025|g|pop|Justin Bieber|Daisies
-2025|g|pop|HUNTR/X|Golden
-2025|g|pop|Chappell Roan|Pink Pony Club
 2025|g|lat|Bad Bunny|DtMF
+2025|g|hip|Playboi Carti & The Weeknd|RATHER LIE
+2025|g|pop|HUNTR/X, EJAE, Audrey Nuna & REI AMI|Golden
+2025|g|hip|Drake|NOKIA
 2025|g|lat|Bad Bunny|BAILE INoLVIDABLE
-2025|g|lat|Bad Bunny|NUEVAYoL
-2025|g|lat|Bad Bunny|EoO
-2025|g|lat|W Sound, Beéle & Ovy On The Drums|La Plena (W Sound 05)
-2025|g|lat|Rels B|TU VAS SIN (fav)
-2025|g|lat|Karol G|Latina Foreva
-2025|g|lat|Karol G|Ivonny Bonita
+2025|g|pop|Taylor Swift|The Fate of Ophelia
+2025|g|hip|Kehlani|Folded
+2025|g|rock|sombr|back to friends
 2010|k|kpop|SHINee|Lucifer
 2010|k|kpop|Girls' Generation|Oh!
 2010|k|kpop|2NE1|Go Away
@@ -1854,9 +1134,6 @@
 2019|k|kpop|TXT|Crown
 2019|k|kpop|ITZY|DALLA DALLA
 2019|k|kpop|(G)I-DLE|Senorita
-1989|g|lat|Kaoma|Lambada
-1978|g|ele|Bee Gees|Night Fever
-1996|g|lat|Los del Río|Macarena
 `;
 
   const GENRES = {
@@ -1874,7 +1151,7 @@
     { key: 'br-x-gringa', type: 'mix', name: 'Brasil x Gringa', genres: null, off: true },
     { key: 'kpop', type: 'kpop', name: 'K-pop', genres: ['kpop'] },
     // Gringa: lista escolhida a dedo ano a ano, a partir de 1970. maxYear: anos depois disso ainda não foram revisados
-    { key: 'gringa', type: 'gr', name: 'Gringa', genres: null, maxYear: 1999 }
+    { key: 'gringa', type: 'gr', name: 'Gringa', genres: null }
   ];
 
   const MAX_OPTIONS = 10;

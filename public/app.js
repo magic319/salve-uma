@@ -153,6 +153,11 @@
       grid.append(b);
     };
     addBtn('Todos', all, 'all');
+    // Atalho para retomar do ano 2000 em diante (ex.: quem já jogou o século 20 e recarregou a página)
+    const from2000 = all.filter((r) => r.year >= 2000);
+    if (from2000.length && from2000.length < all.length) {
+      addBtn('De 2000 a ' + from2000[from2000.length - 1].year, from2000, 'all');
+    }
     const decades = {};
     all.forEach((r) => { const d = Math.floor(r.year / 10) * 10; (decades[d] = decades[d] || []).push(r); });
     Object.keys(decades).sort().forEach((d) => {
