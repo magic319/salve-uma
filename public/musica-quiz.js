@@ -96,11 +96,11 @@ window.MusicaQuiz = (function () {
   function startRound() {
     clearInterval(timer);
     const song = songs[idx];
-    round = { song, answers: new Map(), order: [], open: true, endsAt: Date.now() + cfg.time * 1000, mine: null };
+    round = { song, answers: new Map(), order: [], open: true, endsAt: Kit.now() + cfg.time * 1000, mine: null };
     if (typing()) {
       round.variants = Kit.answerVariants(song.title);
       round.solved = new Map();
-      round.hintAt = Date.now() + cfg.time * 500; // na metade do tempo aparece o artista
+      round.hintAt = Kit.now() + cfg.time * 500; // na metade do tempo aparece o artista
     } else if (mode === 'qual') {
       round.options = shuffle([song, ...distractors(song)]);
       round.correct = round.options.indexOf(song);
@@ -146,15 +146,16 @@ window.MusicaQuiz = (function () {
     cov.classList.add('revealed');
   }
   function tick() {
-    const left = Math.max(0, Math.ceil((round.endsAt - Date.now()) / 1000));
-    const waiting = left <= 0 && Date.now() < round.endsAt + Kit.delayMs();
+    const left = Math.max(0, Math.ceil((round.endsAt - Kit.now()) / 1000));
+    if (round.open) Kit.timerSound(left);
+    const waiting = left <= 0 && Kit.now() < round.endsAt + Kit.delayMs();
     $('q-timer').textContent = round.open ? Kit.timerText(left, waiting) : '';
-    if (round.open && typing() && round.hintAt && Date.now() >= round.hintAt) {
+    if (round.open && typing() && round.hintAt && Kit.now() >= round.hintAt) {
       round.hintAt = 0;
       const h = $('q-ask').querySelector('.q-hint');
       if (h) { h.textContent = 'Dica: ' + round.song.artist; h.classList.add('on'); }
     }
-    if (round.open && Date.now() >= round.endsAt + Kit.delayMs()) reveal();
+    if (round.open && Kit.now() >= round.endsAt + Kit.delayMs()) reveal();
   }
 
   function renderAnswers() {
@@ -197,7 +198,7 @@ window.MusicaQuiz = (function () {
         b.addEventListener('click', () => {
           if (!round.open || round.mine != null) return;
           round.mine = i;
-          round.answers.set(ME, { name: 'Você', v: i, at: Date.now() + Kit.delayMs() }); // conta com o atraso da live
+          round.answers.set(ME, { name: 'Você', v: i, at: Kit.now() + Kit.delayMs() }); // conta com o atraso da live
           round.order.push(ME);
           $('q-me').textContent = '🔒 Você respondeu. Aparece na revelação.';
         });
@@ -211,7 +212,7 @@ window.MusicaQuiz = (function () {
         const y = Number(input.value);
         if (!round.open || round.mine != null || !(y >= 1950 && y <= 2030)) { input.focus(); return; }
         round.mine = y; input.disabled = true; lock.disabled = true;
-        round.answers.set(ME, { name: 'Você', v: y, at: Date.now() });
+        round.answers.set(ME, { name: 'Você', v: y, at: Kit.now() });
         round.order.push(ME);
         $('q-me').textContent = '🔒 Você chutou. Aparece na revelação.';
       };
@@ -239,6 +240,7 @@ window.MusicaQuiz = (function () {
       const pts = TYPE_PTS[round.solved.size] || 5;
       round.solved.set(msg.user, { name: msg.name, pts });
       award(msg.user, msg.name, pts);
+      Kit.sfx('acerto');
       const n = round.solved.size;
       const chatN = n - (round.solved.has(ME) ? 1 : 0);
       $('q-info').textContent = chatN + (chatN === 1 ? ' pessoa do chat acertou' : ' pessoas do chat acertaram');
@@ -248,7 +250,7 @@ window.MusicaQuiz = (function () {
     if (round.answers.has(msg.user)) return;
     const v = parse(msg.text);
     if (v == null) return;
-    round.answers.set(msg.user, { name: msg.name, v, at: Date.now() });
+    round.answers.set(msg.user, { name: msg.name, v, at: Kit.now() });
     round.order.push(msg.user);
     const n = round.answers.size;
     $('q-info').textContent = 'Chat: ' + n + (n === 1 ? ' resposta' : ' respostas');
@@ -269,6 +271,7 @@ window.MusicaQuiz = (function () {
 
   function reveal() {
     if (!round.open) return;
+    Kit.sfx('revela');
     if (round.meCommit) round.meCommit(); // acerto do streamer que ainda esperava o atraso
     round.open = false;
     clearInterval(timer);
@@ -378,6 +381,7 @@ window.MusicaQuiz = (function () {
     $('start').addEventListener('click', startGame);
     $('q-next').addEventListener('click', next);
     $('f-again').addEventListener('click', () => view('setup'));
+    Kit.replay(startGame);
     placarPanel($('placar'));
     view('none');
     live = liveBar($('livebar'), onChat, onLiveChange);

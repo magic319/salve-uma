@@ -179,7 +179,7 @@ window.PalavraQuiz = (function () {
   function startPlay() {
     round.phase = 'play';
     updateCam();
-    round.start = Date.now();
+    round.start = Kit.now();
     round.endsAt = round.start + cfg.time * 1000;
     // Desenha aí: os tracinhos só aparecem na metade do tempo (é a dica)
     $('w-mask').hidden = mode === 'desenho';
@@ -195,8 +195,9 @@ window.PalavraQuiz = (function () {
 
   function tick() {
     if (round.phase !== 'play') return;
-    const now = Date.now();
+    const now = Kit.now();
     const left = Math.max(0, Math.ceil((round.endsAt - now) / 1000));
+    Kit.timerSound(left);
     $('w-timer').textContent = Kit.timerText(left, left <= 0 && now < round.endsAt + Kit.delayMs());
     const frac = (now - round.start) / (cfg.time * 1000);
     if (mode === 'desenho') {
@@ -217,6 +218,7 @@ window.PalavraQuiz = (function () {
     const s = scores[msg.user] || (scores[msg.user] = { name: msg.name, pts: 0, hits: 0 });
     s.pts += pts; s.hits += 1; s.name = msg.name;
     Placar.add(msg.user, msg.name, pts);
+    Kit.sfx('acerto');
     if (n < 8) $('w-feed').append(el('li', {}, [el('span', { text: (n === 0 ? '🥇 ' : n === 1 ? '🥈 ' : n === 2 ? '🥉 ' : '✓ ') + msg.name }), el('span', { class: 'q-close-v', text: '+' + pts })]));
     $('w-info').textContent = (n + 1) + ((n + 1) === 1 ? ' pessoa acertou' : ' pessoas acertaram');
     if (cfg.first) reveal(false);
@@ -224,6 +226,7 @@ window.PalavraQuiz = (function () {
 
   function reveal(skipped) {
     if (round.phase !== 'play') return;
+    Kit.sfx('revela');
     round.phase = 'done';
     updateCam();
     clearInterval(timer);
@@ -340,6 +343,7 @@ window.PalavraQuiz = (function () {
     $('w-next').addEventListener('click', next);
     $('w-skip').addEventListener('click', () => reveal(true));
     $('f-again').addEventListener('click', () => view('setup'));
+    Kit.replay(startGame);
     placarPanel($('placar'));
     view('none');
     liveBar($('livebar'), onChat, onLiveChange);

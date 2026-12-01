@@ -131,6 +131,7 @@
 
   function reveal() {
     if (round.phase !== 'collect') return;
+    Kit.sfx('revela');
     round.phase = 'done';
     if (clock) clock.stop();
     $('k-timer').textContent = '';
@@ -198,6 +199,7 @@
   $('start').addEventListener('click', startGame);
   $('k-next').addEventListener('click', next);
   $('f-again').addEventListener('click', () => view('setup'));
+  Kit.replay(startGame);
   placarPanel($('placar'));
   view('none');
   liveBar($('livebar'), onChat, onLiveChange);

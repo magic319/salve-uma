@@ -255,6 +255,33 @@ app.get('/api/config', (req, res) => {
   res.json({ mapillaryToken: process.env.MAPILLARY_TOKEN || null });
 });
 
+// Avisos de erro dos jogos: o navegador manda página, mensagem e navegador (nada do chat).
+// Ficam no log do Railway e os últimos 300 em memória; para ver: /api/erros?chave=<ERROS_KEY>.
+const erros = [];
+const errosPorIp = new Map();
+app.post('/api/erro', (req, res) => {
+  const ip = req.ip || '';
+  const minuto = Math.floor(Date.now() / 60000);
+  const c = errosPorIp.get(ip);
+  if (c && c.minuto === minuto && c.n >= 20) return res.status(429).end();
+  errosPorIp.set(ip, c && c.minuto === minuto ? { minuto, n: c.n + 1 } : { minuto, n: 1 });
+  if (errosPorIp.size > 5000) errosPorIp.clear();
+  const b = req.body || {};
+  const txt = (v, n) => String(v == null ? '' : v).slice(0, n);
+  const e = { quando: new Date().toISOString(), page: txt(b.page, 120), msg: txt(b.msg, 300), stack: txt(b.stack, 800), ua: txt(b.ua, 200) };
+  if (!e.msg) return res.status(400).end();
+  erros.push(e);
+  if (erros.length > 300) erros.shift();
+  console.error('[erro no jogo]', e.page, '·', e.msg);
+  res.status(204).end();
+});
+app.get('/api/erros', (req, res) => {
+  const key = process.env.ERROS_KEY;
+  if (!key || req.query.chave !== key) return res.status(404).end();
+  res.set('Cache-Control', 'no-store');
+  res.json({ total: erros.length, erros: erros.slice().reverse() });
+});
+
 app.get('/health', (req, res) => res.json({ ok: true, store: store.kind }));
 
 // ---------------------------------------------------------------------------

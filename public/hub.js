@@ -23,7 +23,8 @@
       { name: 'Quanto custa?', desc: 'Aparece um item e você e o chat chutam o preço. Quem chegar mais perto ganha.', href: '/quanto-custa', live: true },
       { name: 'Pesquisa do chat', desc: 'Uma pergunta, o chat responde e sai o top 5. Você adivinha antes.', href: '/pesquisa-do-chat', live: true },
       { name: 'Desenha aí', desc: 'Você recebe uma palavra secreta e desenha na tela. O chat tenta adivinhar.', href: '/desenha-ai', live: true },
-      { name: 'Mímica', desc: 'Você recebe uma palavra secreta e faz a mímica na câmera. O chat tenta adivinhar.', href: '/mimica', live: true }
+      { name: 'Mímica', desc: 'Você recebe uma palavra secreta e faz a mímica na câmera. O chat tenta adivinhar.', href: '/mimica', live: true },
+      { name: 'Quem disse isso?', desc: 'Aparece uma frase famosa e o chat diz quem disse.', href: '/quem-disse-isso', live: true }
     ] },
     { key: 'geografia', name: 'Geografia', icon: '🌎', games: [
       { name: 'Onde é isso?', desc: 'Aparece a foto de um lugar e o chat tenta adivinhar o país.', href: '/onde-e-isso', live: true },
@@ -33,7 +34,9 @@
     { key: 'futebol', name: 'Futebol', icon: '⚽', games: [
       { name: 'Quem é o jogador?', desc: 'As dicas vão aparecendo e o chat tenta acertar o jogador.', href: '/quem-e-o-jogador', live: true },
       { name: 'Que ano foi?', desc: 'Um fato do futebol e o chat chuta o ano.', href: '/que-ano-foi', live: true },
-      { name: 'Qual é o time?', desc: 'Dicas sobre o clube e o chat digita o time.', href: '/qual-e-o-time', live: true }
+      { name: 'Qual é o time?', desc: 'Dicas sobre o clube e o chat digita o time.', href: '/qual-e-o-time', live: true },
+      { name: 'Escudo do time', desc: 'O escudo começa embaçado e vai ficando nítido. O chat diz de que time é.', href: '/escudo-do-time', live: true },
+      { name: 'Quem é esse jogador? (Brasileirão)', desc: 'A foto de um jogador do elenco atual começa embaçada. O chat diz quem é.', href: '/jogador-do-brasileirao', live: true }
     ] }
   ];
 

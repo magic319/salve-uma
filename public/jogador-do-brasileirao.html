@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Quem é esse jogador? (Brasileirão) · Conteudinho</title>
+  <meta name="description" content="A foto de um jogador do Brasileirão atual começa embaçada e vai ficando nítida; o chat diz quem é.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="/conteudinho.svg" type="image/svg+xml">
+</head>
+<body class="hub">
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="logo" href="/" aria-label="Conteudinho, início">
+        <img class="logo-mark" src="/conteudinho.svg" alt="" width="40" height="40">
+        <span class="logo-word">Conteu<em>dinho</em></span>
+      </a>
+      <nav class="topnav"><a class="link-btn" href="/">← Jogos</a><a class="support-btn" href="https://livepix.gg/conteudinho" target="_blank" rel="noopener">💛 Apoie o projeto</a></nav>
+    </div>
+  </header>
+
+  <main class="wrap game-page">
+    <p class="eyebrow">Futebol</p>
+    <h1>Quem é esse jogador?</h1>
+    <p class="lede w-sub">Elencos atuais do Brasileirão</p>
+    <div id="livebar"></div>
+
+    <section id="setup" class="setup" hidden>
+      <p class="lede">Aparece a foto de um jogador do <strong>elenco atual</strong> de um time do Brasileirão, <strong>bem embaçada</strong>, e ela vai ficando nítida. O chat digita quem é: quanto antes acertar, mais difícil, e o 1º a acertar ganha 15 pontos, o 2º 12, o 3º 10 e os outros 5. Na metade do tempo aparecem os tracinhos do nome. Na revelação aparecem o time, a posição e o número da camisa. <strong>Você joga junto</strong>, com a mesma pontuação do chat, e no fim aparece no ranking com todo mundo.</p>
+      <div class="setup-grid">
+        <fieldset class="seg"><legend>Modo</legend><div id="opt-style"></div></fieldset>
+        <fieldset class="seg"><legend>Times</legend><div id="opt-group"></div></fieldset>
+        <fieldset class="seg"><legend>Rodadas</legend><div id="opt-rounds"></div></fieldset>
+        <fieldset class="seg"><legend>Tempo por rodada</legend><div id="opt-time"></div></fieldset>
+      </div>
+      <button type="button" class="btn btn-live btn-big" id="start">Começar</button>
+    </section>
+
+    <section id="play" hidden>
+      <div class="round-top">
+        <span class="progress" id="n-progress"></span>
+        <span class="q-timer" id="n-timer" aria-live="off"></span>
+      </div>
+      <div class="progress-bar"><span id="n-fill"></span></div>
+      <div class="n-stage" id="n-stage"></div>
+      <p class="round-q g-ask" id="n-ask"></p>
+      <p class="note" id="n-info" role="status"></p>
+      <div class="q-options" id="n-options"></div>
+      <div class="round-foot">
+        <p class="note" id="n-me"></p>
+        <button type="button" class="btn" id="n-next">Revelar agora</button>
+      </div>
+    </section>
+
+    <section id="final" hidden>
+      <p class="eyebrow">Resultado</p>
+      <h2 class="final-title" id="f-title"></h2>
+      <p class="lede" id="f-lede"></p>
+      <ol class="sum-list" id="f-list"></ol>
+      <div class="sum-actions">
+        <button type="button" class="btn btn-live" id="f-again">Jogar de novo</button>
+        <a class="btn btn-ghost" href="/">Outros jogos</a>
+      </div>
+    </section>
+
+    <div id="placar"></div>
+  </main>
+
+  <script src="/data/brasileirao.js"></script>
+  <script src="/live.js"></script>
+  <script src="/kit.js"></script>
+  <script src="/nome-quiz.js"></script>
+  <script>NomeQuiz.start('craque');</script>
+</body>
+</html>

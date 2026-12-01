@@ -88,6 +88,88 @@
     return el('label', { class: 'tool volume' }, [el('span', { text: 'Volume' }), input]);
   }
 
+  // ---------- avisos de erro ----------
+  // Erro de JavaScript num jogo vai para o servidor (página, mensagem, navegador; nada do chat).
+  (function () {
+    let sent = 0;
+    const seen = new Set();
+    function report(msg, stack, src) {
+      if (sent >= 5 || !msg) return;
+      if (src && !String(src).startsWith(location.origin)) return; // extensão do navegador, não é do site
+      const key = String(msg).slice(0, 200);
+      if (seen.has(key)) return;
+      seen.add(key); sent++;
+      const body = JSON.stringify({ page: location.pathname, msg: key, stack: String(stack || '').slice(0, 800), ua: navigator.userAgent.slice(0, 200) });
+      try { fetch('/api/erro', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {}); } catch { /* sem rede */ }
+    }
+    addEventListener('error', (e) => report(e.message, e.error && e.error.stack, e.filename));
+    addEventListener('unhandledrejection', (e) => { const r = e.reason || {}; report(r.message || String(r), r.stack, location.origin); });
+  })();
+
+  // ---------- relógio do jogo (com pausa) ----------
+  // Os jogos medem o tempo com Kit.now(): durante a pausa ele para, então o cronômetro congela.
+  let pausedAt = 0, pausedTotal = 0;
+  const pauseListeners = [];
+  const now = () => Date.now() - pausedTotal - (pausedAt ? Date.now() - pausedAt : 0);
+  const isPaused = () => !!pausedAt;
+  let audioWasPlaying = false;
+  function setPaused(on) {
+    if (on === isPaused()) return;
+    if (on) { pausedAt = Date.now(); audioWasPlaying = !audio.paused; audio.pause(); }
+    else { pausedTotal += Date.now() - pausedAt; pausedAt = 0; if (audioWasPlaying) audio.play().catch(() => {}); }
+    pauseListeners.forEach((f) => f(on));
+  }
+  // aviso de pausa por cima da página
+  let pauseBox = null;
+  pauseListeners.push((on) => {
+    if (!pauseBox) {
+      const go = el('button', { type: 'button', class: 'btn btn-live', text: '▶ Continuar' });
+      go.addEventListener('click', () => setPaused(false));
+      pauseBox = el('div', { class: 'pause-box', role: 'status' }, [el('strong', { text: '⏸ Pausado' }), el('span', { text: 'O tempo parou e as respostas do chat não contam até continuar.' }), go]);
+      document.body.append(pauseBox);
+    }
+    pauseBox.hidden = !on;
+  });
+  // tecla P pausa/continua (fora de campos de texto)
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || String(e.key).toLowerCase() !== 'p') return;
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    if (!document.querySelector('.pause-btn:not([hidden])')) return;
+    e.preventDefault();
+    setPaused(!isPaused());
+  });
+
+  // ---------- sons ----------
+  // Sons curtos gerados pelo navegador (sem arquivos). Liga/desliga na barra do chat.
+  let actx = null, lastHit = 0, lastLeft = null;
+  const soundsOn = () => load('conteudinho:sons', true) !== false;
+  function tone(freq, dur, type, vol, at) {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(vol, at + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    o.connect(g).connect(actx.destination);
+    o.start(at); o.stop(at + dur + 0.02);
+  }
+  function sfx(kind) {
+    if (!soundsOn() || isPaused()) return;
+    try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch { return; }
+    const t = actx.currentTime;
+    if (kind === 'acerto') { if (Date.now() - lastHit < 180) return; lastHit = Date.now(); tone(880, 0.09, 'sine', 0.16, t); tone(1320, 0.14, 'sine', 0.13, t + 0.07); }
+    else if (kind === 'tick') tone(1000, 0.05, 'sine', 0.09, t);
+    else if (kind === 'fim') { tone(330, 0.18, 'triangle', 0.14, t); tone(220, 0.3, 'triangle', 0.14, t + 0.16); }
+    else if (kind === 'revela') [523, 659, 784].forEach((f, i) => tone(f, 0.35, 'sine', 0.1, t + i * 0.06));
+  }
+  // bipe nos últimos 3 segundos e som de fim; chamar a cada atualização do cronômetro
+  function timerSound(left) {
+    if (left === lastLeft) return;
+    if (left > 0 && left <= 3) sfx('tick');
+    else if (left === 0 && lastLeft !== null && lastLeft > 0) sfx('fim');
+    lastLeft = left;
+  }
+
   // ---------- atraso da live ----------
   // O chat vê tudo alguns segundos depois do streamer. O atraso medido (em segundos) fica salvo e os
   // jogos usam para: contar o acerto do streamer só depois desse tempo, contar as dicas no tempo do
@@ -163,7 +245,16 @@
     helpBtn.addEventListener('click', () => { const on = !help.classList.contains('open'); help.classList.toggle('open', on); helpBtn.setAttribute('aria-expanded', String(on)); });
     document.addEventListener('click', (e) => { if (!help.contains(e.target)) { help.classList.remove('open'); helpBtn.setAttribute('aria-expanded', 'false'); } });
     helpBtn.addEventListener('keydown', (e) => { if (e.key === 'Escape') { help.classList.remove('open'); helpBtn.setAttribute('aria-expanded', 'false'); } });
-    box.replaceChildren(el('div', { class: 'live-panel livebar' }, [dot, info, delayBtn, help, form]));
+    const pauseBtn = el('button', { type: 'button', class: 'btn btn-ghost pause-btn', title: 'Pausar a rodada (tecla P)' });
+    const showPause = () => { pauseBtn.textContent = isPaused() ? '▶ Continuar' : '⏸ Pausar'; };
+    pauseBtn.addEventListener('click', () => setPaused(!isPaused()));
+    pauseListeners.push(showPause);
+    showPause();
+    const soundBtn = el('button', { type: 'button', class: 'btn btn-ghost sound-btn', title: 'Liga e desliga os sons dos jogos' });
+    const showSound = () => { soundBtn.textContent = soundsOn() ? '🔊 Sons' : '🔇 Sons'; soundBtn.setAttribute('aria-pressed', String(soundsOn())); };
+    soundBtn.addEventListener('click', () => { save('conteudinho:sons', !soundsOn()); showSound(); if (soundsOn()) sfx('acerto'); });
+    showSound();
+    box.replaceChildren(el('div', { class: 'live-panel livebar' }, [dot, info, pauseBtn, soundBtn, delayBtn, help, form]));
     function set(status, msg) {
       dot.dataset.status = status;
       const wasOn = state.on;
@@ -174,6 +265,7 @@
       input.hidden = !!state.conn;
       delayBtn.hidden = !state.on;
       help.hidden = !state.on;
+      pauseBtn.hidden = !state.on;
       // ao abrir o jogo (chat conectado), o balão pisca rápido e some sozinho
       if (state.on && !state.helpShown) {
         state.helpShown = true;
@@ -185,7 +277,7 @@
     function start(channel) {
       state.channel = channel;
       Live.remember(channel);
-      state.conn = Live.connect(channel, (m) => { if (state.calib && state.calib(m)) return; if (onMsg) onMsg(m); }, (s, msg) => {
+      state.conn = Live.connect(channel, (m) => { if (state.calib && state.calib(m)) return; if (isPaused()) return; if (onMsg) onMsg(m); }, (s, msg) => {
         if (s === 'error') { stop(); Live.forget(); set('error', msg); return; }
         set(s, msg);
       });
@@ -209,31 +301,64 @@
 
   // ---------- placar da live ----------
   // Fica no navegador do streamer; soma os pontos de todos os jogos até ele zerar.
+  // "Esta live" (zera ao começar uma nova live) e "Hall da fama" (soma todas as lives do canal).
   const PKEY = 'conteudinho:placar';
+  const hallKey = () => 'conteudinho:hall:' + ((window.Live && Live.saved().channel) || 'sem-canal');
+  const bump = (d, user, name, pts) => {
+    const p = d.players[user] || (d.players[user] = { name, pts: 0, hits: 0 });
+    p.name = name || p.name; p.pts += pts; p.hits += 1;
+  };
+  const sortTop = (d, n) => Object.values(d.players).sort((a, b) => b.pts - a.pts || b.hits - a.hits).slice(0, n || 5);
   const Placar = {
     data() { return load(PKEY, { players: {} }); },
+    hall() { return load(hallKey(), { players: {}, lives: 0 }); },
     add(user, name, pts) {
       if (!user || !pts) return;
-      const d = Placar.data();
-      const p = d.players[user] || (d.players[user] = { name, pts: 0, hits: 0 });
-      p.name = name || p.name; p.pts += pts; p.hits += 1;
-      save(PKEY, d);
+      const d = Placar.data(); bump(d, user, name, pts); save(PKEY, d);
+      const h = Placar.hall(); bump(h, user, name, pts); if (!h.lives) h.lives = 1; save(hallKey(), h);
       Placar.listeners.forEach((f) => f());
     },
-    top(n) { return Object.values(Placar.data().players).sort((a, b) => b.pts - a.pts || b.hits - a.hits).slice(0, n || 5); },
+    top(n) { return sortTop(Placar.data(), n); },
+    hallTop(n) { return sortTop(Placar.hall(), n); },
     count() { return Object.keys(Placar.data().players).length; },
-    reset() { save(PKEY, { players: {} }); Placar.listeners.forEach((f) => f()); },
+    reset() {
+      save(PKEY, { players: {} });
+      const h = Placar.hall(); h.lives = (h.lives || 0) + 1; save(hallKey(), h);
+      Placar.listeners.forEach((f) => f());
+    },
+    resetHall() { save(hallKey(), { players: {}, lives: 0 }); Placar.listeners.forEach((f) => f()); },
     listeners: []
   };
   function placarPanel(box) {
     const list = el('ol', { class: 'placar-list' });
     const meta = el('p', { class: 'note placar-meta' });
-    const reset = el('button', { type: 'button', class: 'tool', text: 'Zerar placar' });
-    reset.addEventListener('click', () => { if (confirm('Zerar o placar da live? Os pontos de todos os viewers voltam a zero.')) Placar.reset(); });
+    let tab = 'live';
+    const tLive = el('button', { type: 'button', class: 'placar-tab', text: 'Esta live' });
+    const tHall = el('button', { type: 'button', class: 'placar-tab', text: 'Hall da fama' });
+    tLive.addEventListener('click', () => { tab = 'live'; paint(); });
+    tHall.addEventListener('click', () => { tab = 'hall'; paint(); });
+    const reset = el('button', { type: 'button', class: 'tool' });
+    reset.addEventListener('click', () => {
+      if (tab === 'live') { if (confirm('Começar uma nova live? O placar desta live volta a zero (o Hall da fama continua).')) Placar.reset(); }
+      else if (confirm('Apagar o Hall da fama deste canal? Isso não dá para desfazer.')) Placar.resetHall();
+    });
     box.replaceChildren(el('section', { class: 'placar' }, [
-      el('div', { class: 'placar-head' }, [el('h2', { text: 'Placar da live' }), reset]), list, meta
+      el('div', { class: 'placar-head' }, [el('div', { class: 'placar-tabs', role: 'tablist' }, [tLive, tHall]), reset]), list, meta
     ]));
     function paint() {
+      tLive.setAttribute('aria-selected', String(tab === 'live'));
+      tHall.setAttribute('aria-selected', String(tab === 'hall'));
+      reset.textContent = tab === 'live' ? 'Começar nova live' : 'Apagar hall';
+      if (tab === 'hall') {
+        const h = Placar.hall(); const top = Placar.hallTop(10);
+        list.replaceChildren(...(top.length ? top.map((p, i) => el('li', {}, [
+          el('span', { class: 'placar-pos', text: i === 0 ? '🏆' : String(i + 1) }),
+          el('span', { class: 'placar-name', text: p.name }),
+          el('span', { class: 'placar-pts', text: p.pts + ' pts' })
+        ])) : [el('li', { class: 'placar-empty', text: 'O Hall da fama soma os pontos de todas as lives deste canal.' })]));
+        meta.textContent = top.length ? Object.keys(h.players).length + ' pessoas já pontuaram em ' + Math.max(1, h.lives || 1) + ((h.lives || 1) === 1 ? ' live' : ' lives') + ' (canal ' + ((window.Live && Live.saved().channel) || '—') + ').' : '';
+        return;
+      }
       const top = Placar.top(5);
       list.replaceChildren(...(top.length ? top.map((p, i) => el('li', {}, [
         el('span', { class: 'placar-pos', text: i === 0 ? '👑' : String(i + 1) }),
@@ -302,14 +427,15 @@
   // contagem regressiva: chama onTick(segundos) e onEnd() uma vez
   // depois do zero, espera o atraso da live (o chat vê o zero depois); onTick(segundos, esperandoChat)
   function countdown(seconds, onTick, onEnd) {
-    const endsAt = Date.now() + seconds * 1000;
+    const endsAt = now() + seconds * 1000;
     const closeAt = endsAt + delayMs();
     let done = false;
     const step = () => {
-      const now = Date.now();
-      const left = Math.max(0, Math.ceil((endsAt - now) / 1000));
-      onTick(left, left <= 0 && now < closeAt);
-      if (now >= closeAt && !done) { done = true; clearInterval(t); onEnd(); }
+      const t0 = now();
+      const left = Math.max(0, Math.ceil((endsAt - t0) / 1000));
+      timerSound(left);
+      onTick(left, left <= 0 && t0 < closeAt);
+      if (t0 >= closeAt && !done) { done = true; clearInterval(t); onEnd(); }
     };
     const t = setInterval(step, 250);
     step();
@@ -337,6 +463,17 @@
     return pos;
   }
 
+  // botão "Jogar de novo" no resultado (mesmas opções); o antigo "Jogar de novo" vira "Mudar opções"
+  function replay(startFn) {
+    const again = document.getElementById('f-again');
+    if (!again) return;
+    again.textContent = 'Mudar opções';
+    again.classList.remove('btn-live'); again.classList.add('btn-ghost');
+    const b = el('button', { type: 'button', class: 'btn btn-live', text: '↻ Jogar de novo' });
+    b.addEventListener('click', () => { startFn(); window.scrollTo(0, 0); });
+    again.before(b);
+  }
+
   // texto do cronômetro: segundos, ou a espera pelo chat depois do zero
   const timerText = (left, waiting) => (waiting ? '⏳ chat…' : left + ' s');
 
@@ -351,5 +488,5 @@
     });
   }
 
-  window.Kit = { $, el, load, save, norm, shuffle, coverUrl, player, volumeControl, liveBar, Placar, placarPanel, answerVariants, matchAnswer, lev, setting, seg, countdown, rankingFinal, secretKeys, delayMs, delaySec, timerText };
+  window.Kit = { $, el, load, save, norm, shuffle, coverUrl, player, volumeControl, liveBar, Placar, placarPanel, answerVariants, matchAnswer, lev, setting, seg, countdown, rankingFinal, secretKeys, delayMs, delaySec, timerText, now, isPaused, setPaused, sfx, timerSound, replay };
 })();

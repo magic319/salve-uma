@@ -68,7 +68,7 @@ window.FutebolQuiz = (function () {
   function startRound() {
     clearInterval(timer);
     const it = items[idx];
-    const now = Date.now();
+    const now = Kit.now();
     round = { it, open: true, start: now, endsAt: now + cfg.time * 1000, solved: new Map(), answers: new Map(), order: [], shown: 0, tries: 0 };
     if (mode !== 'ano') round.variants = variantsOf(it);
     // já deixa a foto do jogador carregando para a revelação
@@ -140,7 +140,7 @@ window.FutebolQuiz = (function () {
   // pontos de quem acerta agora: pelas dicas que a pessoa estava vendo, +3 para o primeiro
   const hitPts = (shown) => (CLUE_PTS[shown - 1] || 4) + (round.solved.size === 0 ? FIRST_BONUS : 0);
   // quantas dicas o chat estava vendo (ele vê a tela com o atraso da live)
-  const chatClues = () => Math.min(round.shown, Math.max(1, 1 + Math.floor((Date.now() - Kit.delayMs() - round.start) / (cfg.time * 1000 / 5))));
+  const chatClues = () => Math.min(round.shown, Math.max(1, 1 + Math.floor((Kit.now() - Kit.delayMs() - round.start) / (cfg.time * 1000 / 5))));
 
   function showClue(n) {
     const clues = round.it[2];
@@ -151,9 +151,10 @@ window.FutebolQuiz = (function () {
   }
 
   function tick() {
-    const elapsed = Date.now() - round.start;
-    const left = Math.max(0, Math.ceil((round.endsAt - Date.now()) / 1000));
-    const waiting = left <= 0 && Date.now() < round.endsAt + Kit.delayMs();
+    const elapsed = Kit.now() - round.start;
+    const left = Math.max(0, Math.ceil((round.endsAt - Kit.now()) / 1000));
+    if (round.open) Kit.timerSound(left);
+    const waiting = left <= 0 && Kit.now() < round.endsAt + Kit.delayMs();
     $('b-timer').textContent = round.open ? Kit.timerText(left, waiting) : '';
     if (round.open && mode !== 'ano') {
       const step = cfg.time * 1000 / 5;
@@ -162,7 +163,7 @@ window.FutebolQuiz = (function () {
       const nextIn = Math.ceil((round.shown * step - elapsed) / 1000);
       $('b-next-clue').textContent = round.shown < 5 ? 'Próxima dica em ' + nextIn + ' s · agora vale ' + CLUE_PTS[round.shown - 1] + ' pontos' : 'Última dica · vale ' + CLUE_PTS[4] + ' pontos';
     }
-    if (round.open && Date.now() >= round.endsAt + Kit.delayMs()) reveal();
+    if (round.open && Kit.now() >= round.endsAt + Kit.delayMs()) reveal();
   }
 
   // ---------- chat ----------
@@ -193,6 +194,7 @@ window.FutebolQuiz = (function () {
     const pts = hitPts(chatClues());
     round.solved.set(msg.user, { name: msg.name, pts });
     award(msg.user, msg.name, pts);
+    Kit.sfx('acerto');
     const n = round.solved.size;
     const chatN = n - (round.solved.has(ME) ? 1 : 0);
     $('b-info').textContent = chatN + (chatN === 1 ? ' pessoa do chat acertou' : ' pessoas do chat acertaram');
@@ -201,6 +203,7 @@ window.FutebolQuiz = (function () {
 
   function reveal() {
     if (!round.open) return;
+    Kit.sfx('revela');
     if (round.meCommit) round.meCommit(); // acerto do streamer que ainda esperava o atraso
     round.open = false;
     clearInterval(timer);
@@ -274,6 +277,7 @@ window.FutebolQuiz = (function () {
     $('start').addEventListener('click', startGame);
     $('b-next').addEventListener('click', next);
     $('f-again').addEventListener('click', () => view('setup'));
+    Kit.replay(startGame);
     placarPanel($('placar'));
     view('none');
     liveBar($('livebar'), onChat, onLiveChange);

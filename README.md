@@ -11,12 +11,15 @@ Site de jogos para o streamer jogar com o chat da live (Kick). A página inicial
 | `/pesquisa-do-chat` | Pesquisa do chat — pergunta aberta, o chat responde e sai o top 5; o streamer palpita antes (`public/data/pesquisas.js`) |
 | `/desenha-ai` | Desenha aí — o streamer recebe uma palavra secreta e desenha na tela do site; o chat adivinha (`public/data/palavras.js`) |
 | `/mimica` | Mímica — palavra secreta, o streamer faz a mímica na câmera; o chat adivinha (`public/data/palavras.js`) |
+| `/quem-disse-isso` | Quem disse isso? — frase famosa, o chat digita quem disse (`public/data/frases.js`) |
 | `/verdade-ou-mentira` | Verdade ou mentira — fatos curiosos, streamer x maioria do chat (`public/data/fatos.js`) |
 | `/onde-e-isso` | Onde é isso? — imagem de rua do Mapillary (dá para girar e andar), o chat digita o país (`public/data/ruas.js`, gerado por `scripts/fetch-ruas.js`; precisa de `MAPILLARY_TOKEN` no servidor) |
 | `/bandeiras` | Bandeiras — o chat digita o país da bandeira (`public/flags/`, baixadas por `scripts/fetch-flags.js`) |
 | `/capitais` | Capitais — o chat digita a capital (`public/data/paises.js`) |
 | `/quem-e-o-jogador` | Quem é o jogador? — 5 dicas, uma de cada vez; menos dicas, mais pontos (`public/data/futebol.js`; fotos na revelação em `public/data/fotos-jogadores.js`, geradas por `scripts/fetch-fotos-jogadores.js`) |
 | `/qual-e-o-time` | Qual é o time? — mesma ideia, com clubes (`public/data/futebol.js`) |
+| `/escudo-do-time` | Escudo do time — o escudo começa embaçado e fica nítido (`public/escudos/` e `public/data/escudos.js`, baixados por `scripts/fetch-escudos.js`; clubes brasileiros também de `public/data/brasileirao.js`) |
+| `/jogador-do-brasileirao` | Quem é esse jogador? (Brasileirão) — foto do elenco atual, embaçada no começo (`public/data/brasileirao.js` e `public/jogadores/`, gerados por `scripts/fetch-brasileirao.js` com a API-Football; precisa de `APIFOOTBALL_KEY` no `.env`, plano grátis de 100 consultas/dia, usa ~42) |
 | `/que-ano-foi` | Que ano foi? — fato do futebol, todo mundo chuta o ano (`public/data/futebol.js`) |
 | `/quanto-custa` | Quanto custa? — chutes de preço com ano de referência, streamer x mediana do chat (`public/data/precos.js`) |
 
@@ -108,3 +111,7 @@ O script lista no final as músicas que não encontrou; elas aparecem com as ini
 | `GET /health` | status e tipo de armazenamento |
 
 Cada navegador recebe um id anônimo guardado no `localStorage`, com 1 voto por rodada. Há um limite de 90 votos por minuto por IP. Isso segura spam simples, mas não impede alguém determinado de votar várias vezes limpando o navegador. Se precisar de mais segurança, adicione login ou captcha.
+
+## Avisos de erro
+
+Erros de JavaScript nos jogos são enviados para `POST /api/erro` (página, mensagem e navegador, nada do chat), aparecem no log do servidor e os últimos 300 ficam em memória. Para ver: defina a variável `ERROS_KEY` no Railway e abra `/api/erros?chave=<ERROS_KEY>`.

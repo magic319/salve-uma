@@ -651,3 +651,25 @@ kbd {
 .delay-help.flash .delay-help-btn { border-color: var(--sun); }
 @keyframes delay-blink { 0%, 100% { opacity: 1; } 50% { opacity: .2; } }
 @media (prefers-reduced-motion: reduce) { .delay-help.flash .delay-bubble { animation: none; } }
+
+/* pausa, sons, placar com abas */
+.pause-btn, .sound-btn { padding: 8px 12px; font-size: .88rem; }
+.pause-box { position: fixed; z-index: 45; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 14px 18px; border-radius: 14px; background: var(--ink); color: var(--bg); box-shadow: 0 10px 30px rgba(0, 0, 0, .4); max-width: calc(100vw - 32px); }
+.pause-box[hidden] { display: none; }
+.pause-box strong { font: 800 1.2rem/1 var(--font-display); }
+.pause-box span { font-size: .92rem; }
+.placar-tabs { display: flex; gap: 4px; }
+.placar-tab { font: 700 1rem/1 var(--font-display); padding: 8px 12px; border-radius: 10px; border: 2px solid transparent; background: none; color: var(--muted); cursor: pointer; }
+.placar-tab[aria-selected=true] { color: var(--ink); border-color: var(--line); background: var(--bg); }
+
+/* Quem disse isso? / Escudo do time */
+.n-stage { margin: 4px 0 14px; }
+.n-frase { padding: 22px 24px; border-radius: 16px; background: var(--surface); border: 2px solid var(--line); }
+.n-tema { margin: 0 0 8px; font: 600 .85rem/1 var(--font-body); color: var(--muted); }
+.n-quote { margin: 0; font: 800 clamp(1.5rem, 4.4vw, 2.5rem)/1.2 var(--font-display); overflow-wrap: anywhere; }
+.n-escudo { display: grid; place-items: center; padding: 18px; border-radius: 16px; background: #fff; border: 2px solid var(--line); overflow: hidden; }
+.n-crest { width: min(260px, 60vw); aspect-ratio: 1; object-fit: contain; transition: filter .2s linear; }
+@media (prefers-reduced-motion: reduce) { .n-crest { transition: none; } }
+
+.n-foto .n-crest { width: min(240px, 56vw); border-radius: 14px; }
+.w-sub { margin: -6px 0 14px; }

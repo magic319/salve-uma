@@ -113,8 +113,8 @@ window.GeoQuiz = (function () {
     clearInterval(timer);
     const p = items[idx];
     const typing = cfg.style === 'digitar';
-    round = { p, open: true, endsAt: Date.now() + cfg.time * 1000, mine: null, answers: new Map(), order: [], solved: new Map(), variants: variantsOf(p) };
-    if (typing) round.hintAt = Date.now() + cfg.time * 500;
+    round = { p, open: true, endsAt: Kit.now() + cfg.time * 1000, mine: null, answers: new Map(), order: [], solved: new Map(), variants: variantsOf(p) };
+    if (typing) round.hintAt = Kit.now() + cfg.time * 500;
     else { round.options = shuffle([p, ...distractors(p)]); round.correct = round.options.indexOf(p); }
     $('g-progress').textContent = 'Rodada ' + (idx + 1) + ' de ' + items.length;
     $('g-fill').style.width = (idx / items.length * 100) + '%';
@@ -196,17 +196,18 @@ window.GeoQuiz = (function () {
   }
 
   function tick() {
-    const left = Math.max(0, Math.ceil((round.endsAt - Date.now()) / 1000));
-    const waiting = left <= 0 && Date.now() < round.endsAt + Kit.delayMs();
+    const left = Math.max(0, Math.ceil((round.endsAt - Kit.now()) / 1000));
+    if (round.open) Kit.timerSound(left);
+    const waiting = left <= 0 && Kit.now() < round.endsAt + Kit.delayMs();
     $('g-timer').textContent = round.open ? Kit.timerText(left, waiting) : '';
-    if (round.open && round.hintAt && Date.now() >= round.hintAt) {
+    if (round.open && round.hintAt && Kit.now() >= round.hintAt) {
       round.hintAt = 0;
       const h = $('g-ask').querySelector('.q-hint');
       const m = $('g-ask').querySelector('.q-mask');
       if (m) m.hidden = false;
       if (h) { h.textContent = 'Dica: os tracinhos do nome'; h.classList.add('on'); }
     }
-    if (round.open && Date.now() >= round.endsAt + Kit.delayMs()) reveal();
+    if (round.open && Kit.now() >= round.endsAt + Kit.delayMs()) reveal();
   }
 
   function renderAnswers(typing) {
@@ -249,7 +250,7 @@ window.GeoQuiz = (function () {
         b.addEventListener('click', () => {
           if (!round.open || round.mine != null) return;
           round.mine = i;
-          round.answers.set(ME, { name: 'Você', v: i, at: Date.now() + Kit.delayMs() }); // conta com o atraso da live
+          round.answers.set(ME, { name: 'Você', v: i, at: Kit.now() + Kit.delayMs() }); // conta com o atraso da live
           round.order.push(ME);
           $('g-me').textContent = '🔒 Você respondeu. Aparece na revelação.';
         });
@@ -276,6 +277,7 @@ window.GeoQuiz = (function () {
       const pts = TYPE_PTS[round.solved.size] || 5;
       round.solved.set(msg.user, { name: msg.name, pts });
       award(msg.user, msg.name, pts);
+      Kit.sfx('acerto');
       const n = round.solved.size;
       const chatN = n - (round.solved.has(ME) ? 1 : 0);
       $('g-info').textContent = chatN + (chatN === 1 ? ' pessoa do chat acertou' : ' pessoas do chat acertaram');
@@ -285,13 +287,14 @@ window.GeoQuiz = (function () {
     if (round.answers.has(msg.user)) return;
     const m = String(msg.text).trim().match(/^#?([1-4])$/);
     if (!m) return;
-    round.answers.set(msg.user, { name: msg.name, v: Number(m[1]) - 1, at: Date.now() });
+    round.answers.set(msg.user, { name: msg.name, v: Number(m[1]) - 1, at: Kit.now() });
     round.order.push(msg.user);
     $('g-info').textContent = 'Chat: ' + round.answers.size + (round.answers.size === 1 ? ' resposta' : ' respostas');
   }
 
   function reveal() {
     if (!round.open) return;
+    Kit.sfx('revela');
     if (round.meCommit) round.meCommit(); // acerto do streamer que ainda esperava o atraso
     round.open = false;
     clearInterval(timer);
@@ -377,6 +380,7 @@ window.GeoQuiz = (function () {
     $('g-next').addEventListener('click', next);
     $('g-skip').addEventListener('click', skipPhoto);
     $('f-again').addEventListener('click', () => view('setup'));
+    Kit.replay(startGame);
     placarPanel($('placar'));
     view('none');
     liveBar($('livebar'), onChat, onLiveChange);

@@ -81,6 +81,7 @@
 
   function reveal() {
     if (round.phase !== 'vote') return;
+    Kit.sfx('revela');
     round.phase = 'done';
     if (clock) clock.stop();
     $('c-timer').textContent = '';
@@ -142,6 +143,7 @@
   $('start').addEventListener('click', startGame);
   $('c-next').addEventListener('click', next);
   $('f-again').addEventListener('click', () => view('setup'));
+  Kit.replay(startGame);
   placarPanel($('placar'));
   view('none');
   liveBar($('livebar'), onChat, onLiveChange);
