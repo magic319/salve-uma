@@ -260,5 +260,16 @@
     return pos;
   }
 
-  window.Kit = { $, el, load, save, norm, shuffle, coverUrl, player, volumeControl, liveBar, Placar, placarPanel, answerVariants, matchAnswer, lev, setting, seg, countdown, rankingFinal };
+  // palpite secreto pelo teclado: a live vê o mouse indo até um botão, mas não vê qual tecla foi apertada.
+  // Ignora teclas digitadas em campos de texto. onKey(tecla) devolve true quando usou a tecla.
+  function secretKeys(onKey) {
+    document.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (onKey(String(e.key).toLowerCase()) === true) e.preventDefault();
+    });
+  }
+
+  window.Kit = { $, el, load, save, norm, shuffle, coverUrl, player, volumeControl, liveBar, Placar, placarPanel, answerVariants, matchAnswer, lev, setting, seg, countdown, rankingFinal, secretKeys };
 })();

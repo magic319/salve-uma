@@ -34,12 +34,15 @@
     $('c-tema').textContent = TEMAS[tema] || '';
     $('c-timer').textContent = '';
     $('c-duel').replaceChildren(card(1, a), el('span', { class: 'duel-vs', text: 'ou', 'aria-hidden': 'true' }), card(2, b));
-    // palpite secreto: os botões não dizem qual foi escolhido depois de travar
+    // palpite secreto: pelo teclado (1 ou 2) a live não vê a escolha; os botões não dizem qual foi depois de travar
     const g1 = el('button', { type: 'button', class: 'btn btn-ghost', text: 'O chat vai escolher 1' });
     const g2 = el('button', { type: 'button', class: 'btn btn-ghost', text: 'O chat vai escolher 2' });
     g1.addEventListener('click', () => lockGuess(1));
     g2.addEventListener('click', () => lockGuess(2));
-    $('c-guess').replaceChildren(el('p', { class: 'note', text: 'Seu palpite secreto (o chat não vê qual foi):' }), el('div', { class: 'sum-actions' }, [g1, g2]));
+    $('c-guess').replaceChildren(
+      el('p', { class: 'c-keys' }, [document.createTextNode('Seu palpite secreto: aperte '), el('kbd', { text: '1' }), document.createTextNode(' ou '), el('kbd', { text: '2' }), document.createTextNode(' no teclado.')]),
+      el('p', { class: 'note', text: 'O chat não vê qual tecla você apertou. Se preferir clicar, o chat vê o mouse indo até o botão.' }),
+      el('div', { class: 'sum-actions' }, [g1, g2]));
     $('c-info').textContent = 'Trave seu palpite para abrir a votação do chat.';
     $('c-next').hidden = true;
     // chat de teste: cada dilema tem uma "preferência" diferente
@@ -131,6 +134,11 @@
   seg('opt-tema', [['all', 'Tudo']].concat(Object.entries(TEMAS)), 'cc-tema', 'all');
   seg('opt-rounds', [10, 15, 20].map((n) => [n, String(n)]), 'cc-rounds', 10);
   seg('opt-time', [15, 20, 30].map((n) => [n, n + ' s']), 'cc-time', 20);
+  Kit.secretKeys((k) => {
+    if (!round || round.phase !== 'guess' || $('play').hidden) return false;
+    if (k === '1' || k === '2') { lockGuess(Number(k)); return true; }
+    return false;
+  });
   $('start').addEventListener('click', startGame);
   $('c-next').addEventListener('click', next);
   $('f-again').addEventListener('click', () => view('setup'));

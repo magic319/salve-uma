@@ -124,7 +124,7 @@ window.GeoQuiz = (function () {
     if (typing) ask.push(el('span', { class: 'q-mask', text: mask(answerOf(p)) }), el('small', { class: 'q-hint', text: 'Dica na metade do tempo' }));
     $('g-ask').replaceChildren(...ask);
     renderAnswers(typing);
-    $('g-me').textContent = typing ? 'Você joga junto: chute quantas vezes quiser.' : 'Você joga junto: clique numa opção (vale a ordem de quem responde).';
+    $('g-me').textContent = typing ? 'Você joga junto: chute quantas vezes quiser.' : 'Você joga junto: aperte 1, 2, 3 ou 4 no teclado (o chat não vê a tecla; clicando, vê o mouse). Vale a ordem de quem responde.';
     $('g-info').textContent = typing ? 'Ninguém acertou ainda.' : 'Chat: 0 respostas';
     $('g-next').textContent = 'Revelar agora';
     $('g-skip').hidden = mode !== 'foto';
@@ -352,6 +352,13 @@ window.GeoQuiz = (function () {
     seg('opt-rounds', [10, 15, 20].map((n) => [n, String(n)]), 'gq-rounds', 10);
     if (mode === 'foto') seg('opt-time', [20, 30, 45].map((n) => [n, n + ' s']), 'gq-time-foto', 30);
     else seg('opt-time', [15, 20, 30].map((n) => [n, n + ' s']), 'gq-time', 20);
+    // 4 opções: o streamer responde pelo teclado sem a live ver
+    Kit.secretKeys((k) => {
+      if (!cfg || cfg.style === 'digitar' || !round || !round.open || round.mine != null || !/^[1-4]$/.test(k)) return false;
+      const b = $('g-options').querySelectorAll('.q-opt')[Number(k) - 1];
+      if (b) b.click();
+      return !!b;
+    });
     $('start').addEventListener('click', startGame);
     $('g-next').addEventListener('click', next);
     $('g-skip').addEventListener('click', skipPhoto);

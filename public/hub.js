@@ -21,7 +21,9 @@
       { name: 'Você conhece seu chat?', desc: 'Dilemas de "você prefere". Você tenta adivinhar o que o chat vai escolher.', href: '/voce-conhece-seu-chat', live: true },
       { name: 'Verdade ou mentira', desc: 'Um fato curioso por vez. Você e o chat votam: verdade ou mentira? Quem acerta mais?', href: '/verdade-ou-mentira', live: true },
       { name: 'Quanto custa?', desc: 'Aparece um item e você e o chat chutam o preço. Quem chegar mais perto ganha.', href: '/quanto-custa', live: true },
-      { name: 'Pesquisa do chat', desc: 'Uma pergunta, o chat responde e sai o top 5. Você adivinha antes.', href: '/pesquisa-do-chat', live: true }
+      { name: 'Pesquisa do chat', desc: 'Uma pergunta, o chat responde e sai o top 5. Você adivinha antes.', href: '/pesquisa-do-chat', live: true },
+      { name: 'Desenha aí', desc: 'Você recebe uma palavra secreta e desenha na tela. O chat tenta adivinhar.', href: '/desenha-ai', live: true },
+      { name: 'Mímica', desc: 'Você recebe uma palavra secreta e faz a mímica na câmera. O chat tenta adivinhar.', href: '/mimica', live: true }
     ] },
     { key: 'geografia', name: 'Geografia', icon: '🌎', games: [
       { name: 'Onde é isso?', desc: 'Aparece a foto de um lugar e o chat tenta adivinhar o país.', href: '/onde-e-isso', live: true },

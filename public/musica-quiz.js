@@ -119,7 +119,7 @@ window.MusicaQuiz = (function () {
       ? [document.createTextNode('Qual é a música?')]
       : [el('span', { class: 'q-song', text: song.title }), el('small', { text: song.artist + ' · ' + ORIGIN[song.origin] })]));
     renderAnswers();
-    $('q-me').textContent = typing() ? 'Você joga junto: chute quantas vezes quiser.' : mode === 'qual' ? 'Você joga junto: clique numa opção (vale a ordem de quem responde).' : 'Você joga junto: digite o ano e trave.';
+    $('q-me').textContent = typing() ? 'Você joga junto: chute quantas vezes quiser.' : mode === 'qual' ? 'Você joga junto: aperte 1, 2, 3 ou 4 no teclado (o chat não vê a tecla; clicando, vê o mouse). Vale a ordem de quem responde.' : 'Você joga junto: digite o ano e trave.';
     $('q-next').textContent = 'Revelar agora';
     $('q-info').textContent = typing() ? 'Ninguém acertou ainda.' : 'Chat: 0 respostas';
     // chat de teste responde de um jeito parecido com um chat de verdade
@@ -360,6 +360,13 @@ window.MusicaQuiz = (function () {
       b.addEventListener('click', () => round && player.play(round.song.id));
       return b;
     })());
+    // 4 opções: o streamer responde pelo teclado sem a live ver
+    Kit.secretKeys((k) => {
+      if (mode !== 'qual' || typing() || !round || !round.open || round.mine != null || !/^[1-4]$/.test(k)) return false;
+      const b = $('q-options').querySelectorAll('.q-opt')[Number(k) - 1];
+      if (b) b.click();
+      return !!b;
+    });
     $('start').addEventListener('click', startGame);
     $('q-next').addEventListener('click', next);
     $('f-again').addEventListener('click', () => view('setup'));

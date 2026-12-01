@@ -41,7 +41,10 @@
     const g2 = el('button', { type: 'button', class: 'btn btn-ghost', text: 'Acho que é mentira' });
     g1.addEventListener('click', () => lockGuess(1));
     g2.addEventListener('click', () => lockGuess(2));
-    $('v-guess').replaceChildren(el('p', { class: 'note', text: 'Seu palpite secreto (o chat não vê qual foi):' }), el('div', { class: 'sum-actions' }, [g1, g2]));
+    $('v-guess').replaceChildren(
+      el('p', { class: 'c-keys' }, [document.createTextNode('Seu palpite secreto: aperte '), el('kbd', { text: 'V' }), document.createTextNode(' (verdade) ou '), el('kbd', { text: 'M' }), document.createTextNode(' (mentira) no teclado.')]),
+      el('p', { class: 'note', text: 'O chat não vê qual tecla você apertou. Se preferir clicar, o chat vê o mouse indo até o botão.' }),
+      el('div', { class: 'sum-actions' }, [g1, g2]));
     $('v-info').textContent = 'Trave seu palpite para abrir a votação do chat.';
     $('v-next').hidden = true;
     // chat de teste: acerta mais ou menos, dependendo do fato
@@ -145,6 +148,12 @@
   seg('opt-tema', [['all', 'Tudo']].concat(Object.entries(TEMAS)), 'vm-tema', 'all');
   seg('opt-rounds', [10, 15, 20].map((n) => [n, String(n)]), 'vm-rounds', 10);
   seg('opt-time', [15, 20, 30].map((n) => [n, n + ' s']), 'vm-time', 20);
+  Kit.secretKeys((k) => {
+    if (!round || round.phase !== 'guess' || $('play').hidden) return false;
+    if (k === 'v' || k === '1') { lockGuess(1); return true; }
+    if (k === 'm' || k === '2') { lockGuess(2); return true; }
+    return false;
+  });
   $('start').addEventListener('click', startGame);
   $('v-next').addEventListener('click', next);
   $('f-again').addEventListener('click', () => view('setup'));

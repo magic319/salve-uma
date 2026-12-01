@@ -9,11 +9,13 @@ Site de jogos para o streamer jogar com o chat da live (Kick). A página inicial
 | `/que-ano-e` | Que ano é? — o chat digita o ano da música; pontua quem chegar mais perto |
 | `/voce-conhece-seu-chat` | Você conhece seu chat? — dilemas de "você prefere"; o streamer trava em segredo o que acha que o chat vai escolher (`public/data/dilemas.js`) |
 | `/pesquisa-do-chat` | Pesquisa do chat — pergunta aberta, o chat responde e sai o top 5; o streamer palpita antes (`public/data/pesquisas.js`) |
+| `/desenha-ai` | Desenha aí — o streamer recebe uma palavra secreta e desenha na tela do site; o chat adivinha (`public/data/palavras.js`) |
+| `/mimica` | Mímica — palavra secreta, o streamer faz a mímica na câmera; o chat adivinha (`public/data/palavras.js`) |
 | `/verdade-ou-mentira` | Verdade ou mentira — fatos curiosos, streamer x maioria do chat (`public/data/fatos.js`) |
 | `/onde-e-isso` | Onde é isso? — imagem de rua do Mapillary (dá para girar e andar), o chat digita o país (`public/data/ruas.js`, gerado por `scripts/fetch-ruas.js`; precisa de `MAPILLARY_TOKEN` no servidor) |
 | `/bandeiras` | Bandeiras — o chat digita o país da bandeira (`public/flags/`, baixadas por `scripts/fetch-flags.js`) |
 | `/capitais` | Capitais — o chat digita a capital (`public/data/paises.js`) |
-| `/quem-e-o-jogador` | Quem é o jogador? — 5 dicas, uma de cada vez; menos dicas, mais pontos (`public/data/futebol.js`) |
+| `/quem-e-o-jogador` | Quem é o jogador? — 5 dicas, uma de cada vez; menos dicas, mais pontos (`public/data/futebol.js`; fotos na revelação em `public/data/fotos-jogadores.js`, geradas por `scripts/fetch-fotos-jogadores.js`) |
 | `/qual-e-o-time` | Qual é o time? — mesma ideia, com clubes (`public/data/futebol.js`) |
 | `/que-ano-foi` | Que ano foi? — fato do futebol, todo mundo chuta o ano (`public/data/futebol.js`) |
 | `/quanto-custa` | Quanto custa? — chutes de preço com ano de referência, streamer x mediana do chat (`public/data/precos.js`) |

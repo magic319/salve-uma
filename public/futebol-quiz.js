@@ -68,6 +68,8 @@ window.FutebolQuiz = (function () {
     const now = Date.now();
     round = { it, open: true, start: now, endsAt: now + cfg.time * 1000, solved: new Map(), answers: new Map(), order: [], shown: 0, tries: 0 };
     if (mode !== 'ano') round.variants = variantsOf(it);
+    // já deixa a foto do jogador carregando para a revelação
+    if (mode === 'jogador' && window.FOTOS_JOGADORES && FOTOS_JOGADORES[it[0]]) new Image().src = FOTOS_JOGADORES[it[0]][0];
     $('b-progress').textContent = 'Rodada ' + (idx + 1) + ' de ' + items.length;
     $('b-fill').style.width = (idx / items.length * 100) + '%';
     if ($('b-clues')) $('b-clues').replaceChildren(); // 'Que ano foi?' não tem dicas
@@ -223,6 +225,14 @@ window.FutebolQuiz = (function () {
       const chatN = round.solved.size - (mine ? 1 : 0);
       if (!mine) $('b-me').textContent = round.tries ? '✗ Você não acertou essa.' : 'Você não chutou.';
       $('b-ask').replaceChildren(el('span', { class: 'q-song', text: it[0] }), el('small', { text: mode === 'time' ? 'Era o time' : 'Era o jogador' }));
+      // foto do jogador (Wikipédia/Wikimedia Commons), com crédito
+      const ph = mode === 'jogador' && window.FOTOS_JOGADORES && FOTOS_JOGADORES[it[0]];
+      if (ph) {
+        $('b-result').replaceChildren(el('figure', { class: 'b-photo' }, [
+          el('img', { src: ph[0], alt: 'Foto de ' + it[0], loading: 'eager', referrerpolicy: 'no-referrer' }),
+          el('figcaption', {}, [document.createTextNode('Foto: ' + ph[1] + (ph[2] ? ' · ' + ph[2] : '') + (ph[3] ? ' · ' : '')), ph[3] ? el('a', { href: ph[3], target: '_blank', rel: 'noopener', text: 'Wikimedia Commons' }) : null])
+        ]));
+      }
       $('b-info').textContent = chatN ? chatN + (chatN === 1 ? ' pessoa do chat acertou.' : ' pessoas do chat acertaram.') : 'Ninguém do chat acertou.';
     }
     $('b-next').textContent = idx === items.length - 1 ? 'Ver resultado →' : 'Próxima →';
@@ -246,6 +256,8 @@ window.FutebolQuiz = (function () {
     seg('opt-rounds', [10, 15, 20].map((n) => [n, String(n)]), 'fq-rounds', 10);
     if (mode === 'ano') seg('opt-time', [15, 20, 30].map((n) => [n, n + ' s']), 'fq-time-ano', 20);
     else seg('opt-time', [30, 45, 60].map((n) => [n, n + ' s']), 'fq-time', 45);
+    // a foto do jogador aparece logo abaixo do nome, antes das dicas (sem precisar rolar a página)
+    if ($('b-clues')) $('b-clues').before($('b-result'));
     $('start').addEventListener('click', startGame);
     $('b-next').addEventListener('click', next);
     $('f-again').addEventListener('click', () => view('setup'));
