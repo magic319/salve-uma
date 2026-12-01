@@ -36,7 +36,8 @@
       { name: 'Que ano foi?', desc: 'Um fato do futebol e o chat chuta o ano.', href: '/que-ano-foi', live: true },
       { name: 'Qual é o time?', desc: 'Dicas sobre o clube e o chat digita o time.', href: '/qual-e-o-time', live: true },
       { name: 'Escudo do time', desc: 'O escudo começa embaçado e vai ficando nítido. O chat diz de que time é.', href: '/escudo-do-time', live: true },
-      { name: 'Quem é esse jogador? (Brasileirão)', desc: 'A foto de um jogador do elenco atual começa embaçada. O chat diz quem é.', href: '/jogador-do-brasileirao', live: true }
+      { name: 'Quem é esse jogador? (Brasileirão)', desc: 'A foto de um jogador do elenco atual começa embaçada. O chat diz quem é.', href: '/jogador-do-brasileirao', live: true },
+      { name: 'Que estádio é esse?', desc: 'A foto de um estádio começa embaçada e vai ficando nítida. O chat diz qual é.', href: '/que-estadio-e-esse', live: true }
     ] }
   ];
 

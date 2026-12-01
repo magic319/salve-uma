@@ -673,3 +673,6 @@ kbd {
 
 .n-foto .n-crest { width: min(240px, 56vw); border-radius: 14px; }
 .w-sub { margin: -6px 0 14px; }
+
+.n-estadio { padding: 0; background: var(--surface-2); max-width: 720px; margin-inline: auto; }
+.n-estadio .n-crest { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 0; }

@@ -20,6 +20,7 @@ Site de jogos para o streamer jogar com o chat da live (Kick). A página inicial
 | `/qual-e-o-time` | Qual é o time? — mesma ideia, com clubes (`public/data/futebol.js`) |
 | `/escudo-do-time` | Escudo do time — o escudo começa embaçado e fica nítido (`public/escudos/` e `public/data/escudos.js`, baixados por `scripts/fetch-escudos.js`; clubes brasileiros também de `public/data/brasileirao.js`) |
 | `/jogador-do-brasileirao` | Quem é esse jogador? (Brasileirão) — foto do elenco atual, embaçada no começo (`public/data/brasileirao.js` e `public/jogadores/`, gerados por `scripts/fetch-brasileirao.js` com a API-Football; precisa de `APIFOOTBALL_KEY` no `.env`, plano grátis de 100 consultas/dia, usa ~42) |
+| `/que-estadio-e-esse` | Que estádio é esse? — foto do estádio embaçada no começo; vale o nome popular ou o oficial (`public/estadios/` e `estadios` em `public/data/brasileirao.js`, do mesmo script) |
 | `/que-ano-foi` | Que ano foi? — fato do futebol, todo mundo chuta o ano (`public/data/futebol.js`) |
 | `/quanto-custa` | Quanto custa? — chutes de preço com ano de referência, streamer x mediana do chat (`public/data/precos.js`) |
 
