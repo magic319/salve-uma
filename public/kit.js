@@ -155,7 +155,15 @@
     delayBtn.title = 'Mede o atraso da live para o chat não ficar em desvantagem';
     delayBtn.addEventListener('click', () => measureDelay(state, showDelay));
     showDelay();
-    box.replaceChildren(el('div', { class: 'live-panel livebar' }, [dot, info, delayBtn, form]));
+    // "?" com um balãozinho explicando para que serve
+    const helpBtn = el('button', { type: 'button', class: 'delay-help-btn', 'aria-label': 'Para que serve medir o atraso?', 'aria-expanded': 'false', text: '?' });
+    const bubble = el('span', { class: 'delay-bubble', role: 'tooltip', id: 'delay-bubble', text: 'O chat vê a sua live alguns segundos depois de você, e isso te dá vantagem. Clique em "Medir atraso" (caso você queira disputar com o chat) e peça para o chat digitar o número que aparecer: o site mede esse atraso e ajusta os jogos sozinho. Seu acerto só conta depois desse tempo, as dicas valem no tempo do chat e o cronômetro espera o chat antes de revelar.' });
+    helpBtn.setAttribute('aria-describedby', 'delay-bubble');
+    const help = el('span', { class: 'delay-help' }, [helpBtn, bubble]);
+    helpBtn.addEventListener('click', () => { const on = !help.classList.contains('open'); help.classList.toggle('open', on); helpBtn.setAttribute('aria-expanded', String(on)); });
+    document.addEventListener('click', (e) => { if (!help.contains(e.target)) { help.classList.remove('open'); helpBtn.setAttribute('aria-expanded', 'false'); } });
+    helpBtn.addEventListener('keydown', (e) => { if (e.key === 'Escape') { help.classList.remove('open'); helpBtn.setAttribute('aria-expanded', 'false'); } });
+    box.replaceChildren(el('div', { class: 'live-panel livebar' }, [dot, info, delayBtn, help, form]));
     function set(status, msg) {
       dot.dataset.status = status;
       const wasOn = state.on;
@@ -165,6 +173,13 @@
       btn.textContent = state.conn ? 'Desconectar' : 'Conectar';
       input.hidden = !!state.conn;
       delayBtn.hidden = !state.on;
+      help.hidden = !state.on;
+      // ao abrir o jogo (chat conectado), o balão pisca rápido e some sozinho
+      if (state.on && !state.helpShown) {
+        state.helpShown = true;
+        help.classList.add('flash');
+        setTimeout(() => help.classList.remove('flash'), 3500);
+      }
       if (wasOn !== state.on && onChange) onChange(state.on);
     }
     function start(channel) {

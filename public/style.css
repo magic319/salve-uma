@@ -630,3 +630,24 @@ kbd {
 .cam-box.editing .cam-actions { display: flex; gap: 6px; }
 .cam-actions .btn { padding: 6px 12px; font-size: .85rem; }
 .w-cam-setup { margin: 4px 0 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* balão de ajuda do "Medir atraso" */
+.delay-help { position: relative; display: inline-flex; align-items: center; }
+.delay-help[hidden] { display: none; }
+.delay-help-btn {
+  width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line); background: var(--surface-2); color: var(--ink);
+  font: 800 .85rem/1 var(--font-body); cursor: pointer; padding: 0;
+}
+.delay-help-btn:hover, .delay-help-btn:focus-visible { border-color: var(--sun); outline: none; }
+.delay-bubble {
+  position: absolute; z-index: 30; top: calc(100% + 10px); right: -8px; width: min(320px, 80vw); padding: 12px 14px; border-radius: 12px;
+  background: var(--ink); color: var(--bg); font: 500 .85rem/1.45 var(--font-body); text-align: left;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .35); opacity: 0; visibility: hidden; transform: translateY(-4px); transition: opacity .15s, transform .15s, visibility .15s;
+}
+.delay-bubble::before { content: ''; position: absolute; top: -6px; right: 15px; width: 12px; height: 12px; background: var(--ink); transform: rotate(45deg); }
+.delay-help:hover .delay-bubble, .delay-help-btn:focus-visible + .delay-bubble, .delay-help.open .delay-bubble { opacity: 1; visibility: visible; transform: none; }
+@media (prefers-reduced-motion: reduce) { .delay-bubble { transition: none; } }
+.delay-help.flash .delay-bubble { opacity: 1; visibility: visible; transform: none; animation: delay-blink .7s ease-in-out 2; }
+.delay-help.flash .delay-help-btn { border-color: var(--sun); }
+@keyframes delay-blink { 0%, 100% { opacity: 1; } 50% { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .delay-help.flash .delay-bubble { animation: none; } }

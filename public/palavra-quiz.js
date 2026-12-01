@@ -170,7 +170,8 @@ window.PalavraQuiz = (function () {
       updateCam();
       $('w-info').textContent = 'Palavra trocada (' + round.swaps + ').';
     });
-    $('w-tools').replaceChildren(peek, popBtn, swap, camButton());
+    // Desenha aí: sem o botão de segurar (a palavra fica na caixinha da webcam ou na janela separada)
+    $('w-tools').replaceChildren(...(mode === 'desenho' ? [] : [peek]), popBtn, swap, camButton());
     $('w-next').textContent = 'Começar ▶';
     $('w-skip').hidden = true;
   }
@@ -180,7 +181,8 @@ window.PalavraQuiz = (function () {
     updateCam();
     round.start = Date.now();
     round.endsAt = round.start + cfg.time * 1000;
-    $('w-mask').hidden = false;
+    // Desenha aí: os tracinhos só aparecem na metade do tempo (é a dica)
+    $('w-mask').hidden = mode === 'desenho';
     // durante a rodada o botão de ver a palavra continua (segurar), mas sem trocar
     const peek = $('w-tools').querySelector('.w-peek');
     $('w-tools').replaceChildren(...(peek ? [peek] : []));
@@ -197,8 +199,12 @@ window.PalavraQuiz = (function () {
     const left = Math.max(0, Math.ceil((round.endsAt - now) / 1000));
     $('w-timer').textContent = Kit.timerText(left, left <= 0 && now < round.endsAt + Kit.delayMs());
     const frac = (now - round.start) / (cfg.time * 1000);
-    if (frac >= 0.5 && !round.hint1) { round.hint1 = true; revealLetter(); }
-    if (frac >= 0.75 && !round.hint2) { round.hint2 = true; revealLetter(); }
+    if (mode === 'desenho') {
+      if (frac >= 0.5 && !round.hint1) { round.hint1 = true; $('w-mask').hidden = false; $('w-info').textContent = 'Dica: os tracinhos da palavra!'; }
+    } else {
+      if (frac >= 0.5 && !round.hint1) { round.hint1 = true; revealLetter(); }
+      if (frac >= 0.75 && !round.hint2) { round.hint2 = true; revealLetter(); }
+    }
     if (now >= round.endsAt + Kit.delayMs()) reveal(false);
   }
 
