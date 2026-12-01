@@ -6,6 +6,7 @@ São duas categorias:
 
 - **Todo o Brasil**: as 10 músicas brasileiras escolhidas para o ano
 - **Brasil x Gringa**: 5 dessas 10 contra 5 músicas gringas do mesmo ano
+- **Gringa**: 10 músicas gringas por ano, escolhidas a dedo, de 1970 a 1999 (os anos seguintes ainda não foram revisados e ficam de fora pelo `maxYear` da categoria)
 - **K-pop**: 10 músicas de K-pop por ano, a partir de 2010 (não entram no Brasil x Gringa)
 
 ## Mata-mata

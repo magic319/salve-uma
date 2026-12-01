@@ -1,7 +1,7 @@
 (function () {
   const { CATEGORIES, GENRES, roundsFor, SONG_BY_ID } = window.Game;
   const $ = (id) => document.getElementById(id);
-  const TYPE_LABEL = { br: 'Brasil', mix: 'Brasil x Gringa', kpop: 'K-pop' };
+  const TYPE_LABEL = { br: 'Brasil', gr: 'Gringa', mix: 'Brasil x Gringa', kpop: 'K-pop' };
 
   // ---------- armazenamento local (id do jogador e últimas escolhas) ----------
   function load(key, fallback) {
@@ -96,7 +96,7 @@
 
   // ---------- home ----------
   function renderCategories() {
-    ['br', 'mix', 'kpop'].forEach((type) => {
+    ['br', 'gr', 'mix', 'kpop'].forEach((type) => {
       const grid = $('cats-' + type);
       grid.replaceChildren();
       CATEGORIES.filter((c) => c.type === type && !c.off).forEach((cat) => {
