@@ -23,13 +23,16 @@ window.FutebolQuiz = (function () {
     if (!on && !$('play').hidden) return;
     if (on) { if ($('play').hidden && $('final').hidden) view('setup'); } else view('none');
   }
-  const source = () => (mode === 'jogador' ? JOGADORES : mode === 'time' ? TIMES : FATOS_FUTEBOL);
+  // listas normal e difícil; a checagem de nomes usa as duas juntas (para não confundir nomes parecidos)
+  const lists = () => (mode === 'jogador' ? [JOGADORES, window.JOGADORES_DIFICEIS || []] : mode === 'time' ? [TIMES, window.TIMES_DIFICEIS || []] : [FATOS_FUTEBOL, window.FATOS_FUTEBOL_DIFICEIS || []]);
+  const all = () => lists()[0].concat(lists()[1]);
+  const source = () => { const [n, d] = lists(); const nivel = setting('fq-nivel', 'tudo'); return nivel === 'normal' ? n : nivel === 'dificil' && d.length ? d : n.concat(d); };
 
   // ---------- respostas por nome (rigoroso: nome exato de outro jogador/time não vale) ----------
   const variantsOf = (it) => answerVariants(it[0], it[1]);
   function buildOwners() {
     ownersOf = new Map();
-    source().forEach((it) => variantsOf(it).forEach((v) => { if (!ownersOf.has(v)) ownersOf.set(v, new Set()); ownersOf.get(v).add(it[0]); }));
+    all().forEach((it) => variantsOf(it).forEach((v) => { if (!ownersOf.has(v)) ownersOf.set(v, new Set()); ownersOf.get(v).add(it[0]); }));
   }
   const FILL = /^(acho que (e |eh )?|eu acho que (e )?|e (o |a )?|eh (o |a )?|sera (que e )?)/;
   function isRight(text, it, variants) {
@@ -90,7 +93,7 @@ window.FutebolQuiz = (function () {
       : () => {
         const r = Math.random();
         if (r < 0.2) return ['kkkk', 'sei la', 'muito fácil', 'qual é a próxima dica?'][Math.floor(Math.random() * 4)];
-        if (r < 0.75 - round.shown * 0.1) return shuffle(source().slice())[0][0];
+        if (r < 0.75 - round.shown * 0.1) return shuffle(all().slice())[0][0];
         return Math.random() < 0.7 ? it[0].toLowerCase() : it[0].toLowerCase().slice(0, -1);
       });
     tick();
@@ -113,24 +116,31 @@ window.FutebolQuiz = (function () {
         $('b-me').textContent = '🔒 Você chutou. Aparece na revelação.';
         return;
       }
-      if (round.solved.has(ME)) return;
+      if (round.meCommit) return;
       round.tries++;
       input.value = '';
       if (!isRight(v, round.it, round.variants)) { $('b-me').textContent = '✗ Errou (chute ' + round.tries + '). Chuta de novo!'; input.focus(); return; }
-      const pts = hitPts();
-      round.solved.set(ME, { name: 'Você', pts });
-      award(ME, 'Você', pts);
       input.disabled = true; go.disabled = true;
-      $('b-me').textContent = '✓ Você acertou com ' + round.shown + (round.shown === 1 ? ' dica' : ' dicas') + '! +' + pts;
-      addFeed('Você', pts, round.solved.size, true);
+      const r = round, shown = round.shown;
+      r.meCommit = () => {
+        if (r.meDone) return;
+        r.meDone = true; clearTimeout(r.meTimer);
+        const pts = (CLUE_PTS[shown - 1] || 4) + (r.solved.size === 0 ? FIRST_BONUS : 0);
+        r.solved.set(ME, { name: 'Você', pts });
+        award(ME, 'Você', pts);
+        if (round === r) { $('b-me').textContent = '✓ Você acertou com ' + shown + (shown === 1 ? ' dica' : ' dicas') + '! +' + pts; addFeed('Você', pts, r.solved.size, true); }
+      };
+      if (Kit.delayMs()) { $('b-me').textContent = '✓ Acertou! Sua posição entra daqui a ' + Kit.delaySec().toLocaleString('pt-BR') + ' s (atraso da live).'; r.meTimer = setTimeout(r.meCommit, Kit.delayMs()); } else r.meCommit();
     };
     go.addEventListener('click', submit);
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
     $('b-form').replaceChildren(input, go);
   }
 
-  // pontos de quem acerta agora: pelas dicas na tela, +3 para o primeiro
-  const hitPts = () => (CLUE_PTS[round.shown - 1] || 4) + (round.solved.size === 0 ? FIRST_BONUS : 0);
+  // pontos de quem acerta agora: pelas dicas que a pessoa estava vendo, +3 para o primeiro
+  const hitPts = (shown) => (CLUE_PTS[shown - 1] || 4) + (round.solved.size === 0 ? FIRST_BONUS : 0);
+  // quantas dicas o chat estava vendo (ele vê a tela com o atraso da live)
+  const chatClues = () => Math.min(round.shown, Math.max(1, 1 + Math.floor((Date.now() - Kit.delayMs() - round.start) / (cfg.time * 1000 / 5))));
 
   function showClue(n) {
     const clues = round.it[2];
@@ -143,7 +153,8 @@ window.FutebolQuiz = (function () {
   function tick() {
     const elapsed = Date.now() - round.start;
     const left = Math.max(0, Math.ceil((round.endsAt - Date.now()) / 1000));
-    $('b-timer').textContent = round.open ? left + ' s' : '';
+    const waiting = left <= 0 && Date.now() < round.endsAt + Kit.delayMs();
+    $('b-timer').textContent = round.open ? Kit.timerText(left, waiting) : '';
     if (round.open && mode !== 'ano') {
       const step = cfg.time * 1000 / 5;
       const due = Math.min(5, 1 + Math.floor(elapsed / step));
@@ -151,7 +162,7 @@ window.FutebolQuiz = (function () {
       const nextIn = Math.ceil((round.shown * step - elapsed) / 1000);
       $('b-next-clue').textContent = round.shown < 5 ? 'Próxima dica em ' + nextIn + ' s · agora vale ' + CLUE_PTS[round.shown - 1] + ' pontos' : 'Última dica · vale ' + CLUE_PTS[4] + ' pontos';
     }
-    if (round.open && left <= 0) reveal();
+    if (round.open && Date.now() >= round.endsAt + Kit.delayMs()) reveal();
   }
 
   // ---------- chat ----------
@@ -179,7 +190,7 @@ window.FutebolQuiz = (function () {
       return;
     }
     if (round.solved.has(msg.user) || !isRight(msg.text, round.it, round.variants)) return;
-    const pts = hitPts();
+    const pts = hitPts(chatClues());
     round.solved.set(msg.user, { name: msg.name, pts });
     award(msg.user, msg.name, pts);
     const n = round.solved.size;
@@ -190,6 +201,7 @@ window.FutebolQuiz = (function () {
 
   function reveal() {
     if (!round.open) return;
+    if (round.meCommit) round.meCommit(); // acerto do streamer que ainda esperava o atraso
     round.open = false;
     clearInterval(timer);
     $('b-timer').textContent = '';
@@ -253,6 +265,7 @@ window.FutebolQuiz = (function () {
 
   function start(m) {
     mode = m;
+    seg('opt-nivel', [['tudo', 'Misturado'], ['normal', 'Normal'], ['dificil', 'Difícil']], 'fq-nivel', 'tudo');
     seg('opt-rounds', [10, 15, 20].map((n) => [n, String(n)]), 'fq-rounds', 10);
     if (mode === 'ano') seg('opt-time', [15, 20, 30].map((n) => [n, n + ' s']), 'fq-time-ano', 20);
     else seg('opt-time', [30, 45, 60].map((n) => [n, n + ' s']), 'fq-time', 45);
@@ -264,7 +277,7 @@ window.FutebolQuiz = (function () {
     placarPanel($('placar'));
     view('none');
     liveBar($('livebar'), onChat, onLiveChange);
-    window.__fq = { item: () => round && round.it, isRight: (t, name) => { const it = source().find((x) => x[0] === name); return isRight(t, it, variantsOf(it)); } };
+    window.__fq = { item: () => round && round.it, isRight: (t, name) => { const it = all().find((x) => x[0] === name); return isRight(t, it, variantsOf(it)); } };
   }
 
   return { start };

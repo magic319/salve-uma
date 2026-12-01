@@ -5,6 +5,8 @@
  * A palavra fica escondida (segurar para ver, ou numa janela separada que fica fora da live).
  * O chat chuta digitando (com tolerância a erro); 1º a acertar 15, 2º 12, 3º 10, depois 5.
  * Dicas: os tracinhos da palavra desde o começo, uma letra na metade do tempo e outra em 3/4.
+ * "Posicionar palavra": uma caixinha que o streamer arrasta uma vez até ficar embaixo da webcam (o OBS
+ * desenha a câmera por cima, então a live não vê); a posição fica salva e a palavra aparece ali sozinha.
  * Opção: a rodada acaba no 1º acerto (padrão, porque na Kick todo mundo vê a resposta no chat)
  * ou vai até o fim do tempo.
  */
@@ -49,6 +51,69 @@ window.PalavraQuiz = (function () {
     const box = d.createElement('div'); box.append(small, big); d.body.append(box);
   }
 
+  // ---------- palavra embaixo da webcam ----------
+  const CAM_KEY = 'conteudinho:cam-box';
+  let cam = null, camEditing = false;
+  const camPos = () => Kit.load(CAM_KEY, null);
+  function camBox() {
+    if (cam) return cam;
+    const word = el('span', { class: 'cam-word' });
+    const hint = el('span', { class: 'cam-hint', text: 'Arraste até ficar embaixo da sua câmera no OBS. Puxe o canto para mudar o tamanho.' });
+    const done = el('button', { type: 'button', class: 'btn cam-done', text: 'Pronto' });
+    const off = el('button', { type: 'button', class: 'btn btn-ghost cam-off', text: 'Não usar' });
+    cam = el('div', { class: 'cam-box', hidden: '' }, [word, hint, el('span', { class: 'cam-actions' }, [done, off])]);
+    document.body.append(cam);
+    const place = (p) => {
+      const w = Math.min(p.w, innerWidth), h = Math.min(p.h, innerHeight);
+      cam.style.width = w + 'px'; cam.style.height = h + 'px';
+      cam.style.left = Math.max(0, Math.min(innerWidth - w, p.x)) + 'px';
+      cam.style.top = Math.max(0, Math.min(innerHeight - h, p.y)) + 'px';
+    };
+    const saveNow = () => { const r = cam.getBoundingClientRect(); Kit.save(CAM_KEY, { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }); };
+    place(camPos() || { x: innerWidth - 340, y: innerHeight - 230, w: 300, h: 170 });
+    // arrastar (pela caixa toda, menos os botões e o canto de redimensionar)
+    let drag = null;
+    cam.addEventListener('pointerdown', (e) => {
+      if (!camEditing || e.target.closest('button')) return;
+      const r = cam.getBoundingClientRect();
+      if (e.clientX > r.right - 18 && e.clientY > r.bottom - 18) return; // canto: redimensionar
+      drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+      cam.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+    cam.addEventListener('pointermove', (e) => { if (drag) place({ x: e.clientX - drag.dx, y: e.clientY - drag.dy, w: cam.offsetWidth, h: cam.offsetHeight }); });
+    cam.addEventListener('pointerup', () => { if (drag) { drag = null; saveNow(); } });
+    new ResizeObserver(() => { if (camEditing) saveNow(); }).observe(cam);
+    done.addEventListener('click', () => { saveNow(); camEdit(false); });
+    off.addEventListener('click', () => { Kit.save(CAM_KEY, null); camEdit(false); });
+    addEventListener('resize', () => { const p = camPos(); if (p) place(p); });
+    return cam;
+  }
+  function camEdit(on) {
+    camEditing = on;
+    const box = camBox();
+    box.classList.toggle('editing', on);
+    if (on && !camPos()) { const r = box.getBoundingClientRect(); Kit.save(CAM_KEY, { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }); }
+    updateCam();
+    renderCamButtons();
+  }
+  // mostra a palavra na caixinha durante a rodada (preparar e valendo); some na revelação
+  function updateCam() {
+    if (!camPos() && !camEditing) { if (cam) cam.hidden = true; return; }
+    const box = camBox();
+    const live = round && (round.phase === 'ready' || round.phase === 'play') && !$('play').hidden;
+    box.querySelector('.cam-word').textContent = camEditing ? (live ? round.word : 'PALAVRA') : live ? round.word : '';
+    box.hidden = !(camEditing || live);
+  }
+  function camButton() {
+    const b = el('button', { type: 'button', class: 'btn btn-ghost', text: camPos() ? '📍 Ajustar posição da palavra' : '📍 Posicionar palavra (embaixo da webcam)' });
+    b.addEventListener('click', () => camEdit(!camEditing));
+    return b;
+  }
+  function renderCamButtons() {
+    if ($('w-cam-setup')) $('w-cam-setup').replaceChildren(camButton(), el('span', { class: 'note', text: camPos() ? ' A palavra aparece sozinha na caixinha posicionada.' : ' Opcional: a palavra aparece num lugar que a câmera cobre na live.' }));
+  }
+
   // ---------- rodadas ----------
   function startGame() {
     cfg = { tema: P('tema', 'all'), rounds: Number(P('rounds', 8)), time: Number(P('time', mode === 'desenho' ? 90 : 60)), first: P('fim', 'primeiro') === 'primeiro' };
@@ -76,6 +141,7 @@ window.PalavraQuiz = (function () {
     renderReady();
     $('w-info').textContent = mode === 'desenho' ? 'Veja a palavra e clique em "Começar" quando estiver pronto para desenhar.' : 'Veja a palavra e clique em "Começar" quando estiver pronto para a mímica.';
     updatePopup();
+    updateCam();
     Live.simulator(() => {
       if (!round || round.phase !== 'play') return 'kkkk';
       const r = Math.random();
@@ -101,15 +167,17 @@ window.PalavraQuiz = (function () {
       round.word = words[idx]; round.variants = answerVariants(round.word); round.shown = new Set(); round.swaps++;
       $('w-mask').textContent = maskOf(round.word, round.shown);
       updatePopup();
+      updateCam();
       $('w-info').textContent = 'Palavra trocada (' + round.swaps + ').';
     });
-    $('w-tools').replaceChildren(peek, popBtn, swap);
+    $('w-tools').replaceChildren(peek, popBtn, swap, camButton());
     $('w-next').textContent = 'Começar ▶';
     $('w-skip').hidden = true;
   }
 
   function startPlay() {
     round.phase = 'play';
+    updateCam();
     round.start = Date.now();
     round.endsAt = round.start + cfg.time * 1000;
     $('w-mask').hidden = false;
@@ -127,11 +195,11 @@ window.PalavraQuiz = (function () {
     if (round.phase !== 'play') return;
     const now = Date.now();
     const left = Math.max(0, Math.ceil((round.endsAt - now) / 1000));
-    $('w-timer').textContent = left + ' s';
+    $('w-timer').textContent = Kit.timerText(left, left <= 0 && now < round.endsAt + Kit.delayMs());
     const frac = (now - round.start) / (cfg.time * 1000);
     if (frac >= 0.5 && !round.hint1) { round.hint1 = true; revealLetter(); }
     if (frac >= 0.75 && !round.hint2) { round.hint2 = true; revealLetter(); }
-    if (left <= 0) reveal(false);
+    if (now >= round.endsAt + Kit.delayMs()) reveal(false);
   }
 
   function onChat(msg) {
@@ -151,6 +219,7 @@ window.PalavraQuiz = (function () {
   function reveal(skipped) {
     if (round.phase !== 'play') return;
     round.phase = 'done';
+    updateCam();
     clearInterval(timer);
     $('w-timer').textContent = '';
     $('w-skip').hidden = true;
@@ -175,6 +244,7 @@ window.PalavraQuiz = (function () {
     clearInterval(timer);
     Live.simulator(null);
     if (pop && !pop.closed) pop.close();
+    if (cam) cam.hidden = true;
     const got = history.filter((h) => h.n).length;
     const ratio = history.length ? got / history.length : 0;
     $('f-title').textContent = (mode === 'desenho' ? '🎨 ' : '🎭 ') + 'O chat adivinhou ' + got + ' de ' + history.length;
@@ -257,6 +327,7 @@ window.PalavraQuiz = (function () {
     seg('opt-tema', [['all', 'Tudo']].concat(Object.entries(TEMAS())), (mode === 'desenho' ? 'wd-' : 'wm-') + 'tema', 'all');
     seg('opt-rounds', [5, 8, 12].map((n) => [n, String(n)]), (mode === 'desenho' ? 'wd-' : 'wm-') + 'rounds', 8);
     seg('opt-time', (mode === 'desenho' ? [60, 90, 120] : [45, 60, 90]).map((n) => [n, n + ' s']), (mode === 'desenho' ? 'wd-' : 'wm-') + 'time', mode === 'desenho' ? 90 : 60);
+    renderCamButtons();
     seg('opt-fim', [['primeiro', 'No 1º acerto'], ['tempo', 'No fim do tempo']], (mode === 'desenho' ? 'wd-' : 'wm-') + 'fim', 'primeiro');
     if (mode === 'desenho') board = makeBoard($('w-canvas'), $('w-draw-tools'));
     $('start').addEventListener('click', startGame);

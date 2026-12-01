@@ -88,6 +88,59 @@
     return el('label', { class: 'tool volume' }, [el('span', { text: 'Volume' }), input]);
   }
 
+  // ---------- atraso da live ----------
+  // O chat vê tudo alguns segundos depois do streamer. O atraso medido (em segundos) fica salvo e os
+  // jogos usam para: contar o acerto do streamer só depois desse tempo, contar as dicas no tempo do
+  // chat e esperar o chat por esse tempo quando o cronômetro zera.
+  const delaySec = () => Math.max(0, Math.min(30, Number(load('conteudinho:delay', 0)) || 0));
+  const delayMs = () => delaySec() * 1000;
+
+  // Mostra um código; o chat digita; o atraso é o tempo até as primeiras respostas, menos o tempo de digitar.
+  function measureDelay(state, onDone) {
+    const code = String(1000 + Math.floor(Math.random() * 9000));
+    const seen = new Map();
+    const status = el('p', { class: 'delay-status', text: 'Esperando o chat…' });
+    const big = el('p', { class: 'delay-code', text: code });
+    const cancel = el('button', { type: 'button', class: 'btn btn-ghost', text: 'Cancelar' });
+    const modal = el('div', { class: 'delay-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Medir atraso da live' }, [
+      el('div', { class: 'delay-box' }, [el('p', { class: 'delay-title', text: 'Chat, digitem este número:' }), big, status, el('p', { class: 'note', text: 'Leva uns 15 segundos. Quanto mais gente digitar, melhor a medida.' }), cancel])
+    ]);
+    document.body.append(modal);
+    let shownAt = 0, timer = null, idle = null, fakes = [];
+    requestAnimationFrame(() => requestAnimationFrame(() => { shownAt = performance.now(); }));
+    function finish(cancelled) {
+      clearTimeout(timer); clearTimeout(idle); fakes.forEach(clearTimeout);
+      state.calib = null;
+      if (cancelled) { modal.remove(); return; }
+      const times = [...seen.values()].sort((a, b) => a - b);
+      cancel.textContent = 'Fechar';
+      cancel.onclick = () => modal.remove();
+      if (!times.length) { status.textContent = 'Ninguém digitou o código. Tente de novo quando o chat estiver ativo.'; return; }
+      // mediana das primeiras respostas (até 5), menos ~1,5 s de quem leu e digitou rápido
+      const first = times.slice(0, 5);
+      const med = first[Math.floor((first.length - 1) / 2)];
+      const sec = Math.max(0, Math.min(30, Math.round((med - 1.5) * 2) / 2));
+      save('conteudinho:delay', sec);
+      big.textContent = sec.toLocaleString('pt-BR') + ' s';
+      status.textContent = 'Atraso medido com ' + times.length + (times.length === 1 ? ' resposta' : ' respostas') + '. Todos os jogos já usam esse valor.';
+      cancel.textContent = 'Pronto';
+      if (onDone) onDone(sec);
+    }
+    state.calib = (m) => {
+      if (!m.user || seen.has(m.user) || !String(m.text).includes(code) || !shownAt) return false;
+      seen.set(m.user, (performance.now() - shownAt) / 1000);
+      status.textContent = seen.size + (seen.size === 1 ? ' pessoa digitou' : ' pessoas digitaram') + '…';
+      if (seen.size >= 8) finish(false);
+      // com poucas pessoas: termina 4 s depois da última resposta, se já tiver 3 ou mais
+      else if (seen.size >= 3) { clearTimeout(idle); idle = setTimeout(() => finish(false), 4000); }
+      return true;
+    };
+    cancel.onclick = () => finish(true);
+    timer = setTimeout(() => finish(false), 15000);
+    // chat de teste: algumas respostas chegando com uns 5 s de atraso
+    if (state.channel === 'teste') fakes = [5.2, 5.9, 6.4, 7.1, 8].map((t, i) => setTimeout(() => { if (state.calib) state.calib({ user: 'teste' + i, name: 'teste' + i, text: code }); }, t * 1000));
+  }
+
   // ---------- barra do chat ----------
   // Os jogos novos só funcionam com o chat conectado: sem chat, mostra o campo para conectar.
   function liveBar(box, onMsg, onChange) {
@@ -97,7 +150,12 @@
     const input = el('input', { class: 'live-input', placeholder: 'nome do canal na Kick', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Nome do canal na Kick' });
     const btn = el('button', { type: 'submit', class: 'btn' });
     const form = el('form', { class: 'live-form' }, [input, btn]);
-    box.replaceChildren(el('div', { class: 'live-panel livebar' }, [dot, info, form]));
+    const delayBtn = el('button', { type: 'button', class: 'btn btn-ghost delay-btn' });
+    const showDelay = () => { delayBtn.textContent = '⏱ ' + (delaySec() ? 'Atraso: ' + delaySec().toLocaleString('pt-BR') + ' s' : 'Medir atraso'); };
+    delayBtn.title = 'Mede o atraso da live para o chat não ficar em desvantagem';
+    delayBtn.addEventListener('click', () => measureDelay(state, showDelay));
+    showDelay();
+    box.replaceChildren(el('div', { class: 'live-panel livebar' }, [dot, info, delayBtn, form]));
     function set(status, msg) {
       dot.dataset.status = status;
       const wasOn = state.on;
@@ -106,12 +164,13 @@
       info.classList.toggle('error', status === 'error');
       btn.textContent = state.conn ? 'Desconectar' : 'Conectar';
       input.hidden = !!state.conn;
+      delayBtn.hidden = !state.on;
       if (wasOn !== state.on && onChange) onChange(state.on);
     }
     function start(channel) {
       state.channel = channel;
       Live.remember(channel);
-      state.conn = Live.connect(channel, (m) => onMsg && onMsg(m), (s, msg) => {
+      state.conn = Live.connect(channel, (m) => { if (state.calib && state.calib(m)) return; if (onMsg) onMsg(m); }, (s, msg) => {
         if (s === 'error') { stop(); Live.forget(); set('error', msg); return; }
         set(s, msg);
       });
@@ -226,13 +285,16 @@
     }));
   }
   // contagem regressiva: chama onTick(segundos) e onEnd() uma vez
+  // depois do zero, espera o atraso da live (o chat vê o zero depois); onTick(segundos, esperandoChat)
   function countdown(seconds, onTick, onEnd) {
     const endsAt = Date.now() + seconds * 1000;
+    const closeAt = endsAt + delayMs();
     let done = false;
     const step = () => {
-      const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
-      onTick(left);
-      if (left <= 0 && !done) { done = true; clearInterval(t); onEnd(); }
+      const now = Date.now();
+      const left = Math.max(0, Math.ceil((endsAt - now) / 1000));
+      onTick(left, left <= 0 && now < closeAt);
+      if (now >= closeAt && !done) { done = true; clearInterval(t); onEnd(); }
     };
     const t = setInterval(step, 250);
     step();
@@ -260,6 +322,9 @@
     return pos;
   }
 
+  // texto do cronômetro: segundos, ou a espera pelo chat depois do zero
+  const timerText = (left, waiting) => (waiting ? '⏳ chat…' : left + ' s');
+
   // palpite secreto pelo teclado: a live vê o mouse indo até um botão, mas não vê qual tecla foi apertada.
   // Ignora teclas digitadas em campos de texto. onKey(tecla) devolve true quando usou a tecla.
   function secretKeys(onKey) {
@@ -271,5 +336,5 @@
     });
   }
 
-  window.Kit = { $, el, load, save, norm, shuffle, coverUrl, player, volumeControl, liveBar, Placar, placarPanel, answerVariants, matchAnswer, lev, setting, seg, countdown, rankingFinal, secretKeys };
+  window.Kit = { $, el, load, save, norm, shuffle, coverUrl, player, volumeControl, liveBar, Placar, placarPanel, answerVariants, matchAnswer, lev, setting, seg, countdown, rankingFinal, secretKeys, delayMs, delaySec, timerText };
 })();

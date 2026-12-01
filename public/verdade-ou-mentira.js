@@ -19,8 +19,11 @@
   }
 
   function startGame() {
-    cfg = { tema: setting('vm-tema', 'all'), rounds: Number(setting('vm-rounds', 10)), time: Number(setting('vm-time', 20)) };
-    const pool = FATOS.filter((f) => cfg.tema === 'all' || f[0] === cfg.tema);
+    cfg = { tema: setting('vm-tema', 'all'), nivel: setting('vm-nivel', 'tudo'), rounds: Number(setting('vm-rounds', 10)), time: Number(setting('vm-time', 20)) };
+    // dificuldade: Normal (FATOS), Difícil (FATOS_DIFICEIS) ou Misturado (os dois)
+    const base = cfg.nivel === 'normal' ? FATOS : cfg.nivel === 'dificil' ? (window.FATOS_DIFICEIS || []) : FATOS.concat(window.FATOS_DIFICEIS || []);
+    let pool = base.filter((f) => cfg.tema === 'all' || f[0] === cfg.tema);
+    if (!pool.length) pool = base.length ? base : FATOS; // tema sem pergunta nesse nível: usa todos os temas
     list = shuffle(pool.slice()).slice(0, cfg.rounds);
     idx = 0; me = 0; chat = 0; history = []; scores = {}; mePts = { pts: 0, hits: 0 };
     view('play');
@@ -71,7 +74,7 @@
     round.phase = 'vote';
     $('v-guess').replaceChildren(el('p', { class: 'c-locked', text: '🔒 Palpite travado' }));
     $('v-info').textContent = 'Chat, mande V (verdade) ou M (mentira)! Vale o último voto.';
-    clock = countdown(cfg.time, (s) => { $('v-timer').textContent = s + ' s'; }, reveal);
+    clock = countdown(cfg.time, (s, w) => { $('v-timer').textContent = Kit.timerText(s, w); }, reveal);
     const btn = $('v-next');
     btn.hidden = false;
     btn.textContent = 'Encerrar votação';
@@ -145,6 +148,7 @@
     window.scrollTo(0, 0);
   }
 
+  seg('opt-nivel', [['tudo', 'Misturado'], ['normal', 'Normal'], ['dificil', 'Difícil']], 'vm-nivel', 'tudo');
   seg('opt-tema', [['all', 'Tudo']].concat(Object.entries(TEMAS)), 'vm-tema', 'all');
   seg('opt-rounds', [10, 15, 20].map((n) => [n, String(n)]), 'vm-rounds', 10);
   seg('opt-time', [15, 20, 30].map((n) => [n, n + ' s']), 'vm-time', 20);

@@ -147,13 +147,14 @@ window.MusicaQuiz = (function () {
   }
   function tick() {
     const left = Math.max(0, Math.ceil((round.endsAt - Date.now()) / 1000));
-    $('q-timer').textContent = round.open ? left + ' s' : '';
+    const waiting = left <= 0 && Date.now() < round.endsAt + Kit.delayMs();
+    $('q-timer').textContent = round.open ? Kit.timerText(left, waiting) : '';
     if (round.open && typing() && round.hintAt && Date.now() >= round.hintAt) {
       round.hintAt = 0;
       const h = $('q-ask').querySelector('.q-hint');
       if (h) { h.textContent = 'Dica: ' + round.song.artist; h.classList.add('on'); }
     }
-    if (round.open && left <= 0) reveal();
+    if (round.open && Date.now() >= round.endsAt + Kit.delayMs()) reveal();
   }
 
   function renderAnswers() {
@@ -164,17 +165,22 @@ window.MusicaQuiz = (function () {
       const lock = el('button', { type: 'button', class: 'btn', text: 'Chutar' });
       const doGuess = () => {
         const v = input.value.trim();
-        if (!round.open || round.solved.has(ME) || !v) { input.focus(); return; }
+        if (!round.open || round.meCommit || !v) { input.focus(); return; }
         round.tries = (round.tries || 0) + 1;
         input.value = '';
         if (!Kit.matchAnswer(v, round.variants)) { $('q-me').textContent = '✗ Errou (chute ' + round.tries + '). Chuta de novo!'; input.focus(); return; }
-        const pos = round.solved.size;
-        const pts = TYPE_PTS[pos] || 5;
-        round.solved.set(ME, { name: 'Você', pts });
-        me.pts += pts; me.hits += 1;
         input.disabled = true; lock.disabled = true;
-        $('q-me').textContent = '✓ Você acertou em ' + (pos + 1) + 'º! +' + pts;
-        addFeed('Você', pts, pos + 1, true);
+        const r = round;
+        r.meCommit = () => {
+          if (r.meDone) return;
+          r.meDone = true; clearTimeout(r.meTimer);
+          const pos = r.solved.size;
+          const pts = TYPE_PTS[pos] || 5;
+          r.solved.set(ME, { name: 'Você', pts });
+          me.pts += pts; me.hits += 1;
+          if (round === r) { $('q-me').textContent = '✓ Você acertou em ' + (pos + 1) + 'º! +' + pts; addFeed('Você', pts, pos + 1, true); }
+        };
+        if (Kit.delayMs()) { $('q-me').textContent = '✓ Acertou! Sua posição entra daqui a ' + Kit.delaySec().toLocaleString('pt-BR') + ' s (atraso da live).'; r.meTimer = setTimeout(r.meCommit, Kit.delayMs()); } else r.meCommit();
       };
       lock.addEventListener('click', doGuess);
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') doGuess(); });
@@ -191,9 +197,9 @@ window.MusicaQuiz = (function () {
         b.addEventListener('click', () => {
           if (!round.open || round.mine != null) return;
           round.mine = i;
-          round.answers.set(ME, { name: 'Você', v: i, at: Date.now() });
+          round.answers.set(ME, { name: 'Você', v: i, at: Date.now() + Kit.delayMs() }); // conta com o atraso da live
           round.order.push(ME);
-          $('q-me').textContent = '🔒 Você respondeu (' + round.order.length + 'º a responder). Aparece na revelação.';
+          $('q-me').textContent = '🔒 Você respondeu. Aparece na revelação.';
         });
         return b;
       }));
@@ -263,6 +269,7 @@ window.MusicaQuiz = (function () {
 
   function reveal() {
     if (!round.open) return;
+    if (round.meCommit) round.meCommit(); // acerto do streamer que ainda esperava o atraso
     round.open = false;
     clearInterval(timer);
     $('q-timer').textContent = '';
@@ -278,6 +285,7 @@ window.MusicaQuiz = (function () {
     } else if (mode === 'qual') {
       const counts = [0, 0, 0, 0];
       round.answers.forEach((a, u) => { if (u !== ME) counts[a.v]++; });
+      round.order.sort((a, b) => round.answers.get(a).at - round.answers.get(b).at);
       let rank = 0, myPts = 0, myRank = 0;
       const firsts = [];
       round.order.forEach((u) => {

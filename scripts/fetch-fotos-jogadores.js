@@ -23,7 +23,7 @@ const TITLE = {
   'Arrascaeta': 'Giorgian de Arrascaeta', 'Zinédine Zidane': 'Zinedine Zidane', 'Rivellino': 'Roberto Rivellino', 'Falcão': 'Paulo Roberto Falcão',
   'Taffarel': 'Cláudio Taffarel', 'Fred': 'Fred (footballer, born 1983)', 'Marcelo': 'Marcelo (footballer, born 1988)',
   'Marquinhos': 'Marquinhos', 'Formiga': 'Formiga (footballer)', 'Zagallo': 'Mário Zagallo',
-  'Didi': 'Didi (footballer, born 1928)', 'Edmundo': 'Edmundo (footballer)', 'Neymar': 'Neymar', 'Rogério Ceni': 'Rogério Ceni'
+  'Didi': 'Didi (footballer, born 1928)', 'Júnior': 'Leovegildo Lins da Gama Júnior', 'Careca': 'Antônio de Oliveira Filho', 'Dida': 'Nélson de Jesus Silva', 'Lúcio': 'Lucimar Ferreira da Silva', 'Denílson': 'Denílson de Oliveira Araújo', 'Nilton Santos': 'Nílton Santos', 'Edmundo': 'Edmundo (footballer)', 'Neymar': 'Neymar', 'Rogério Ceni': 'Rogério Ceni'
 };
 
 // descrição que não fala de futebol, mas o artigo é do jogador certo
@@ -48,7 +48,7 @@ const strip = (s) => String(s || '').replace(/<[^>]*>/g, '').replace(/&amp;/g, '
 const chunks = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 
 (async () => {
-  const names = ctx.window.JOGADORES.map((j) => j[0]);
+  const names = ctx.window.JOGADORES.concat(ctx.window.JOGADORES_DIFICEIS || []).map((j) => j[0]);
   const titleOf = (n) => TITLE[n] || n;
   // 1) artigos (50 por pedido), seguindo redirecionamentos
   const pages = {};

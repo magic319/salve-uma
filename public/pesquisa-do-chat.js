@@ -94,7 +94,7 @@
     );
     $('p-info').textContent = '0 respostas';
     $('p-next').textContent = 'Encerrar e ver o top 5';
-    clock = countdown(cfg.time, (s) => { $('p-timer').textContent = s + ' s'; }, reveal);
+    clock = countdown(cfg.time, (s, w) => { $('p-timer').textContent = Kit.timerText(s, w); }, reveal);
   }
 
   function onChat(msg) {

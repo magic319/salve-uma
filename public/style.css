@@ -608,3 +608,25 @@ kbd {
 .b-photo img { width: min(260px, 70vw); aspect-ratio: 4 / 5; object-fit: cover; object-position: top; border-radius: 14px; border: 3px solid var(--live); background: var(--surface-2); }
 .b-photo figcaption { font-size: .75rem; color: var(--muted); max-width: 260px; }
 .b-photo figcaption a { color: inherit; }
+
+/* medir atraso da live */
+.delay-btn { padding: 8px 12px; font-size: .88rem; }
+.delay-modal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, .72); }
+.delay-box { width: min(460px, 100%); padding: 28px 24px; border-radius: 18px; background: var(--surface); border: 2px solid var(--line); text-align: center; display: grid; gap: 10px; justify-items: center; }
+.delay-title { margin: 0; font: 700 1.2rem/1.3 var(--font-display); }
+.delay-code { margin: 0; font: 800 clamp(3.5rem, 14vw, 5.5rem)/1 var(--font-mono); color: var(--sun); letter-spacing: .08em; }
+.delay-status { margin: 0; font-weight: 600; }
+
+/* palavra embaixo da webcam */
+.cam-box {
+  position: fixed; z-index: 40; display: grid; place-items: center; align-content: center; gap: 6px; padding: 8px;
+  background: #111; color: #fff; border-radius: 10px; overflow: hidden; text-align: center; min-width: 120px; min-height: 60px;
+}
+.cam-box[hidden] { display: none; }
+.cam-word { font: 800 clamp(1.1rem, 2.4vw, 2rem)/1.1 var(--font-display); overflow-wrap: anywhere; }
+.cam-hint, .cam-actions { display: none; }
+.cam-box.editing { resize: both; cursor: move; outline: 3px dashed var(--sun); outline-offset: -3px; touch-action: none; }
+.cam-box.editing .cam-hint { display: block; font-size: .75rem; opacity: .8; max-width: 260px; }
+.cam-box.editing .cam-actions { display: flex; gap: 6px; }
+.cam-actions .btn { padding: 6px 12px; font-size: .85rem; }
+.w-cam-setup { margin: 4px 0 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

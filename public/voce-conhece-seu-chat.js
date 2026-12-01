@@ -64,7 +64,7 @@
     round.phase = 'vote';
     $('c-guess').replaceChildren(el('p', { class: 'c-locked', text: '🔒 Palpite travado' }));
     $('c-info').textContent = 'Chat, vote 1 ou 2! (vale o último voto)';
-    clock = countdown(cfg.time, (s) => { $('c-timer').textContent = s + ' s'; }, reveal);
+    clock = countdown(cfg.time, (s, w) => { $('c-timer').textContent = Kit.timerText(s, w); }, reveal);
     const btn = $('c-next');
     btn.hidden = false;
     btn.textContent = 'Encerrar votação';

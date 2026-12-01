@@ -197,7 +197,8 @@ window.GeoQuiz = (function () {
 
   function tick() {
     const left = Math.max(0, Math.ceil((round.endsAt - Date.now()) / 1000));
-    $('g-timer').textContent = round.open ? left + ' s' : '';
+    const waiting = left <= 0 && Date.now() < round.endsAt + Kit.delayMs();
+    $('g-timer').textContent = round.open ? Kit.timerText(left, waiting) : '';
     if (round.open && round.hintAt && Date.now() >= round.hintAt) {
       round.hintAt = 0;
       const h = $('g-ask').querySelector('.q-hint');
@@ -205,7 +206,7 @@ window.GeoQuiz = (function () {
       if (m) m.hidden = false;
       if (h) { h.textContent = 'Dica: os tracinhos do nome'; h.classList.add('on'); }
     }
-    if (round.open && left <= 0) reveal();
+    if (round.open && Date.now() >= round.endsAt + Kit.delayMs()) reveal();
   }
 
   function renderAnswers(typing) {
@@ -216,17 +217,22 @@ window.GeoQuiz = (function () {
       const lock = el('button', { type: 'button', class: 'btn', text: 'Chutar' });
       const doGuess = () => {
         const v = input.value.trim();
-        if (!round.open || round.solved.has(ME) || !v) { input.focus(); return; }
+        if (!round.open || round.meCommit || !v) { input.focus(); return; }
         round.tries = (round.tries || 0) + 1;
         input.value = '';
         if (!isRight(v, round.p, round.variants)) { $('g-me').textContent = '✗ Errou (chute ' + round.tries + '). Chuta de novo!'; input.focus(); return; }
-        const pos = round.solved.size;
-        const pts = TYPE_PTS[pos] || 5;
-        round.solved.set(ME, { name: 'Você', pts });
-        award(ME, 'Você', pts);
         input.disabled = true; lock.disabled = true;
-        $('g-me').textContent = '✓ Você acertou em ' + (pos + 1) + 'º! +' + pts;
-        addFeed('Você', pts, pos + 1, true);
+        const r = round;
+        r.meCommit = () => {
+          if (r.meDone) return;
+          r.meDone = true; clearTimeout(r.meTimer);
+          const pos = r.solved.size;
+          const pts = TYPE_PTS[pos] || 5;
+          r.solved.set(ME, { name: 'Você', pts });
+          award(ME, 'Você', pts);
+          if (round === r) { $('g-me').textContent = '✓ Você acertou em ' + (pos + 1) + 'º! +' + pts; addFeed('Você', pts, pos + 1, true); }
+        };
+        if (Kit.delayMs()) { $('g-me').textContent = '✓ Acertou! Sua posição entra daqui a ' + Kit.delaySec().toLocaleString('pt-BR') + ' s (atraso da live).'; r.meTimer = setTimeout(r.meCommit, Kit.delayMs()); } else r.meCommit();
       };
       lock.addEventListener('click', doGuess);
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') doGuess(); });
@@ -243,9 +249,9 @@ window.GeoQuiz = (function () {
         b.addEventListener('click', () => {
           if (!round.open || round.mine != null) return;
           round.mine = i;
-          round.answers.set(ME, { name: 'Você', v: i });
+          round.answers.set(ME, { name: 'Você', v: i, at: Date.now() + Kit.delayMs() }); // conta com o atraso da live
           round.order.push(ME);
-          $('g-me').textContent = '🔒 Você respondeu (' + round.order.length + 'º a responder). Aparece na revelação.';
+          $('g-me').textContent = '🔒 Você respondeu. Aparece na revelação.';
         });
         return b;
       }));
@@ -279,13 +285,14 @@ window.GeoQuiz = (function () {
     if (round.answers.has(msg.user)) return;
     const m = String(msg.text).trim().match(/^#?([1-4])$/);
     if (!m) return;
-    round.answers.set(msg.user, { name: msg.name, v: Number(m[1]) - 1 });
+    round.answers.set(msg.user, { name: msg.name, v: Number(m[1]) - 1, at: Date.now() });
     round.order.push(msg.user);
     $('g-info').textContent = 'Chat: ' + round.answers.size + (round.answers.size === 1 ? ' resposta' : ' respostas');
   }
 
   function reveal() {
     if (!round.open) return;
+    if (round.meCommit) round.meCommit(); // acerto do streamer que ainda esperava o atraso
     round.open = false;
     clearInterval(timer);
     $('g-timer').textContent = '';
@@ -302,6 +309,7 @@ window.GeoQuiz = (function () {
     } else {
       const counts = [0, 0, 0, 0];
       round.answers.forEach((a, u) => { if (u !== ME) counts[a.v]++; });
+      round.order.sort((a, b) => round.answers.get(a).at - round.answers.get(b).at);
       let rank = 0, myPts = 0, myRank = 0;
       round.order.forEach((u) => {
         const a = round.answers.get(u);

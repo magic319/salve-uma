@@ -284,3 +284,93 @@ window.FATOS_FUTEBOL = [
   [2024,"Vini Jr. é eleito o melhor do mundo pela FIFA."],
   [2024,"A Argentina ganha a Copa América nos Estados Unidos."]
 ];
+
+// Perguntas difíceis (aparecem no nível "Difícil" e no "Misturado")
+window.JOGADORES_DIFICEIS = [
+  ["Leônidas da Silva", ["Leonidas", "Leônidas", "Diamante Negro"], ["Jogou no Flamengo e no São Paulo nos anos 30 e 40.", "Ajudou a popularizar a bicicleta no Brasil.", "Foi o artilheiro da Copa de 1938.", "Dá nome a uma marca de chocolate até hoje.", "Apelido: Diamante Negro."]],
+  ["Arthur Friedenreich", ["Friedenreich", "El Tigre"], ["Filho de pai alemão e mãe brasileira.", "Jogou no Paulistano.", "Fez o gol do título sul-americano de 1919.", "É considerado o primeiro grande ídolo do futebol brasileiro.", "Apelido: El Tigre."]],
+  ["Nilton Santos", ["Nilton"], ["Jogou a carreira toda em um só clube.", "Bicampeão do mundo em 1958 e 1962.", "Lateral-esquerdo que gostava de atacar.", "Apelido: A Enciclopédia do Futebol.", "O estádio do Botafogo tem o nome dele."]],
+  ["Tostão",[],["Parou de jogar cedo por causa de um problema na retina.", "Depois virou médico e colunista de futebol.", "Foi tricampeão do mundo em 1970.", "Fez dupla com Pelé no ataque do tri.", "Ídolo do Cruzeiro."]],
+  ["Ademir da Guia", ["Ademir"], ["É filho de Domingos da Guia, outro craque.", "Jogou a Copa de 1974.", "Era famoso pela calma e pela classe com a bola.", "Apelido: O Divino.", "Maior ídolo da história do Palmeiras."]],
+  ["Zizinho",[],["Era o ídolo de infância do Pelé.", "Jogou no Flamengo e no Bangu.", "Foi eleito o melhor jogador da Copa de 1950.", "Apelido: Mestre Ziza.", "Meia da Seleção do Maracanaço."]],
+  ["Djalma Santos",[],["Ídolo da Portuguesa e do Palmeiras.", "Jogou quatro Copas do Mundo.", "Foi bicampeão do mundo em 1958 e 1962.", "Lateral-direito.", "Parceiro de Nilton Santos nas laterais da Seleção."]],
+  ["Júnior", ["Junior", "Leovegildo", "Capacete"], ["Jogou no Torino e no Pescara, na Itália.", "Gravou a música \"Voa, Canarinho\" em 1982.", "Foi campeão mundial de clubes em 1981.", "Lateral e depois meia, ídolo do Flamengo.", "Apelido: Capacete."]],
+  ["Careca",[],["Começou no Guarani.", "Foi campeão brasileiro pelo São Paulo em 1986.", "Fez cinco gols na Copa de 1986.", "Jogou no Napoli ao lado de Maradona.", "Centroavante da Seleção nos anos 80."]],
+  ["Dida",[],["Foi revelado pelo Vitória.", "Jogou no Cruzeiro e no Corinthians.", "Defendeu três pênaltis na final da Champions de 2003.", "Goleiro do Milan.", "Goleiro campeão do mundo em 2002, reserva de Marcos."]],
+  ["Lúcio", ["Lucio"], ["Jogou no Bayer Leverkusen e no Bayern.", "Ganhou a tríplice coroa com a Inter de Milão em 2010.", "Foi capitão da Seleção na Copa de 2010.", "Zagueiro que adorava avançar com a bola.", "Titular da zaga do penta."]],
+  ["Gilberto Silva", ["Gilberto"], ["Começou no América Mineiro.", "Brilhou no Atlético Mineiro.", "Jogou no Arsenal campeão invicto de 2003/04.", "Volante.", "Titular no meio-campo do penta."]],
+  ["Denílson", ["Denilson"], ["Foi revelado pelo São Paulo.", "Foi para o Betis, da Espanha, na transferência mais cara do mundo em 1998.", "Era famoso pelas pedaladas.", "Foi campeão do mundo em 2002.", "Virou comentarista de TV."]],
+  ["Juninho Paulista", ["Juninho"], ["Começou no Ituano.", "Brilhou no São Paulo de Telê Santana.", "Virou ídolo do Middlesbrough, na Inglaterra.", "Foi campeão do mundo em 2002.", "Meia baixinho e habilidoso."]],
+  ["Ferenc Puskás", ["Puskas"], ["Nasceu em Budapeste.", "Foi vice-campeão do mundo em 1954.", "Fez quatro gols numa final de Copa dos Campeões da Europa.", "Brilhou no Real Madrid.", "O prêmio de gol mais bonito da FIFA leva o nome dele."]],
+  ["Lev Yashin", ["Yashin", "Iashin"], ["Jogou a carreira toda no Dínamo de Moscou.", "Vestia sempre preto.", "Apelido: Aranha Negra.", "É o único goleiro que ganhou a Bola de Ouro.", "O prêmio de melhor goleiro da Copa leva o nome dele."]],
+  ["Gerd Müller", ["Gerd Muller"], ["Jogou no Bayern por 15 temporadas.", "Fez 40 gols numa só temporada do Campeonato Alemão.", "Fez o gol do título na final da Copa de 1974.", "Fez 14 gols em Copas do Mundo.", "Apelido: Der Bomber."]],
+  ["Michel Platini", ["Platini"], ["Brilhou na Juventus.", "Fez 9 gols na Euro de 1984.", "Ganhou três Bolas de Ouro seguidas, de 1983 a 1985.", "Depois foi presidente da UEFA.", "Camisa 10 da França."]],
+  ["Marco van Basten", ["Van Basten"], ["Revelado pelo Ajax.", "Fez um gol de voleio na final da Euro de 1988.", "Ganhou três Bolas de Ouro.", "Parou de jogar cedo por lesão no tornozelo.", "Centroavante holandês do Milan."]],
+  ["Roberto Baggio", ["Baggio"], ["Usava rabo de cavalo e é budista.", "Ganhou a Bola de Ouro de 1993.", "Jogou na Fiorentina, Juventus, Milan e Inter.", "Perdeu o último pênalti da final da Copa de 1994.", "Camisa 10 da Itália, o \"Divino Rabo de Cavalo\"."]],
+  ["Hristo Stoichkov", ["Stoichkov"], ["Nasceu na Bulgária.", "Jogou no \"Dream Team\" do Barcelona de Cruyff.", "Foi um dos artilheiros da Copa de 1994.", "Ganhou a Bola de Ouro de 1994.", "Maior jogador da história da Bulgária."]],
+  ["Davor Šuker", ["Suker", "Davor Suker"], ["Jogou no Sevilla e no Real Madrid.", "Era canhoto.", "Foi o artilheiro da Copa de 1998.", "Levou a seleção do país ao 3º lugar em 1998.", "Atacante croata."]],
+  ["Oleg Salenko", ["Salenko"], ["Atacante russo.", "Jogou no Valencia, da Espanha.", "Fez 6 gols na Copa de 1994, mesmo com a seleção dele caindo na primeira fase.", "Tem o recorde de 5 gols num só jogo de Copa do Mundo.", "Fez os 5 gols contra Camarões."]],
+  ["Ryan Giggs", ["Giggs"], ["Nasceu em Cardiff, no País de Gales.", "Jogou a carreira toda em um só clube.", "É o jogador com mais títulos da Premier League.", "Ponta-esquerda.", "Lenda do Manchester United."]],
+  ["Andriy Shevchenko", ["Shevchenko", "Sheva"], ["Começou no Dínamo de Kiev.", "Jogou no Chelsea.", "Ganhou a Bola de Ouro de 2004.", "Ídolo do Milan.", "Maior jogador da história da Ucrânia."]],
+  ["Pavel Nedvěd", ["Nedved", "Pavel Nedved"], ["Nasceu na antiga Tchecoslováquia.", "Jogou na Lazio.", "Ganhou a Bola de Ouro de 2003.", "Ficou na Juventus mesmo depois do rebaixamento de 2006.", "Meia tcheco de cabelo comprido loiro."]],
+  ["Fabio Cannavaro", ["Cannavaro"], ["Nasceu em Nápoles.", "Jogou no Parma, Inter, Juventus e Real Madrid.", "Foi o capitão da Itália campeã do mundo em 2006.", "Ganhou a Bola de Ouro de 2006.", "Zagueiro baixinho para a posição."]],
+  ["Michael Owen", ["Owen"], ["Fez um golaço contra a Argentina na Copa de 1998, aos 18 anos.", "Jogou no Real Madrid e no Manchester United.", "Ganhou a Bola de Ouro de 2001.", "Revelado pelo Liverpool.", "Atacante inglês muito rápido."]],
+  ["Lothar Matthäus", ["Matthaus", "Lothar Matthaus"], ["Jogou na Inter de Milão e no Bayern.", "Jogou cinco Copas do Mundo.", "Foi o capitão da Alemanha campeã de 1990.", "Foi o primeiro eleito melhor do mundo pela FIFA, em 1991.", "Meio-campista alemão."]]
+];
+
+// Perguntas difíceis (aparecem no nível "Difícil" e no "Misturado")
+window.TIMES_DIFICEIS = [
+  ["Bangu", ["Bangu AC"], ["Foi fundado em 1904 por funcionários ingleses de uma fábrica de tecidos.", "Foi campeão carioca em 1933 e 1966.", "Zizinho jogou lá.", "Foi vice-campeão brasileiro em 1985.", "Clube da zona oeste do Rio."]],
+  ["Portuguesa", ["Lusa", "Portuguesa de Desportos"], ["Foi fundada pela colônia portuguesa de São Paulo.", "Foi vice-campeã brasileira em 1996.", "Djalma Santos foi ídolo lá.", "O estádio é o Canindé.", "Apelido: Lusa."]],
+  ["Paysandu", ["Papao"], ["Fica em Belém.", "Ganhou do Boca Juniors na Bombonera na Libertadores de 2003.", "Ganhou a Copa dos Campeões de 2002.", "Faz o clássico Re-Pa.", "Apelido: Papão da Curuzu."]],
+  ["Remo", ["Clube do Remo"], ["Fica em Belém.", "Faz o clássico Re-Pa.", "Joga de azul-marinho.", "O mascote é um leão.", "Apelido: Leão Azul."]],
+  ["Náutico", ["Nautico", "Timbu"], ["Fica em Recife.", "Foi hexacampeão pernambucano de 1963 a 1968.", "O estádio é os Aflitos.", "Joga de vermelho e branco.", "Apelido: Timbu."]],
+  ["Santa Cruz", ["Santinha"], ["Fica em Recife.", "Revelou Rivaldo.", "O estádio é o Arruda.", "Joga de preto, branco e vermelho.", "Apelido: Cobra Coral."]],
+  ["Juventude", ["Ju"], ["Fica em Caxias do Sul.", "Foi fundado por imigrantes italianos.", "Ganhou a Copa do Brasil de 1999.", "Joga de verde e branco.", "Apelido: Papo."]],
+  ["Criciúma", ["Criciuma"], ["Fica em Santa Catarina.", "Ganhou a Copa do Brasil de 1991 com Felipão.", "Joga de amarelo, preto e branco.", "O estádio é o Heriberto Hülse.", "Apelido: Tigre."]],
+  ["Figueirense", ["Figueira"], ["Fica em Florianópolis.", "Foi vice da Copa do Brasil em 2007.", "Joga de preto e branco.", "O estádio é o Orlando Scarpelli.", "Apelido: Furacão do Estreito."]],
+  ["Leicester City", ["Leicester"], ["O estádio é o King Power.", "Tinha 5 mil para 1 nas casas de aposta antes de ser campeão.", "Ganhou o Campeonato Inglês de 2015/16.", "Jamie Vardy foi o artilheiro do título.", "Apelido: Foxes."]],
+  ["Nottingham Forest", ["Nottingham", "Forest"], ["O estádio é o City Ground.", "Teve Brian Clough como técnico.", "Ganhou a Copa dos Campeões em 1979 e 1980.", "É bicampeão europeu, mais que muitos gigantes.", "Joga de vermelho, no centro da Inglaterra."]],
+  ["Aston Villa", ["Villa"], ["Fica em Birmingham.", "O estádio é o Villa Park.", "Ganhou a Copa dos Campeões de 1982.", "Joga de vinho e azul-claro.", "Apelido: Villans."]],
+  ["Steaua Bucareste", ["Steaua", "FCSB"], ["Era o clube do exército da Romênia.", "Ganhou a Copa dos Campeões de 1986.", "Foi o primeiro do Leste Europeu campeão europeu.", "Fica em Bucareste.", "Joga de vermelho e azul."]],
+  ["Estrela Vermelha", ["Crvena Zvezda", "Red Star"], ["Fica em Belgrado.", "Ganhou a Copa dos Campeões e o Mundial em 1991.", "Joga de vermelho e branco.", "O estádio é conhecido como Marakana.", "Maior clube da Sérvia."]],
+  ["Olimpia", ["Olimpia Paraguai"], ["Fica em Assunção.", "Ganhou a Libertadores em 1979, 1990 e 2002.", "Joga de branco com faixa preta.", "Apelido: Decano.", "Maior clube do Paraguai."]],
+  ["Once Caldas", ["Once"], ["Fica em Manizales, na Colômbia.", "Ganhou a Libertadores de 2004 sem ser favorito.", "Ganhou do Boca na final, nos pênaltis.", "Joga de branco.", "Clube colombiano campeão da América."]],
+  ["LDU", ["LDU Quito", "Liga de Quito"], ["Fica em Quito, a quase 3 mil metros de altitude.", "Ganhou a Libertadores de 2008.", "Venceu a final contra o Fluminense, no Maracanã, nos pênaltis.", "Joga de branco.", "Clube equatoriano campeão da América."]],
+  ["Vélez Sarsfield", ["Velez", "Velez Sarsfield"], ["Fica em Buenos Aires.", "Ganhou a Libertadores de 1994 contra o São Paulo.", "Ganhou o Mundial de 1994 contra o Milan.", "O estádio é o José Amalfitani.", "Apelido: Fortín."]],
+  ["Nacional", ["Nacional de Montevideu", "Club Nacional"], ["Fica em Montevidéu.", "Ganhou a Libertadores em 1971, 1980 e 1988.", "Joga de branco, azul e vermelho.", "Grande rival do Peñarol.", "Apelido: Tricolor uruguaio."]]
+];
+
+// Perguntas difíceis (aparecem no nível "Difícil" e no "Misturado")
+window.FATOS_FUTEBOL_DIFICEIS = [
+  [1863,"É criada a Football Association, na Inglaterra, com as primeiras regras oficiais do futebol."],
+  [1872,"O primeiro jogo entre seleções: Escócia e Inglaterra empatam por 0 a 0."],
+  [1894,"Charles Miller volta da Inglaterra trazendo bolas e as regras do futebol para o Brasil."],
+  [1914,"A seleção brasileira faz o primeiro jogo, contra o Exeter City, da Inglaterra."],
+  [1916,"É disputado o primeiro Campeonato Sul-Americano, a atual Copa América."],
+  [1933,"O futebol brasileiro passa a ser profissional."],
+  [1938,"Leônidas da Silva é o artilheiro da Copa da França."],
+  [1955,"Começa a primeira Copa dos Campeões da Europa, a atual Champions League."],
+  [1959,"O Bahia ganha a primeira Taça Brasil, o primeiro campeonato nacional."],
+  [1960,"O Peñarol ganha a primeira Libertadores."],
+  [1965,"Eusébio ganha a Bola de Ouro."],
+  [1966,"A taça da Copa é roubada em Londres e encontrada por um cachorro chamado Pickles."],
+  [1969,"A \"Guerra do Futebol\" entre El Salvador e Honduras, depois de jogos das Eliminatórias."],
+  [1970,"Os cartões amarelo e vermelho são usados pela primeira vez numa Copa."],
+  [1977,"Pelé faz o jogo de despedida, entre New York Cosmos e Santos."],
+  [1983,"A taça Jules Rimet, do tri, é roubada da sede da CBF e nunca mais é encontrada."],
+  [1985,"A tragédia de Heysel, na final da Copa dos Campeões entre Liverpool e Juventus."],
+  [1989,"A tragédia de Hillsborough, num jogo do Liverpool na Copa da Inglaterra."],
+  [1990,"Roger Milla, de Camarões, comemora os gols dançando na bandeirinha de escanteio."],
+  [1991,"A China recebe a primeira Copa do Mundo feminina."],
+  [1992,"É criada a Premier League, na Inglaterra."],
+  [1993,"O Olympique de Marseille ganha a Champions."],
+  [1994,"Oleg Salenko faz 5 gols num jogo de Copa, contra Camarões."],
+  [1996,"A Nigéria ganha o ouro olímpico do futebol em Atlanta."],
+  [1998,"Ronaldo passa mal horas antes da final da Copa contra a França."],
+  [2003,"Dida defende três pênaltis na final da Champions entre Milan e Juventus."],
+  [2008,"A LDU ganha do Fluminense a final da Libertadores, no Maracanã."],
+  [2010,"A Copa da África do Sul tem a bola Jabulani e as vuvuzelas."],
+  [2015,"Dirigentes da FIFA são presos num hotel em Zurique, num escândalo de corrupção."],
+  [2019,"O Liverpool vira contra o Barcelona por 4 a 0 em Anfield, na semifinal da Champions."]
+];

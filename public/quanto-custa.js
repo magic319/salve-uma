@@ -114,7 +114,7 @@
       el('p', { class: 'p-call', text: 'Chat, quanto custa? Mandem o número!' })
     );
     $('k-info').textContent = '0 palpites';
-    clock = countdown(cfg.time, (s) => { $('k-timer').textContent = s + ' s'; }, reveal);
+    clock = countdown(cfg.time, (s, w) => { $('k-timer').textContent = Kit.timerText(s, w); }, reveal);
     const btn = $('k-next');
     btn.hidden = false;
     btn.textContent = 'Encerrar e ver o preço';
