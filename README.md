@@ -5,8 +5,17 @@ Site de jogos para o streamer jogar com o chat da live (Kick). A página inicial
 | Página | Jogo |
 |---|---|
 | `/salve-uma` | Salve Uma (abaixo) |
+| `/qual-e-a-musica` | Qual é a música? — trecho com a capa escondida; o chat digita o nome (com tolerância a erro) ou, no modo fácil, responde de 1 a 4 |
+| `/que-ano-e` | Que ano é? — o chat digita o ano da música; pontua quem chegar mais perto |
+| `/voce-conhece-seu-chat` | Você conhece seu chat? — dilemas de "você prefere"; o streamer trava em segredo o que acha que o chat vai escolher (`public/data/dilemas.js`) |
+| `/pesquisa-do-chat` | Pesquisa do chat — pergunta aberta, o chat responde e sai o top 5; o streamer palpita antes (`public/data/pesquisas.js`) |
+| `/verdade-ou-mentira` | Verdade ou mentira — fatos curiosos, streamer x maioria do chat (`public/data/fatos.js`) |
+| `/onde-e-isso` | Onde é isso? — foto de um lugar, o chat digita o país (`public/data/fotos.js`, gerado por `scripts/fetch-fotos.js` a partir do Wikimedia Commons) |
+| `/bandeiras` | Bandeiras — o chat digita o país da bandeira (`public/flags/`, baixadas por `scripts/fetch-flags.js`) |
+| `/capitais` | Capitais — o chat digita a capital (`public/data/paises.js`) |
+| `/quanto-custa` | Quanto custa? — chutes de preço com ano de referência, streamer x mediana do chat (`public/data/precos.js`) |
 
-Os outros jogos aparecem na página inicial como "Em breve" e são liberados só com o chat conectado.
+Os jogos com o chat só abrem com o chat conectado; os que ainda não existem aparecem como "Em breve". Os pontos dos viewers somam no **placar da live** (`public/kit.js`), guardado no navegador do streamer até ele zerar. Peças compartilhadas pelos jogos (barra do chat, trechos do Deezer, placar) ficam em `public/kit.js`.
 
 # Salve Uma
 

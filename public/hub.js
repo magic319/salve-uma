@@ -14,19 +14,19 @@
   const CATEGORIES = [
     { key: 'musica', name: 'Música', icon: '🎵', games: [
       { name: 'Salve Uma', desc: 'Um ano por rodada: salve uma música, as outras vão embora. O chat vota pelo número.', href: '/salve-uma', live: false },
-      { name: 'Qual é a música?', desc: 'Toca um trechinho e o chat tenta acertar a música.', live: true },
-      { name: 'Que ano é?', desc: 'Toca a música e o chat chuta o ano. Ganha quem chegar mais perto.', live: true }
+      { name: 'Qual é a música?', desc: 'Toca um trechinho e o chat tenta acertar a música.', href: '/qual-e-a-musica', live: true },
+      { name: 'Que ano é?', desc: 'Toca a música e o chat chuta o ano. Ganha quem chegar mais perto.', href: '/que-ano-e', live: true }
     ] },
     { key: 'geral', name: 'Geral', icon: '💬', games: [
-      { name: 'Você conhece seu chat?', desc: 'Dilemas de "você prefere". Você tenta adivinhar o que o chat vai escolher.', live: true },
-      { name: 'Verdade ou mentira', desc: 'Um fato curioso por vez. O chat vota: verdade ou mentira?', live: true },
-      { name: 'Quanto custa?', desc: 'Aparece um produto e o chat chuta o preço.', live: true },
-      { name: 'Pesquisa do chat', desc: 'Uma pergunta, o chat responde e sai o top 5. Você adivinha antes.', live: true }
+      { name: 'Você conhece seu chat?', desc: 'Dilemas de "você prefere". Você tenta adivinhar o que o chat vai escolher.', href: '/voce-conhece-seu-chat', live: true },
+      { name: 'Verdade ou mentira', desc: 'Um fato curioso por vez. Você e o chat votam: verdade ou mentira? Quem acerta mais?', href: '/verdade-ou-mentira', live: true },
+      { name: 'Quanto custa?', desc: 'Aparece um item e você e o chat chutam o preço. Quem chegar mais perto ganha.', href: '/quanto-custa', live: true },
+      { name: 'Pesquisa do chat', desc: 'Uma pergunta, o chat responde e sai o top 5. Você adivinha antes.', href: '/pesquisa-do-chat', live: true }
     ] },
     { key: 'geografia', name: 'Geografia', icon: '🌎', games: [
       { name: 'Onde é isso?', desc: 'Aparece a foto de um lugar e o chat tenta adivinhar o país.', live: true },
-      { name: 'Bandeiras', desc: 'Aparece a bandeira e o chat diz de que país é.', live: true },
-      { name: 'Capitais', desc: 'Aparece o país e o chat digita a capital.', live: true }
+      { name: 'Bandeiras', desc: 'Aparece a bandeira e o chat diz de que país é.', href: '/bandeiras', live: true },
+      { name: 'Capitais', desc: 'Aparece o país e o chat digita a capital.', href: '/capitais', live: true }
     ] },
     { key: 'futebol', name: 'Futebol', icon: '⚽', games: [
       { name: 'Quem é o jogador?', desc: 'As dicas vão aparecendo e o chat tenta acertar o jogador.', live: true },
@@ -105,5 +105,6 @@
   const saved = Live.saved();
   $('hub-channel').value = saved.channel;
   renderCats();
+  if (window.Kit) Kit.placarPanel($('placar'));
   if (saved.on && saved.channel) start(saved.channel);
 })();

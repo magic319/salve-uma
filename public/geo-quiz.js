@@ -1,0 +1,319 @@
+/*
+ * Conteudinho — jogos de geografia com o chat:
+ *   'bandeira'  Bandeiras      aparece a bandeira, chat digita o país
+ *   'capital'   Capitais       aparece o país, chat digita a capital
+ *   'foto'      Onde é isso?   aparece uma foto (Wikimedia Commons), chat digita o país
+ * Modo "digitando" (padrão): várias tentativas, com tolerância a erro de digitação; pontos pela ordem
+ * de quem acerta (15, 12, 10, depois 5). Modo "4 opções": chat manda 1 a 4, vale a primeira resposta,
+ * 10 pontos + bônus 5/3/2 para os primeiros. O streamer trava o palpite em segredo e vale 10.
+ */
+window.GeoQuiz = (function () {
+  const { $, el, shuffle, liveBar, Placar, placarPanel, seg, setting, norm, lev, answerVariants } = Kit;
+  const CONT = window.CONTINENTES;
+  const TYPE_PTS = [15, 12, 10];
+  const BONUS = [5, 3, 2];
+  const TITLES = { bandeira: 'De que país é essa bandeira?', capital: 'Qual é a capital?', foto: 'Em que país é isso?' };
+  const mask = (t) => t.replace(/[\p{L}\p{N}]/gu, '_');
+  const flagUrl = (p) => '/flags/' + p.code + '.png';
+
+  let mode, cfg, items = [], idx = 0, round = null, timer = null, scores = {}, me = 0, history = [], ownersOf, usedPhotos;
+
+  const view = (name) => ['setup', 'play', 'final'].forEach((v) => { $(v).hidden = v !== name; });
+  function onLiveChange(on) {
+    if (!on && !$('play').hidden) return;
+    if (on) { if ($('play').hidden && $('final').hidden) view('setup'); } else view('none');
+  }
+
+  // ---------- respostas ----------
+  const field = () => (mode === 'capital' ? 'capital' : 'name');
+  const variantsOf = (p) => (mode === 'capital' ? answerVariants(p.capital, p.capAlt) : answerVariants(p.name, p.alt, p.en.replace(/^the /, '')));
+  const answerOf = (p) => (mode === 'capital' ? p.capital : p.name);
+  // nome exato de qual(is) país(es)? Assim "Austria" não vale para Austrália e "Coreia do Norte" não vale para a do Sul.
+  function buildOwners() {
+    ownersOf = new Map();
+    PAISES.forEach((p) => { if (!p[field()]) return; variantsOf(p).forEach((v) => { if (!ownersOf.has(v)) ownersOf.set(v, new Set()); ownersOf.get(v).add(p.code); }); });
+  }
+  const FILL = /^(acho que (e |eh )?|eu acho que (e )?|e (o |a )?|eh (o |a )?|sera (que e )?|capital (e |de )?)/;
+  function isRight(text, p, variants) {
+    let g = norm(text);
+    for (let i = 0; i < 2; i++) g = g.replace(FILL, '');
+    if (!g) return false;
+    const owners = ownersOf.get(g) || ownersOf.get(g.replace(/^(o|a|os|as)\s+/, ''));
+    if (owners) return owners.has(p.code);
+    return variants.some((v) => {
+      // tolerância curta: até 6 letras tem que ser exato; 7 a 12, uma letra; 13 ou mais, duas
+      const tol = v.length <= 6 ? 0 : v.length <= 12 ? 1 : 2;
+      return tol && Math.abs(g.length - v.length) <= tol && lev(g, v) <= tol;
+    });
+  }
+
+  // ---------- lista de países ----------
+  function photosByCountry() {
+    const m = {};
+    (window.FOTOS || []).forEach((f) => { (m[f[0]] || (m[f[0]] = [])).push(f); });
+    return m;
+  }
+  function poolFor(region, level) {
+    const photos = mode === 'foto' ? photosByCountry() : null;
+    return PAISES.filter((p) => (region === 'all' || p.cont === region) && (level === 'all' || p.famous) &&
+      (mode !== 'capital' || p.capital) && (mode !== 'foto' || photos[p.code]));
+  }
+  function renderLevels() {
+    const region = setting('gq-region', 'all');
+    const items = [['famous', 'Mais conhecidos', poolFor(region, 'famous').length < 6], ['all', 'Todos os países']];
+    if (items[0][2] && setting('gq-level', 'famous') === 'famous') Kit.save('conteudinho:gq-level', 'all');
+    seg('opt-level', items.map(([v, t, off]) => [v, t + ' (' + poolFor(region, v).length + ')', off]), 'gq-level', 'famous');
+  }
+
+  function startGame() {
+    cfg = {
+      style: setting('gq-style', 'digitar'), region: setting('gq-region', 'all'), level: setting('gq-level', 'famous'),
+      rounds: Number(setting('gq-rounds', 10)), time: Number(setting(mode === 'foto' ? 'gq-time-foto' : 'gq-time', mode === 'foto' ? 30 : 20))
+    };
+    const pool = poolFor(cfg.region, cfg.level);
+    if (pool.length < 4) return;
+    items = shuffle(pool.slice()).slice(0, cfg.rounds);
+    usedPhotos = new Set();
+    idx = 0; scores = {}; me = 0; history = [];
+    buildOwners();
+    view('play');
+    startRound();
+  }
+
+  function pickPhoto(p) {
+    const all = photosByCountry()[p.code] || [];
+    const fresh = all.filter((f) => !usedPhotos.has(f[1]));
+    const f = shuffle((fresh.length ? fresh : all).slice())[0];
+    if (f) usedPhotos.add(f[1]);
+    return f;
+  }
+
+  function distractors(p) {
+    const others = PAISES.filter((x) => x.code !== p.code && x[field()] && !variantsOf(x).some((v) => variantsOf(p).includes(v)));
+    const near = shuffle(others.filter((x) => x.cont === p.cont && (!p.famous || x.famous || Math.random() < 0.3)));
+    const pick = near.slice(0, 3);
+    return pick.length === 3 ? pick : pick.concat(shuffle(others.filter((x) => !pick.includes(x))).slice(0, 3 - pick.length));
+  }
+
+  function startRound() {
+    clearInterval(timer);
+    const p = items[idx];
+    const typing = cfg.style === 'digitar';
+    round = { p, open: true, endsAt: Date.now() + cfg.time * 1000, mine: null, answers: new Map(), order: [], solved: new Map(), variants: variantsOf(p) };
+    if (typing) round.hintAt = Date.now() + cfg.time * 500;
+    else { round.options = shuffle([p, ...distractors(p)]); round.correct = round.options.indexOf(p); }
+    $('g-progress').textContent = 'Rodada ' + (idx + 1) + ' de ' + items.length;
+    $('g-fill').style.width = (idx / items.length * 100) + '%';
+    renderStage();
+    const ask = [document.createTextNode(TITLES[mode])];
+    if (mode === 'capital') ask.splice(0, 1, document.createTextNode(p.name + ': qual é a capital?'));
+    if (typing) ask.push(el('span', { class: 'q-mask', text: mask(answerOf(p)) }), el('small', { class: 'q-hint', text: 'Dica na metade do tempo' }));
+    $('g-ask').replaceChildren(...ask);
+    renderAnswers(typing);
+    $('g-me').textContent = typing ? 'Seu palpite: digite e trave (fica escondido).' : 'Seu palpite: clique numa opção (fica escondido).';
+    $('g-info').textContent = typing ? 'Ninguém acertou ainda.' : 'Chat: 0 respostas';
+    $('g-next').textContent = 'Revelar agora';
+    $('g-skip').hidden = mode !== 'foto';
+    // chat de teste
+    Live.simulator(typing
+      ? () => {
+        const r = Math.random();
+        if (r < 0.2) return ['kkkk', 'sei la', 'essa é fácil', 'nunca vi'][Math.floor(Math.random() * 4)];
+        if (r < 0.55) return answerOf(shuffle(PAISES.filter((x) => x[field()] && x.cont === p.cont))[0]);
+        const t = answerOf(p).toLowerCase();
+        return Math.random() < 0.6 ? t : t.slice(0, -1);
+      }
+      : () => (Math.random() < 0.15 ? 'kkkk' : String(Math.random() < 0.5 ? round.correct + 1 : 1 + Math.floor(Math.random() * 4))));
+    tick();
+    timer = setInterval(tick, 250);
+    // deixa a próxima imagem carregando
+    const nx = items[idx + 1];
+    if (nx && mode !== 'foto') new Image().src = flagUrl(nx);
+  }
+
+  function renderStage() {
+    const p = round.p;
+    const st = $('g-stage');
+    st.className = 'g-stage g-' + mode;
+    $('g-credit').replaceChildren();
+    if (mode === 'foto') {
+      const f = round.photo = pickPhoto(p);
+      const img = el('img', { src: f[1], alt: 'Foto de um lugar. Em que país é?', referrerpolicy: 'no-referrer' });
+      img.addEventListener('error', () => { if (round.p === p && round.open) skipPhoto(); });
+      st.replaceChildren(img);
+      $('g-credit').textContent = 'Foto: Wikimedia Commons (o crédito completo aparece na revelação)';
+    } else {
+      st.replaceChildren(el('img', { src: flagUrl(p), alt: mode === 'bandeira' ? 'Bandeira de um país' : 'Bandeira de ' + p.name, class: 'g-flag' }));
+    }
+  }
+  // foto ruim (ou que não carregou): troca por outra de outro país, sem gastar a rodada
+  function skipPhoto() {
+    if (!round || !round.open || mode !== 'foto') return;
+    const used = new Set(items.map((x) => x.code));
+    const pool = poolFor(cfg.region, cfg.level).filter((x) => !used.has(x.code));
+    const alt = shuffle((pool.length ? pool : poolFor(cfg.region, cfg.level)).slice())[0];
+    items[idx] = alt;
+    startRound();
+  }
+
+  function tick() {
+    const left = Math.max(0, Math.ceil((round.endsAt - Date.now()) / 1000));
+    $('g-timer').textContent = round.open ? left + ' s' : '';
+    if (round.open && round.hintAt && Date.now() >= round.hintAt) {
+      round.hintAt = 0;
+      const h = $('g-ask').querySelector('.q-hint');
+      const first = answerOf(round.p).charAt(0).toUpperCase();
+      if (h) { h.textContent = 'Dica: ' + (mode === 'capital' ? 'começa com ' + first : 'fica na ' + (CONT[round.p.cont] === 'Américas' ? 'América' : CONT[round.p.cont]) + ' e começa com ' + first); h.classList.add('on'); }
+    }
+    if (round.open && left <= 0) reveal();
+  }
+
+  function renderAnswers(typing) {
+    const box = $('g-options');
+    if (typing) {
+      box.className = 'q-year';
+      const input = el('input', { type: 'password', placeholder: 'Seu palpite (fica escondido)', class: 'live-input', id: 'g-mine', autocomplete: 'off', 'aria-label': 'Seu palpite' });
+      const lock = el('button', { type: 'button', class: 'btn', text: 'Travar palpite' });
+      const doLock = () => {
+        const v = input.value.trim();
+        if (!round.open || round.mine != null || !v) { input.focus(); return; }
+        round.mine = v; input.disabled = true; lock.disabled = true;
+        $('g-me').textContent = '🔒 Palpite travado';
+      };
+      lock.addEventListener('click', doLock);
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') doLock(); });
+      box.replaceChildren(el('div', { class: 'q-year-form' }, [input, lock]), el('ol', { class: 'q-close q-feed', id: 'g-feed' }));
+    } else {
+      box.className = 'q-options';
+      box.replaceChildren(...round.options.map((x, i) => {
+        const b = el('button', { type: 'button', class: 'q-opt', 'data-i': String(i) }, [
+          el('span', { class: 'q-num', text: String(i + 1) }),
+          el('span', { class: 'q-txt' }, [el('strong', { text: answerOf(x) })]),
+          el('span', { class: 'q-bar' }, [el('span')]),
+          el('span', { class: 'q-pct' })
+        ]);
+        b.addEventListener('click', () => {
+          if (!round.open || round.mine != null) return;
+          round.mine = i;
+          $('g-me').textContent = '🔒 Palpite travado';
+        });
+        return b;
+      }));
+    }
+  }
+
+  // ---------- chat ----------
+  function award(user, name, pts) {
+    const s = scores[user] || (scores[user] = { name, pts: 0, hits: 0 });
+    s.pts += pts; s.hits += 1; s.name = name;
+    Placar.add(user, name, pts);
+  }
+  function onChat(msg) {
+    if (!round || !round.open || !msg.user) return;
+    if (cfg.style === 'digitar') {
+      if (round.solved.has(msg.user) || !isRight(msg.text, round.p, round.variants)) return;
+      const pts = TYPE_PTS[round.solved.size] || 5;
+      round.solved.set(msg.user, { name: msg.name, pts });
+      award(msg.user, msg.name, pts);
+      const n = round.solved.size;
+      $('g-info').textContent = n + (n === 1 ? ' pessoa acertou' : ' pessoas acertaram');
+      if (n <= 8) $('g-feed').append(el('li', {}, [el('span', { text: (n === 1 ? '🥇 ' : n === 2 ? '🥈 ' : n === 3 ? '🥉 ' : '✓ ') + msg.name }), el('span', { class: 'q-close-v', text: '+' + pts })]));
+      return;
+    }
+    if (round.answers.has(msg.user)) return;
+    const m = String(msg.text).trim().match(/^#?([1-4])$/);
+    if (!m) return;
+    round.answers.set(msg.user, { name: msg.name, v: Number(m[1]) - 1 });
+    round.order.push(msg.user);
+    $('g-info').textContent = 'Chat: ' + round.answers.size + (round.answers.size === 1 ? ' resposta' : ' respostas');
+  }
+
+  function reveal() {
+    if (!round.open) return;
+    round.open = false;
+    clearInterval(timer);
+    $('g-timer').textContent = '';
+    $('g-skip').hidden = true;
+    const p = round.p;
+    let hit, chatN;
+    if (cfg.style === 'digitar') {
+      hit = round.mine != null && isRight(round.mine, p, round.variants);
+      chatN = round.solved.size;
+      $('g-info').textContent = chatN ? chatN + (chatN === 1 ? ' pessoa do chat acertou.' : ' pessoas do chat acertaram.') : 'Ninguém do chat acertou.';
+      const inp = $('g-mine'); if (inp) inp.disabled = true;
+    } else {
+      const counts = [0, 0, 0, 0];
+      round.answers.forEach((a) => counts[a.v]++);
+      let rank = 0;
+      round.order.forEach((u) => { const a = round.answers.get(u); if (a.v === round.correct) { award(u, a.name, 10 + (BONUS[rank] || 0)); rank++; } });
+      const total = round.answers.size;
+      $('g-options').querySelectorAll('.q-opt').forEach((b, i) => {
+        const pct = total ? Math.round(counts[i] / total * 100) : 0;
+        b.classList.add('done');
+        b.classList.toggle('right', i === round.correct);
+        b.classList.toggle('mine', i === round.mine);
+        b.querySelector('.q-bar span').style.width = pct + '%';
+        b.querySelector('.q-pct').textContent = pct + '%';
+      });
+      hit = round.mine === round.correct;
+      chatN = counts[round.correct];
+      $('g-info').textContent = total ? chatN + ' de ' + total + ' do chat acertaram.' : 'Ninguém do chat respondeu.';
+    }
+    if (hit) me++;
+    const mineTxt = round.mine == null ? 'Você não chutou.' : hit ? '✓ Você acertou! +10' : '✗ Você errou' + (cfg.style === 'digitar' ? ' (' + round.mine + ').' : '.');
+    $('g-me').textContent = mineTxt;
+    $('g-ask').replaceChildren(
+      el('span', { class: 'q-song', text: answerOf(p) }),
+      el('small', { text: mode === 'capital' ? 'Capital: ' + p.name : CONT[p.cont] + (mode === 'foto' ? '' : p.capital ? ' · capital: ' + p.capital : '') })
+    );
+    if (mode === 'foto' && round.photo) {
+      const f = round.photo;
+      $('g-stage').append(el('img', { src: flagUrl(p), alt: 'Bandeira de ' + p.name, class: 'g-badge' }));
+      $('g-credit').replaceChildren(document.createTextNode('Foto: ' + f[2] + (f[3] ? ' · ' + f[3] : '') + ' · '), el('a', { href: f[4], target: '_blank', rel: 'noopener', text: 'ver no Wikimedia Commons' }));
+    }
+    history.push({ p, hit, chatN, mine: round.mine != null });
+    $('g-next').textContent = idx === items.length - 1 ? 'Ver resultado →' : 'Próxima →';
+  }
+
+  function next() {
+    if (round && round.open) return reveal();
+    if (idx < items.length - 1) { idx++; startRound(); window.scrollTo(0, 0); } else finish();
+  }
+
+  function finish() {
+    clearInterval(timer);
+    Live.simulator(null);
+    const list = Object.values(scores).sort((a, b) => b.pts - a.pts || b.hits - a.hits);
+    const best = list[0];
+    const chatRounds = history.filter((h) => h.chatN > 0).length;
+    $('f-title').textContent = me > chatRounds ? 'Você ganhou do chat! 🏆' : me < chatRounds ? 'O chat ganhou de você! 💬' : 'Empate! 🤝';
+    $('f-lede').textContent = 'Você acertou ' + me + ' de ' + items.length + '. O chat acertou ' + chatRounds + ' (rodadas em que alguém acertou).' +
+      (best ? ' Melhor do chat: ' + best.name + ', com ' + best.pts + ' pontos.' : '');
+    $('f-list').replaceChildren(...history.map((h) => el('li', { class: 'c-hist' }, [
+      el('span', { class: 'sum-year', text: h.hit ? '✓' : '✗' }),
+      el('span', { class: 'sum-song' }, [document.createTextNode(mode === 'capital' ? h.p.capital + ' (' + h.p.name + ')' : h.p.name), el('small', { text: 'chat: ' + (h.chatN ? h.chatN + (h.chatN === 1 ? ' acertou' : ' acertaram') : 'ninguém acertou') })])
+    ])));
+    view('final');
+    window.scrollTo(0, 0);
+  }
+
+  function start(m) {
+    mode = m;
+    seg('opt-style', [['digitar', 'Digitando'], ['opcoes', '4 opções (fácil)']], 'gq-style', 'digitar');
+    seg('opt-region', [['all', 'Mundo todo']].concat(Object.entries(CONT)), 'gq-region', 'all', renderLevels);
+    renderLevels();
+    seg('opt-rounds', [10, 15, 20].map((n) => [n, String(n)]), 'gq-rounds', 10);
+    if (mode === 'foto') seg('opt-time', [20, 30, 45].map((n) => [n, n + ' s']), 'gq-time-foto', 30);
+    else seg('opt-time', [15, 20, 30].map((n) => [n, n + ' s']), 'gq-time', 20);
+    $('start').addEventListener('click', startGame);
+    $('g-next').addEventListener('click', next);
+    $('g-skip').addEventListener('click', skipPhoto);
+    $('f-again').addEventListener('click', () => view('setup'));
+    placarPanel($('placar'));
+    view('none');
+    liveBar($('livebar'), onChat, onLiveChange);
+    window.__geo = { isRight: (t, code) => { const p = PAISES.find((x) => x.code === code); return isRight(t, p, variantsOf(p)); }, build: buildOwners };
+  }
+
+  return { start };
+})();

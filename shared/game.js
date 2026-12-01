@@ -206,7 +206,7 @@
 1998|b|popbr|Cidade Negra|Realidade Virtual
 1999|b|rocknac|Los Hermanos|Anna Júlia
 1999|b|rocknac|Raimundos|Mulher de Fases
-1999|b|pag|Solweto|Farol das Estrelas
+1999|b|pag|Soweto|Farol das Estrelas
 1999|b|rocknac|Charlie Brown Jr.|Zóio de Lula
 1999|b|pag|Os Morenos|Mina de Fé
 1999|b|rocknac|Barão Vermelho|Por Você
