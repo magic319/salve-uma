@@ -10,7 +10,7 @@ Site de jogos para o streamer jogar com o chat da live (Kick). A página inicial
 | `/voce-conhece-seu-chat` | Você conhece seu chat? — dilemas de "você prefere"; o streamer trava em segredo o que acha que o chat vai escolher (`public/data/dilemas.js`) |
 | `/pesquisa-do-chat` | Pesquisa do chat — pergunta aberta, o chat responde e sai o top 5; o streamer palpita antes (`public/data/pesquisas.js`) |
 | `/verdade-ou-mentira` | Verdade ou mentira — fatos curiosos, streamer x maioria do chat (`public/data/fatos.js`) |
-| `/onde-e-isso` | Onde é isso? — foto de um lugar, o chat digita o país (`public/data/fotos.js`, gerado por `scripts/fetch-fotos.js` a partir do Wikimedia Commons) |
+| `/onde-e-isso` | Onde é isso? — imagem de rua do Mapillary (dá para girar e andar), o chat digita o país (`public/data/ruas.js`, gerado por `scripts/fetch-ruas.js`; precisa de `MAPILLARY_TOKEN` no servidor) |
 | `/bandeiras` | Bandeiras — o chat digita o país da bandeira (`public/flags/`, baixadas por `scripts/fetch-flags.js`) |
 | `/capitais` | Capitais — o chat digita a capital (`public/data/paises.js`) |
 | `/quem-e-o-jogador` | Quem é o jogador? — 5 dicas, uma de cada vez; menos dicas, mais pontos (`public/data/futebol.js`) |

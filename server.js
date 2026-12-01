@@ -3,6 +3,9 @@ const fs = require('fs');
 const express = require('express');
 const Game = require('./shared/game');
 
+// .env local (no Railway as variáveis vêm do painel)
+try { process.loadEnvFile(path.join(__dirname, '.env')); } catch { /* sem .env */ }
+
 const PORT = process.env.PORT || 3000;
 const app = express();
 app.set('trust proxy', 1); // Railway fica atrás de um proxy
@@ -244,6 +247,12 @@ app.get('/api/kick/connection', async (req, res) => {
   } catch (e) {
     res.status(502).json({ error: 'Não deu para pegar a chave do chat da Kick: ' + e.message });
   }
+});
+
+// Chave pública (client token) do Mapillary para o visualizador de ruas do "Onde é isso?"
+app.get('/api/config', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ mapillaryToken: process.env.MAPILLARY_TOKEN || null });
 });
 
 app.get('/health', (req, res) => res.json({ ok: true, store: store.kind }));

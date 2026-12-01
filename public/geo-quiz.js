@@ -2,7 +2,7 @@
  * Conteudinho — jogos de geografia com o chat:
  *   'bandeira'  Bandeiras      aparece a bandeira, chat digita o país
  *   'capital'   Capitais       aparece o país, chat digita a capital
- *   'foto'      Onde é isso?   aparece uma foto (Wikimedia Commons), chat digita o país
+ *   'foto'      Onde é isso?   imagem de rua do Mapillary (dá para girar e andar), chat digita o país
  * Modo "digitando" (padrão): várias tentativas, com tolerância a erro de digitação; pontos pela ordem
  * de quem acerta (15, 12, 10, depois 5). Modo "4 opções": chat manda 1 a 4, vale a primeira resposta,
  * 10 pontos + bônus 5/3/2 para os primeiros. O streamer joga junto, com a mesma regra e a mesma
@@ -18,7 +18,7 @@ window.GeoQuiz = (function () {
   const mask = (t) => t.replace(/[\p{L}\p{N}]/gu, '_');
   const flagUrl = (p) => '/flags/' + p.code + '.png';
 
-  let mode, cfg, items = [], idx = 0, round = null, timer = null, scores = {}, me = { pts: 0, hits: 0 }, history = [], ownersOf, usedPhotos;
+  let mode, cfg, items = [], idx = 0, round = null, timer = null, scores = {}, me = { pts: 0, hits: 0 }, history = [], ownersOf, usedPhotos, viewerReady = null, failStreak = 0;
 
   const view = (name) => ['setup', 'play', 'final'].forEach((v) => { $(v).hidden = v !== name; });
   function onLiveChange(on) {
@@ -52,7 +52,8 @@ window.GeoQuiz = (function () {
   // ---------- lista de países ----------
   function photosByCountry() {
     const m = {};
-    (window.FOTOS || []).forEach((f) => { (m[f[0]] || (m[f[0]] = [])).push(f); });
+    // só panoramas 360°, que giram livremente
+    (window.RUAS || []).forEach((f) => { if (f[2]) (m[f[0]] || (m[f[0]] = [])).push(f); });
     return m;
   }
   function poolFor(region, level) {
@@ -60,16 +61,26 @@ window.GeoQuiz = (function () {
     return PAISES.filter((p) => (region === 'all' || p.cont === region) && (level === 'all' || p.famous) &&
       (mode !== 'capital' || p.capital) && (mode !== 'foto' || photos[p.code]));
   }
+  // "Mais conhecidos / Todos" (Bandeiras e Capitais); o "Onde é isso?" usa todos os países com imagem
   function renderLevels() {
+    if (!$('opt-level')) return;
     const region = setting('gq-region', 'all');
     const items = [['famous', 'Mais conhecidos', poolFor(region, 'famous').length < 6], ['all', 'Todos os países']];
     if (items[0][2] && setting('gq-level', 'famous') === 'famous') Kit.save('conteudinho:gq-level', 'all');
     seg('opt-level', items.map(([v, t, off]) => [v, t + ' (' + poolFor(region, v).length + ')', off]), 'gq-level', 'famous');
   }
 
+  // região sem países suficientes (no "Onde é isso?", sem imagens) fica desativada
+  function renderRegions() {
+    const regions = Object.entries(CONT).map(([k, t]) => [k, t, poolFor(k, 'all').length < 4]);
+    if (regions.some(([k, , off]) => off && k === setting('gq-region', 'all'))) Kit.save('conteudinho:gq-region', 'all');
+    seg('opt-region', [['all', 'Mundo todo']].concat(regions), 'gq-region', 'all', renderLevels);
+    renderLevels();
+  }
+
   function startGame() {
     cfg = {
-      style: setting('gq-style', 'digitar'), region: setting('gq-region', 'all'), level: setting('gq-level', 'famous'),
+      style: setting('gq-style', 'digitar'), region: setting('gq-region', 'all'), level: $('opt-level') ? setting('gq-level', 'famous') : 'all',
       rounds: Number(setting('gq-rounds', 10)), time: Number(setting(mode === 'foto' ? 'gq-time-foto' : 'gq-time', mode === 'foto' ? 30 : 20))
     };
     let pool = poolFor(cfg.region, cfg.level);
@@ -141,15 +152,35 @@ window.GeoQuiz = (function () {
     $('g-credit').replaceChildren();
     if (mode === 'foto') {
       const f = round.photo = pickPhoto(p);
-      const img = el('img', { src: f[1], alt: 'Foto de um lugar. Em que país é?', referrerpolicy: 'no-referrer' });
-      img.addEventListener('error', () => { if (round.p === p && round.open) skipPhoto(); });
-      st.replaceChildren(img);
-      $('g-credit').textContent = 'Foto: Wikimedia Commons (o crédito completo aparece na revelação)';
+      st.querySelectorAll('.g-badge').forEach((n) => n.remove());
+      $('g-credit').textContent = 'Imagem de rua: Mapillary · arraste para olhar em volta e use as setas para andar';
+      streetViewer()
+        .then((v) => v.moveTo(f[1]))
+        .then(() => { failStreak = 0; })
+        .catch((err) => {
+          if (round.p !== p || !round.open) return;
+          if (err && err.message === 'sem chave') { st.replaceChildren(el('p', { class: 'g-nokey', text: 'O visualizador de ruas não está configurado (falta a chave do Mapillary no servidor).' })); return; }
+          // imagem que sumiu do Mapillary: troca de país sozinho (sem entrar em loop)
+          if (++failStreak <= 5) skipPhoto();
+          else $('g-credit').textContent = 'Não deu para carregar as imagens de rua agora. Tente "Pular" ou recarregue a página.';
+        });
     } else {
       st.replaceChildren(el('img', { src: flagUrl(p), alt: mode === 'bandeira' ? 'Bandeira de um país' : 'Bandeira de ' + p.name, class: 'g-flag' }));
     }
   }
-  // foto ruim (ou que não carregou): troca por outra de outro país, sem gastar a rodada
+  // visualizador do Mapillary: criado uma vez e reaproveitado entre as rodadas
+  function streetViewer() {
+    if (viewerReady) return viewerReady;
+    viewerReady = fetch('/api/config').then((r) => r.json()).then((conf) => {
+      if (!conf.mapillaryToken || !window.mapillary) throw new Error('sem chave');
+      const box = el('div', { class: 'g-street' });
+      $('g-stage').replaceChildren(box);
+      return new mapillary.Viewer({ accessToken: conf.mapillaryToken, container: box, component: { cover: false, bearing: false } });
+    });
+    viewerReady.catch(() => { viewerReady = null; });
+    return viewerReady;
+  }
+  // imagem ruim (ou que não carregou): troca por outra de outro país, sem gastar a rodada
   function skipPhoto() {
     if (!round || !round.open || mode !== 'foto') return;
     const used = new Set(items.map((x) => x.code));
@@ -295,7 +326,7 @@ window.GeoQuiz = (function () {
     if (mode === 'foto' && round.photo) {
       const f = round.photo;
       $('g-stage').append(el('img', { src: flagUrl(p), alt: 'Bandeira de ' + p.name, class: 'g-badge' }));
-      $('g-credit').replaceChildren(document.createTextNode('Foto: ' + f[2] + (f[3] ? ' · ' + f[3] : '') + ' · '), el('a', { href: f[4], target: '_blank', rel: 'noopener', text: 'ver no Wikimedia Commons' }));
+      $('g-credit').replaceChildren(document.createTextNode('Imagem: Mapillary (CC BY-SA 4.0) · '), el('a', { href: 'https://www.mapillary.com/app/?pKey=' + f[1] + '&focus=photo', target: '_blank', rel: 'noopener', text: 'ver no mapa' }));
     }
     history.push({ p, hit, chatN });
     $('g-next').textContent = idx === items.length - 1 ? 'Ver resultado →' : 'Próxima →';
@@ -317,11 +348,7 @@ window.GeoQuiz = (function () {
   function start(m) {
     mode = m;
     seg('opt-style', [['digitar', 'Digitando'], ['opcoes', '4 opções (fácil)']], 'gq-style', 'digitar');
-    // região sem países suficientes (no "Onde é isso?", sem fotos ainda) fica desativada
-    const regions = Object.entries(CONT).map(([k, t]) => [k, t, poolFor(k, 'all').length < 4]);
-    if (regions.some(([k, , off]) => off && k === setting('gq-region', 'all'))) Kit.save('conteudinho:gq-region', 'all');
-    seg('opt-region', [['all', 'Mundo todo']].concat(regions), 'gq-region', 'all', renderLevels);
-    renderLevels();
+    renderRegions();
     seg('opt-rounds', [10, 15, 20].map((n) => [n, String(n)]), 'gq-rounds', 10);
     if (mode === 'foto') seg('opt-time', [20, 30, 45].map((n) => [n, n + ' s']), 'gq-time-foto', 30);
     else seg('opt-time', [15, 20, 30].map((n) => [n, n + ' s']), 'gq-time', 20);
