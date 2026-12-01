@@ -239,5 +239,26 @@
     return { stop() { done = true; clearInterval(t); } };
   }
 
-  window.Kit = { $, el, load, save, norm, shuffle, coverUrl, player, volumeControl, liveBar, Placar, placarPanel, answerVariants, matchAnswer, lev, setting, seg, countdown };
+  // ranking final de uma partida: o chat (scores = {user: {name, pts, hits}}) com o streamer (me = {pts, hits})
+  // no meio. Em empate de pontos o streamer fica na frente.
+  function rankingFinal(titleEl, ledeEl, listEl, scores, me, rounds, extra) {
+    const chat = Object.values(scores).sort((a, b) => b.pts - a.pts || b.hits - a.hits);
+    const best = chat[0];
+    const list = chat.concat([{ name: 'Você', pts: me.pts, hits: me.hits, me: true }])
+      .sort((a, b) => b.pts - a.pts || (b.me ? 1 : 0) - (a.me ? 1 : 0) || b.hits - a.hits);
+    const pos = list.findIndex((p) => p.me) + 1;
+    titleEl.textContent = pos === 1 ? '🏆 Você ganhou do chat!' : '🏆 ' + list[0].name + ' ganhou';
+    ledeEl.textContent = 'Você fez ' + me.pts + (me.pts === 1 ? ' ponto' : ' pontos') + ' em ' + rounds + ' rodadas e ficou em ' + pos + 'º lugar' +
+      (best && pos === 1 ? (me.pts === best.pts ? ', empatado com ' + best.name + '.' : '. O melhor do chat fez ' + best.pts + '.') : '.') + (extra ? ' ' + extra : '');
+    const shown = list.slice(0, 10);
+    if (pos > 10) shown.push(list[pos - 1]);
+    listEl.replaceChildren(...shown.map((p) => el('li', { class: p.me ? 'me' : '' }, [
+      el('span', { class: 'sum-year', text: list.indexOf(p) === 0 ? '👑' : String(list.indexOf(p) + 1) }),
+      el('span', { class: 'sum-song', text: p.me ? 'Você (streamer)' : p.name }),
+      el('span', { class: 'sum-tag', text: p.pts + ' pts · ' + p.hits + (p.hits === 1 ? ' acerto' : ' acertos') })
+    ])));
+    return pos;
+  }
+
+  window.Kit = { $, el, load, save, norm, shuffle, coverUrl, player, volumeControl, liveBar, Placar, placarPanel, answerVariants, matchAnswer, lev, setting, seg, countdown, rankingFinal };
 })();

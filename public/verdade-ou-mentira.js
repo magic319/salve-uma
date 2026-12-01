@@ -3,13 +3,14 @@
  * 1) aparece um fato; o streamer trava em segredo se acha verdade ou mentira;
  * 2) o chat vota (v/m, verdade/mentira ou 1/2; vale o último voto) até o tempo acabar;
  * 3) revela a resposta com a explicação. A "resposta do chat" é a da maioria.
- * Quem do chat acertou ganha 3 pontos no placar da live. No fim: streamer x chat.
+ * Quem acertou ganha 3 pontos, inclusive o streamer, que joga junto. No fim: ranking com o streamer
+ * no meio do chat, e o placar "você x maioria do chat".
  */
 (function () {
   const { $, el, shuffle, liveBar, Placar, placarPanel, seg, setting, countdown, norm } = Kit;
   const TEMAS = window.FATO_TEMAS;
   const LABEL = { 1: 'Verdade', 2: 'Mentira' };
-  let cfg, list = [], idx = 0, round = null, clock = null, me = 0, chat = 0, history = [];
+  let cfg, list = [], idx = 0, round = null, clock = null, me = 0, chat = 0, history = [], scores = {}, mePts = { pts: 0, hits: 0 };
 
   const view = (name) => ['setup', 'play', 'final'].forEach((v) => { $(v).hidden = v !== name; });
   function onLiveChange(on) {
@@ -21,7 +22,7 @@
     cfg = { tema: setting('vm-tema', 'all'), rounds: Number(setting('vm-rounds', 10)), time: Number(setting('vm-time', 20)) };
     const pool = FATOS.filter((f) => cfg.tema === 'all' || f[0] === cfg.tema);
     list = shuffle(pool.slice()).slice(0, cfg.rounds);
-    idx = 0; me = 0; chat = 0; history = [];
+    idx = 0; me = 0; chat = 0; history = []; scores = {}; mePts = { pts: 0, hits: 0 };
     view('play');
     startRound();
   }
@@ -94,7 +95,7 @@
     const majority = c[1] === c[2] ? 0 : c[1] > c[2] ? 1 : 2; // 0 = empate
     const meHit = round.guess === round.answer;
     const chatHit = majority === round.answer;
-    if (meHit) me++;
+    if (meHit) { me++; mePts.pts += 3; mePts.hits++; }
     if (chatHit) chat++;
     [1, 2].forEach((n) => {
       const pct = total ? Math.round(c[n] / total * 100) : 0;
@@ -106,8 +107,14 @@
       k.querySelector('.q-pct').textContent = pct + '%';
     });
     let hitters = 0;
-    round.votes.forEach((x, user) => { if (x.v === round.answer) { hitters++; Placar.add(user, x.name, 3); } });
-    $('v-guess').replaceChildren(el('p', { class: 'c-locked ' + (meHit ? 'ok' : 'nok'), text: (meHit ? '✓ Você acertou! ' : '✗ Você errou. ') + 'É ' + LABEL[round.answer].toLowerCase() + '.' }));
+    round.votes.forEach((x, user) => {
+      if (x.v !== round.answer) return;
+      hitters++;
+      Placar.add(user, x.name, 3);
+      const s = scores[user] || (scores[user] = { name: x.name, pts: 0, hits: 0 });
+      s.pts += 3; s.hits++; s.name = x.name;
+    });
+    $('v-guess').replaceChildren(el('p', { class: 'c-locked ' + (meHit ? 'ok' : 'nok'), text: (meHit ? '✓ Você acertou! +3 · ' : '✗ Você errou. ') + 'É ' + LABEL[round.answer].toLowerCase() + '.' }));
     $('v-why').textContent = round.why;
     $('v-why').hidden = false;
     const chatTxt = !total ? 'Ninguém do chat votou.'
@@ -129,12 +136,8 @@
 
   function finish() {
     Live.simulator(null);
-    $('f-title').textContent = me > chat ? 'Você ganhou do chat! 🏆' : me < chat ? 'O chat ganhou de você! 💬' : 'Empate! 🤝';
-    $('f-lede').textContent = 'Você acertou ' + me + ' de ' + list.length + '. A maioria do chat acertou ' + chat + ' de ' + list.length + '.';
-    $('f-list').replaceChildren(...history.map((h) => el('li', { class: 'c-hist' }, [
-      el('span', { class: 'sum-year', text: h.meHit ? '✓' : '✗' }),
-      el('span', { class: 'sum-song' }, [document.createTextNode(h.text), el('small', { text: LABEL[h.answer] + ' · chat: ' + (!h.total ? 'ninguém votou' : h.chatHit ? 'acertou' : 'errou') })])
-    ])));
+    Kit.rankingFinal($('f-title'), $('f-lede'), $('f-list'), scores, mePts, list.length,
+      'Você contra a maioria do chat: ' + me + ' x ' + chat + (me > chat ? ', ganhou!' : me < chat ? ', o chat ganhou.' : ', empate.'));
     view('final');
     window.scrollTo(0, 0);
   }

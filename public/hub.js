@@ -24,14 +24,14 @@
       { name: 'Pesquisa do chat', desc: 'Uma pergunta, o chat responde e sai o top 5. Você adivinha antes.', href: '/pesquisa-do-chat', live: true }
     ] },
     { key: 'geografia', name: 'Geografia', icon: '🌎', games: [
-      { name: 'Onde é isso?', desc: 'Aparece a foto de um lugar e o chat tenta adivinhar o país.', live: true },
+      { name: 'Onde é isso?', desc: 'Aparece a foto de um lugar e o chat tenta adivinhar o país.', href: '/onde-e-isso', live: true },
       { name: 'Bandeiras', desc: 'Aparece a bandeira e o chat diz de que país é.', href: '/bandeiras', live: true },
       { name: 'Capitais', desc: 'Aparece o país e o chat digita a capital.', href: '/capitais', live: true }
     ] },
     { key: 'futebol', name: 'Futebol', icon: '⚽', games: [
-      { name: 'Quem é o jogador?', desc: 'As dicas vão aparecendo e o chat tenta acertar o jogador.', live: true },
-      { name: 'Que ano foi?', desc: 'Um fato do futebol e o chat chuta o ano.', live: true },
-      { name: 'Qual é o time?', desc: 'Dicas sobre o clube e o chat digita o time.', live: true }
+      { name: 'Quem é o jogador?', desc: 'As dicas vão aparecendo e o chat tenta acertar o jogador.', href: '/quem-e-o-jogador', live: true },
+      { name: 'Que ano foi?', desc: 'Um fato do futebol e o chat chuta o ano.', href: '/que-ano-foi', live: true },
+      { name: 'Qual é o time?', desc: 'Dicas sobre o clube e o chat digita o time.', href: '/qual-e-o-time', live: true }
     ] }
   ];
 

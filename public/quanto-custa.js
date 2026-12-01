@@ -4,14 +4,15 @@
  * 2) o chat manda números ("4500", "4.500", "4,5 mil", "R$ 4500"; vale o último) até o tempo acabar;
  * 3) revela o preço. Pontos pela distância: até 2% = 10, 10% = 8, 25% = 5, 50% = 3, 100% = 1.
  * O "chute do chat" é a mediana dos palpites; quem chegar mais perto do preço ganha a rodada.
- * Cada pessoa do chat leva os próprios pontos para o placar, e a mais perto ganha +5.
+ * Cada pessoa leva os próprios pontos, e a mais perto ganha +5 — o streamer joga junto, com a mesma
+ * regra, e no fim aparece no ranking com o chat.
  */
 (function () {
   const { $, el, shuffle, liveBar, Placar, placarPanel, seg, setting, countdown } = Kit;
   const STEPS = [[0.02, 10], [0.1, 8], [0.25, 5], [0.5, 3], [1, 1]];
   const SCALE = { '': 1, 'milhões': 1e6, 'bilhões': 1e9 };
-  const CUR_NAME = { 'R$': 'reais', 'US$': 'dólares', '€': 'euros', BTC: 'bitcoins' };
-  let cfg, list = [], idx = 0, round = null, clock = null, total = 0, wins = 0, losses = 0, history = [];
+  const CUR_NAME = { 'R$': 'reais', 'US$': 'dólares', '€': 'euros', '£': 'libras', BTC: 'bitcoins' };
+  let cfg, list = [], idx = 0, round = null, clock = null, total = 0, wins = 0, losses = 0, history = [], scores = {}, me = { pts: 0, hits: 0 };
 
   const view = (name) => ['setup', 'play', 'final'].forEach((v) => { $(v).hidden = v !== name; });
   function onLiveChange(on) {
@@ -23,7 +24,7 @@
   // Lê um palpite escrito do jeito brasileiro (ou não) e devolve na escala do item.
   function parseValue(text, scale) {
     let t = String(text).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-    t = t.replace(/r\$|us\$|u\$s|\$|€|reais|real|dolares|dolar|euros|euro|bitcoins|bitcoin|btc/g, '').replace(/\s+/g, '');
+    t = t.replace(/r\$|us\$|u\$s|\$|€|£|reais|real|dolares|dolar|euros|euro|libras|libra|bitcoins|bitcoin|btc/g, '').replace(/\s+/g, '');
     const m = t.match(/^(\d[\d.,]*)(k|milhoes|milhao|mil|mi|mm|bilhoes|bilhao|bi)?$/);
     if (!m) return null;
     let s = m[1];
@@ -58,7 +59,7 @@
   function startGame() {
     cfg = { rounds: Number(setting('qc-rounds', 8)), time: Number(setting('qc-time', 30)) };
     list = shuffle(PRECOS.slice()).slice(0, cfg.rounds);
-    idx = 0; total = 0; wins = 0; losses = 0; history = [];
+    idx = 0; total = 0; wins = 0; losses = 0; history = []; scores = {}; me = { pts: 0, hits: 0 };
     view('play');
     startRound();
   }
@@ -136,16 +137,24 @@
     const { item, mine } = round;
     const v = item.v;
     const all = [...round.guesses.values()];
-    const myPts = ptsOf(mine, v);
-    total += myPts;
+    let myPts = ptsOf(mine, v);
     const med = all.length ? median(all.map((x) => x.g)) : null;
     let result = 'tie';
     if (med == null || errOf(mine, v) < errOf(med, v)) result = 'win';
     else if (errOf(mine, v) > errOf(med, v)) result = 'lose';
     if (result === 'win') wins++; else if (result === 'lose') losses++;
-    // pontos do chat no placar; o mais perto ganha +5
-    const ranked = all.slice().sort((a, b) => errOf(a.g, v) - errOf(b.g, v));
-    ranked.forEach((x, i) => { const p = ptsOf(x.g, v) + (i === 0 ? 5 : 0); if (p) Placar.add(x.user, x.name, p); });
+    // pontos de cada um; o mais perto de todos (streamer incluído; em empate, quem chutou antes) ganha +5
+    const ranked = all.concat([{ me: true, name: 'Você', g: mine }]).sort((a, b) => errOf(a.g, v) - errOf(b.g, v) || (a.me ? -1 : b.me ? 1 : 0));
+    ranked.forEach((x, i) => {
+      const p = ptsOf(x.g, v) + (i === 0 ? 5 : 0);
+      if (x.me) { myPts = p; if (p) { me.pts += p; me.hits++; } return; }
+      if (!p) return;
+      Placar.add(x.user, x.name, p);
+      const s = scores[x.user] || (scores[x.user] = { name: x.name, pts: 0, hits: 0 });
+      s.pts += p; s.hits++; s.name = x.name;
+    });
+    total += myPts;
+    const closest = ranked[0].me;
 
     $('k-answer').textContent = money(v, item);
     $('k-answer').hidden = false;
@@ -155,9 +164,9 @@
       el('span', { class: 'p-count', text: errTxt(g, v) }),
       el('span', { class: 'p-mark', text: extra })
     ]);
-    const rows = [row('Você', mine, '+' + myPts, result === 'win' ? 'hit' : '')];
+    const rows = [row('Você' + (closest ? ' · 1º, o mais perto!' : ''), mine, '+' + myPts, result === 'win' ? 'hit' : '')];
     if (med != null) rows.push(row('Chat (mediana de ' + all.length + ')', med, '', result === 'lose' ? 'hit' : ''));
-    ranked.slice(0, 3).forEach((x, i) => rows.push(row((i + 1) + 'º ' + x.name, x.g, '+' + (ptsOf(x.g, v) + (i === 0 ? 5 : 0)), 'k-viewer')));
+    ranked.filter((x) => !x.me).slice(0, 3).forEach((x) => { const i = ranked.indexOf(x); rows.push(row((i + 1) + 'º ' + x.name, x.g, '+' + (ptsOf(x.g, v) + (i === 0 ? 5 : 0)), 'k-viewer')); });
     $('k-body').replaceChildren(
       el('p', { class: 'c-locked ' + (result === 'lose' ? 'nok' : 'ok'), text: med == null ? 'Ninguém do chat chutou.' : result === 'win' ? '✓ Você chegou mais perto que o chat!' : result === 'lose' ? '✗ O chat chegou mais perto.' : 'Empate com o chat!' }),
       el('ol', { class: 'p-top k-top' }, rows)
@@ -178,15 +187,8 @@
 
   function finish() {
     Live.simulator(null);
-    $('f-title').textContent = wins > losses ? 'Você ganhou do chat! 🏆' : wins < losses ? 'O chat ganhou de você! 💬' : 'Empate! 🤝';
-    $('f-lede').textContent = 'Você chegou mais perto em ' + wins + ' e o chat em ' + losses + ' de ' + list.length + ' itens. Você fez ' + total + ' de ' + list.length * 10 + ' pontos.';
-    $('f-list').replaceChildren(...history.map((h) => el('li', { class: 'c-hist' }, [
-      el('span', { class: 'sum-year', text: '+' + h.pts }),
-      el('span', { class: 'sum-song' }, [
-        document.createTextNode(h.item.q + ': ' + money(h.item.v, h.item)),
-        el('small', { text: 'Você: ' + money(h.mine, h.item) + (h.med != null ? ' · chat: ' + money(h.med, h.item) : '') })
-      ])
-    ])));
+    Kit.rankingFinal($('f-title'), $('f-lede'), $('f-list'), scores, me, list.length,
+      'Contra a mediana do chat, você chegou mais perto em ' + wins + ' e o chat em ' + losses + '.');
     view('final');
     window.scrollTo(0, 0);
   }

@@ -6,8 +6,11 @@
  * objeto, interior, museu, retrato etc. (pelo título e pelas categorias da foto).
  * O Commons limita pedidos (HTTP 429): o script vai devagar, espera o tempo que o servidor pedir e
  * guarda o resultado de cada país num cache (pasta temporária), então dá para rodar de novo e ele
- * continua de onde parou. Para começar do zero: node scripts/fetch-fotos.js 12 --novo
- * Uso: node scripts/fetch-fotos.js [máximo por país, padrão 12] [--novo]
+ * continua de onde parou. Também reaproveita as fotos que já estão em public/data/fotos.js.
+ *   node scripts/fetch-fotos.js              continua baixando os países que faltam
+ *   node scripts/fetch-fotos.js --so-cache   só gera o fotos.js com o que já foi baixado
+ *   node scripts/fetch-fotos.js 12 --novo    começa do zero
+ * Uso: node scripts/fetch-fotos.js [máximo por país, padrão 12] [--novo] [--so-cache]
  */
 const fs = require('fs');
 const path = require('path');
@@ -25,7 +28,18 @@ const PAISES = ctx.window.PAISES;
 // países em que a categoria geral quase não tem fotos soltas
 const EXTRA = { gb: ['Quality images of England', 'Quality images of Scotland', 'Quality images of Wales'] };
 const CACHE = path.join(os.tmpdir(), 'conteudinho-fotos-cache.json');
+const SO_CACHE = process.argv.includes('--so-cache');
 const cache = process.argv.includes('--novo') ? {} : (() => { try { return JSON.parse(fs.readFileSync(CACHE, 'utf8')); } catch { return {}; } })();
+// o que já está publicado em fotos.js conta como baixado (o cache da pasta temporária pode sumir)
+if (!process.argv.includes('--novo')) {
+  try {
+    const c = { window: {} };
+    vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'public', 'data', 'fotos.js'), 'utf8'), c);
+    const by = {};
+    (c.window.FOTOS || []).forEach((f) => { (by[f[0]] || (by[f[0]] = [])).push(f); });
+    Object.entries(by).forEach(([code, list]) => { if (!cache[code] || cache[code].length < list.length) cache[code] = list; });
+  } catch { /* ainda não existe */ }
+}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let lastCall = 0;
@@ -112,6 +126,7 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.fl
   const report = [];
   for (const p of PAISES) {
     if (cache[p.code]) { out.push(...cache[p.code]); report.push(p.code + ':' + cache[p.code].length); continue; }
+    if (SO_CACHE) continue;
     try { await country(p); } catch (e) { report.push(p.code + ':0'); console.log(p.code, 'falhou:', e.message); }
   }
   async function country(p) {

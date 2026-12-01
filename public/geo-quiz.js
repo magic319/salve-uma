@@ -5,7 +5,8 @@
  *   'foto'      Onde é isso?   aparece uma foto (Wikimedia Commons), chat digita o país
  * Modo "digitando" (padrão): várias tentativas, com tolerância a erro de digitação; pontos pela ordem
  * de quem acerta (15, 12, 10, depois 5). Modo "4 opções": chat manda 1 a 4, vale a primeira resposta,
- * 10 pontos + bônus 5/3/2 para os primeiros. O streamer trava o palpite em segredo e vale 10.
+ * 10 pontos + bônus 5/3/2 para os primeiros. O streamer joga junto, com a mesma regra e a mesma
+ * pontuação do chat (entra na ordem de quem acertou), e aparece no ranking final como "Você".
  */
 window.GeoQuiz = (function () {
   const { $, el, shuffle, liveBar, Placar, placarPanel, seg, setting, norm, lev, answerVariants } = Kit;
@@ -13,10 +14,11 @@ window.GeoQuiz = (function () {
   const TYPE_PTS = [15, 12, 10];
   const BONUS = [5, 3, 2];
   const TITLES = { bandeira: 'De que país é essa bandeira?', capital: 'Qual é a capital?', foto: 'Em que país é isso?' };
+  const ME = '__streamer__'; // o streamer na lista de respostas
   const mask = (t) => t.replace(/[\p{L}\p{N}]/gu, '_');
   const flagUrl = (p) => '/flags/' + p.code + '.png';
 
-  let mode, cfg, items = [], idx = 0, round = null, timer = null, scores = {}, me = 0, history = [], ownersOf, usedPhotos;
+  let mode, cfg, items = [], idx = 0, round = null, timer = null, scores = {}, me = { pts: 0, hits: 0 }, history = [], ownersOf, usedPhotos;
 
   const view = (name) => ['setup', 'play', 'final'].forEach((v) => { $(v).hidden = v !== name; });
   function onLiveChange(on) {
@@ -70,11 +72,12 @@ window.GeoQuiz = (function () {
       style: setting('gq-style', 'digitar'), region: setting('gq-region', 'all'), level: setting('gq-level', 'famous'),
       rounds: Number(setting('gq-rounds', 10)), time: Number(setting(mode === 'foto' ? 'gq-time-foto' : 'gq-time', mode === 'foto' ? 30 : 20))
     };
-    const pool = poolFor(cfg.region, cfg.level);
-    if (pool.length < 4) return;
+    let pool = poolFor(cfg.region, cfg.level);
+    if (pool.length < 4) pool = poolFor(cfg.region, 'all');
+    if (pool.length < 4) pool = poolFor('all', 'all');
     items = shuffle(pool.slice()).slice(0, cfg.rounds);
     usedPhotos = new Set();
-    idx = 0; scores = {}; me = 0; history = [];
+    idx = 0; scores = {}; me = { pts: 0, hits: 0 }; history = [];
     buildOwners();
     view('play');
     startRound();
@@ -110,7 +113,7 @@ window.GeoQuiz = (function () {
     if (typing) ask.push(el('span', { class: 'q-mask', text: mask(answerOf(p)) }), el('small', { class: 'q-hint', text: 'Dica na metade do tempo' }));
     $('g-ask').replaceChildren(...ask);
     renderAnswers(typing);
-    $('g-me').textContent = typing ? 'Seu palpite: digite e trave (fica escondido).' : 'Seu palpite: clique numa opção (fica escondido).';
+    $('g-me').textContent = typing ? 'Você joga junto: chute quantas vezes quiser.' : 'Você joga junto: clique numa opção (vale a ordem de quem responde).';
     $('g-info').textContent = typing ? 'Ninguém acertou ainda.' : 'Chat: 0 respostas';
     $('g-next').textContent = 'Revelar agora';
     $('g-skip').hidden = mode !== 'foto';
@@ -172,16 +175,24 @@ window.GeoQuiz = (function () {
     const box = $('g-options');
     if (typing) {
       box.className = 'q-year';
-      const input = el('input', { type: 'password', placeholder: 'Seu palpite (fica escondido)', class: 'live-input', id: 'g-mine', autocomplete: 'off', 'aria-label': 'Seu palpite' });
-      const lock = el('button', { type: 'button', class: 'btn', text: 'Travar palpite' });
-      const doLock = () => {
+      const input = el('input', { type: 'text', placeholder: mode === 'capital' ? 'Seu chute: a capital' : 'Seu chute: o país', class: 'live-input secret', id: 'g-mine', autocomplete: 'off', 'aria-label': 'Seu chute' });
+      const lock = el('button', { type: 'button', class: 'btn', text: 'Chutar' });
+      const doGuess = () => {
         const v = input.value.trim();
-        if (!round.open || round.mine != null || !v) { input.focus(); return; }
-        round.mine = v; input.disabled = true; lock.disabled = true;
-        $('g-me').textContent = '🔒 Palpite travado';
+        if (!round.open || round.solved.has(ME) || !v) { input.focus(); return; }
+        round.tries = (round.tries || 0) + 1;
+        input.value = '';
+        if (!isRight(v, round.p, round.variants)) { $('g-me').textContent = '✗ Errou (chute ' + round.tries + '). Chuta de novo!'; input.focus(); return; }
+        const pos = round.solved.size;
+        const pts = TYPE_PTS[pos] || 5;
+        round.solved.set(ME, { name: 'Você', pts });
+        award(ME, 'Você', pts);
+        input.disabled = true; lock.disabled = true;
+        $('g-me').textContent = '✓ Você acertou em ' + (pos + 1) + 'º! +' + pts;
+        addFeed('Você', pts, pos + 1, true);
       };
-      lock.addEventListener('click', doLock);
-      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') doLock(); });
+      lock.addEventListener('click', doGuess);
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') doGuess(); });
       box.replaceChildren(el('div', { class: 'q-year-form' }, [input, lock]), el('ol', { class: 'q-close q-feed', id: 'g-feed' }));
     } else {
       box.className = 'q-options';
@@ -195,7 +206,9 @@ window.GeoQuiz = (function () {
         b.addEventListener('click', () => {
           if (!round.open || round.mine != null) return;
           round.mine = i;
-          $('g-me').textContent = '🔒 Palpite travado';
+          round.answers.set(ME, { name: 'Você', v: i });
+          round.order.push(ME);
+          $('g-me').textContent = '🔒 Você respondeu (' + round.order.length + 'º a responder). Aparece na revelação.';
         });
         return b;
       }));
@@ -203,7 +216,12 @@ window.GeoQuiz = (function () {
   }
 
   // ---------- chat ----------
+  function addFeed(name, pts, n, mine) {
+    if (n > 8 && !mine) return;
+    $('g-feed').append(el('li', { class: mine ? 'me' : '' }, [el('span', { text: (n === 1 ? '🥇 ' : n === 2 ? '🥈 ' : n === 3 ? '🥉 ' : '✓ ') + name }), el('span', { class: 'q-close-v', text: '+' + pts })]));
+  }
   function award(user, name, pts) {
+    if (user === ME) { me.pts += pts; me.hits += 1; return; }
     const s = scores[user] || (scores[user] = { name, pts: 0, hits: 0 });
     s.pts += pts; s.hits += 1; s.name = name;
     Placar.add(user, name, pts);
@@ -216,8 +234,9 @@ window.GeoQuiz = (function () {
       round.solved.set(msg.user, { name: msg.name, pts });
       award(msg.user, msg.name, pts);
       const n = round.solved.size;
-      $('g-info').textContent = n + (n === 1 ? ' pessoa acertou' : ' pessoas acertaram');
-      if (n <= 8) $('g-feed').append(el('li', {}, [el('span', { text: (n === 1 ? '🥇 ' : n === 2 ? '🥈 ' : n === 3 ? '🥉 ' : '✓ ') + msg.name }), el('span', { class: 'q-close-v', text: '+' + pts })]));
+      const chatN = n - (round.solved.has(ME) ? 1 : 0);
+      $('g-info').textContent = chatN + (chatN === 1 ? ' pessoa do chat acertou' : ' pessoas do chat acertaram');
+      addFeed(msg.name, pts, n, false);
       return;
     }
     if (round.answers.has(msg.user)) return;
@@ -237,16 +256,26 @@ window.GeoQuiz = (function () {
     const p = round.p;
     let hit, chatN;
     if (cfg.style === 'digitar') {
-      hit = round.mine != null && isRight(round.mine, p, round.variants);
-      chatN = round.solved.size;
+      const mine = round.solved.get(ME);
+      hit = !!mine;
+      chatN = round.solved.size - (mine ? 1 : 0);
       $('g-info').textContent = chatN ? chatN + (chatN === 1 ? ' pessoa do chat acertou.' : ' pessoas do chat acertaram.') : 'Ninguém do chat acertou.';
+      if (!mine) $('g-me').textContent = round.tries ? '✗ Você não acertou essa.' : 'Você não chutou.';
       const inp = $('g-mine'); if (inp) inp.disabled = true;
     } else {
       const counts = [0, 0, 0, 0];
-      round.answers.forEach((a) => counts[a.v]++);
-      let rank = 0;
-      round.order.forEach((u) => { const a = round.answers.get(u); if (a.v === round.correct) { award(u, a.name, 10 + (BONUS[rank] || 0)); rank++; } });
-      const total = round.answers.size;
+      round.answers.forEach((a, u) => { if (u !== ME) counts[a.v]++; });
+      let rank = 0, myPts = 0, myRank = 0;
+      round.order.forEach((u) => {
+        const a = round.answers.get(u);
+        if (a.v !== round.correct) return;
+        const pts = 10 + (BONUS[rank] || 0);
+        if (u === ME) { myPts = pts; myRank = rank + 1; }
+        award(u, a.name, pts);
+        rank++;
+      });
+      const total = round.answers.size - (round.mine != null ? 1 : 0);
+      $('g-me').textContent = round.mine == null ? 'Você não chutou.' : myPts ? '✓ Você acertou (' + myRank + 'º a acertar)! +' + myPts : '✗ Você errou.';
       $('g-options').querySelectorAll('.q-opt').forEach((b, i) => {
         const pct = total ? Math.round(counts[i] / total * 100) : 0;
         b.classList.add('done');
@@ -259,9 +288,6 @@ window.GeoQuiz = (function () {
       chatN = counts[round.correct];
       $('g-info').textContent = total ? chatN + ' de ' + total + ' do chat acertaram.' : 'Ninguém do chat respondeu.';
     }
-    if (hit) me++;
-    const mineTxt = round.mine == null ? 'Você não chutou.' : hit ? '✓ Você acertou! +10' : '✗ Você errou' + (cfg.style === 'digitar' ? ' (' + round.mine + ').' : '.');
-    $('g-me').textContent = mineTxt;
     $('g-ask').replaceChildren(
       el('span', { class: 'q-song', text: answerOf(p) }),
       el('small', { text: mode === 'capital' ? 'Capital: ' + p.name : CONT[p.cont] + (mode === 'foto' ? '' : p.capital ? ' · capital: ' + p.capital : '') })
@@ -271,7 +297,7 @@ window.GeoQuiz = (function () {
       $('g-stage').append(el('img', { src: flagUrl(p), alt: 'Bandeira de ' + p.name, class: 'g-badge' }));
       $('g-credit').replaceChildren(document.createTextNode('Foto: ' + f[2] + (f[3] ? ' · ' + f[3] : '') + ' · '), el('a', { href: f[4], target: '_blank', rel: 'noopener', text: 'ver no Wikimedia Commons' }));
     }
-    history.push({ p, hit, chatN, mine: round.mine != null });
+    history.push({ p, hit, chatN });
     $('g-next').textContent = idx === items.length - 1 ? 'Ver resultado →' : 'Próxima →';
   }
 
@@ -283,16 +309,7 @@ window.GeoQuiz = (function () {
   function finish() {
     clearInterval(timer);
     Live.simulator(null);
-    const list = Object.values(scores).sort((a, b) => b.pts - a.pts || b.hits - a.hits);
-    const best = list[0];
-    const chatRounds = history.filter((h) => h.chatN > 0).length;
-    $('f-title').textContent = me > chatRounds ? 'Você ganhou do chat! 🏆' : me < chatRounds ? 'O chat ganhou de você! 💬' : 'Empate! 🤝';
-    $('f-lede').textContent = 'Você acertou ' + me + ' de ' + items.length + '. O chat acertou ' + chatRounds + ' (rodadas em que alguém acertou).' +
-      (best ? ' Melhor do chat: ' + best.name + ', com ' + best.pts + ' pontos.' : '');
-    $('f-list').replaceChildren(...history.map((h) => el('li', { class: 'c-hist' }, [
-      el('span', { class: 'sum-year', text: h.hit ? '✓' : '✗' }),
-      el('span', { class: 'sum-song' }, [document.createTextNode(mode === 'capital' ? h.p.capital + ' (' + h.p.name + ')' : h.p.name), el('small', { text: 'chat: ' + (h.chatN ? h.chatN + (h.chatN === 1 ? ' acertou' : ' acertaram') : 'ninguém acertou') })])
-    ])));
+    Kit.rankingFinal($('f-title'), $('f-lede'), $('f-list'), scores, me, items.length);
     view('final');
     window.scrollTo(0, 0);
   }
@@ -300,7 +317,10 @@ window.GeoQuiz = (function () {
   function start(m) {
     mode = m;
     seg('opt-style', [['digitar', 'Digitando'], ['opcoes', '4 opções (fácil)']], 'gq-style', 'digitar');
-    seg('opt-region', [['all', 'Mundo todo']].concat(Object.entries(CONT)), 'gq-region', 'all', renderLevels);
+    // região sem países suficientes (no "Onde é isso?", sem fotos ainda) fica desativada
+    const regions = Object.entries(CONT).map(([k, t]) => [k, t, poolFor(k, 'all').length < 4]);
+    if (regions.some(([k, , off]) => off && k === setting('gq-region', 'all'))) Kit.save('conteudinho:gq-region', 'all');
+    seg('opt-region', [['all', 'Mundo todo']].concat(regions), 'gq-region', 'all', renderLevels);
     renderLevels();
     seg('opt-rounds', [10, 15, 20].map((n) => [n, String(n)]), 'gq-rounds', 10);
     if (mode === 'foto') seg('opt-time', [20, 30, 45].map((n) => [n, n + ' s']), 'gq-time-foto', 30);

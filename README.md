@@ -13,6 +13,9 @@ Site de jogos para o streamer jogar com o chat da live (Kick). A página inicial
 | `/onde-e-isso` | Onde é isso? — foto de um lugar, o chat digita o país (`public/data/fotos.js`, gerado por `scripts/fetch-fotos.js` a partir do Wikimedia Commons) |
 | `/bandeiras` | Bandeiras — o chat digita o país da bandeira (`public/flags/`, baixadas por `scripts/fetch-flags.js`) |
 | `/capitais` | Capitais — o chat digita a capital (`public/data/paises.js`) |
+| `/quem-e-o-jogador` | Quem é o jogador? — 5 dicas, uma de cada vez; menos dicas, mais pontos (`public/data/futebol.js`) |
+| `/qual-e-o-time` | Qual é o time? — mesma ideia, com clubes (`public/data/futebol.js`) |
+| `/que-ano-foi` | Que ano foi? — fato do futebol, todo mundo chuta o ano (`public/data/futebol.js`) |
 | `/quanto-custa` | Quanto custa? — chutes de preço com ano de referência, streamer x mediana do chat (`public/data/precos.js`) |
 
 Os jogos com o chat só abrem com o chat conectado; os que ainda não existem aparecem como "Em breve". Os pontos dos viewers somam no **placar da live** (`public/kit.js`), guardado no navegador do streamer até ele zerar. Peças compartilhadas pelos jogos (barra do chat, trechos do Deezer, placar) ficam em `public/kit.js`.

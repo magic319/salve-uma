@@ -6,6 +6,8 @@
  *           chat todo mundo vê a resposta de quem acertou. Modo "4 opções": chat responde 1 a 4.
  *   'ano'   Que ano é?        toca a música, chat digita o ano; pontua quem chegar mais perto
  * Nas respostas por número/ano vale a primeira de cada pessoa do chat.
+ * O streamer joga junto, com a mesma regra e a mesma pontuação do chat (entra na ordem de quem
+ * acertou primeiro) e aparece no ranking final como "Você".
  */
 window.MusicaQuiz = (function () {
   const { $, el, shuffle, coverUrl, player, volumeControl, liveBar, Placar, placarPanel, load, save } = Kit;
@@ -18,6 +20,7 @@ window.MusicaQuiz = (function () {
   const typing = () => mode === 'qual' && cfg && cfg.style === 'digitar';
   // "Garota Nacional" -> "______ ________" (tamanho das palavras, como dica)
   const mask = (t) => t.replace(/[\p{L}\p{N}]/gu, '_');
+  const ME = '__streamer__'; // o streamer na lista de respostas
   const yearPts = (d) => (d === 0 ? 10 : d === 1 ? 7 : d === 2 ? 5 : d === 3 ? 3 : d <= 5 ? 1 : 0);
 
   let mode, cfg, songs = [], idx = 0, round = null, timer = null, scores = {}, me = { pts: 0, hits: 0 }, live;
@@ -116,7 +119,7 @@ window.MusicaQuiz = (function () {
       ? [document.createTextNode('Qual é a música?')]
       : [el('span', { class: 'q-song', text: song.title }), el('small', { text: song.artist + ' · ' + ORIGIN[song.origin] })]));
     renderAnswers();
-    $('q-me').textContent = typing() ? 'Seu palpite: digite o nome e trave.' : mode === 'qual' ? 'Seu palpite: clique numa opção.' : '';
+    $('q-me').textContent = typing() ? 'Você joga junto: chute quantas vezes quiser.' : mode === 'qual' ? 'Você joga junto: clique numa opção (vale a ordem de quem responde).' : 'Você joga junto: digite o ano e trave.';
     $('q-next').textContent = 'Revelar agora';
     $('q-info').textContent = typing() ? 'Ninguém acertou ainda.' : 'Chat: 0 respostas';
     // chat de teste responde de um jeito parecido com um chat de verdade
@@ -157,16 +160,24 @@ window.MusicaQuiz = (function () {
     const box = $('q-options');
     if (typing()) {
       box.className = 'q-year';
-      const input = el('input', { type: 'text', placeholder: 'Seu palpite: nome da música', class: 'live-input', id: 'q-myyear', autocomplete: 'off', 'aria-label': 'Seu palpite' });
-      const lock = el('button', { type: 'button', class: 'btn', text: 'Travar palpite' });
-      const doLock = () => {
+      const input = el('input', { type: 'text', placeholder: 'Seu chute: nome da música', class: 'live-input secret', id: 'q-myyear', autocomplete: 'off', 'aria-label': 'Seu chute' });
+      const lock = el('button', { type: 'button', class: 'btn', text: 'Chutar' });
+      const doGuess = () => {
         const v = input.value.trim();
-        if (!round.open || round.mine != null || !v) { input.focus(); return; }
-        round.mine = v; input.disabled = true; lock.disabled = true;
-        $('q-me').textContent = 'Seu palpite: ' + v;
+        if (!round.open || round.solved.has(ME) || !v) { input.focus(); return; }
+        round.tries = (round.tries || 0) + 1;
+        input.value = '';
+        if (!Kit.matchAnswer(v, round.variants)) { $('q-me').textContent = '✗ Errou (chute ' + round.tries + '). Chuta de novo!'; input.focus(); return; }
+        const pos = round.solved.size;
+        const pts = TYPE_PTS[pos] || 5;
+        round.solved.set(ME, { name: 'Você', pts });
+        me.pts += pts; me.hits += 1;
+        input.disabled = true; lock.disabled = true;
+        $('q-me').textContent = '✓ Você acertou em ' + (pos + 1) + 'º! +' + pts;
+        addFeed('Você', pts, pos + 1, true);
       };
-      lock.addEventListener('click', doLock);
-      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') doLock(); });
+      lock.addEventListener('click', doGuess);
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') doGuess(); });
       box.replaceChildren(el('div', { class: 'q-year-form' }, [input, lock]), el('ol', { class: 'q-close q-feed', id: 'q-feed' }), el('div', { class: 'q-year-result', id: 'q-yres' }));
     } else if (mode === 'qual') {
       box.className = 'q-options';
@@ -180,20 +191,23 @@ window.MusicaQuiz = (function () {
         b.addEventListener('click', () => {
           if (!round.open || round.mine != null) return;
           round.mine = i;
-          b.classList.add('mine');
-          $('q-me').textContent = 'Seu palpite: ' + (i + 1) + '. ' + s.title;
+          round.answers.set(ME, { name: 'Você', v: i, at: Date.now() });
+          round.order.push(ME);
+          $('q-me').textContent = '🔒 Você respondeu (' + round.order.length + 'º a responder). Aparece na revelação.';
         });
         return b;
       }));
     } else {
       box.className = 'q-year';
-      const input = el('input', { type: 'number', min: '1950', max: '2030', placeholder: 'Seu palpite (ex.: 1997)', class: 'live-input', id: 'q-myyear', 'aria-label': 'Seu palpite de ano' });
+      const input = el('input', { type: 'number', min: '1950', max: '2030', placeholder: 'Seu palpite (ex.: 1997)', class: 'live-input secret', id: 'q-myyear', 'aria-label': 'Seu palpite de ano' });
       const lock = el('button', { type: 'button', class: 'btn', text: 'Travar palpite' });
       const doLock = () => {
         const y = Number(input.value);
         if (!round.open || round.mine != null || !(y >= 1950 && y <= 2030)) { input.focus(); return; }
         round.mine = y; input.disabled = true; lock.disabled = true;
-        $('q-me').textContent = 'Seu palpite: ' + y;
+        round.answers.set(ME, { name: 'Você', v: y, at: Date.now() });
+        round.order.push(ME);
+        $('q-me').textContent = '🔒 Você chutou. Aparece na revelação.';
       };
       lock.addEventListener('click', doLock);
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') doLock(); });
@@ -220,8 +234,9 @@ window.MusicaQuiz = (function () {
       round.solved.set(msg.user, { name: msg.name, pts });
       award(msg.user, msg.name, pts);
       const n = round.solved.size;
-      $('q-info').textContent = n + (n === 1 ? ' pessoa acertou' : ' pessoas acertaram');
-      if (n <= 8) $('q-feed').append(el('li', {}, [el('span', { text: (n === 1 ? '🥇 ' : n === 2 ? '🥈 ' : n === 3 ? '🥉 ' : '✓ ') + msg.name }), el('span', { class: 'q-close-v', text: '+' + pts })]));
+      const chatN = n - (round.solved.has(ME) ? 1 : 0);
+      $('q-info').textContent = chatN + (chatN === 1 ? ' pessoa do chat acertou' : ' pessoas do chat acertaram');
+      addFeed(msg.name, pts, n, false);
       return;
     }
     if (round.answers.has(msg.user)) return;
@@ -233,7 +248,13 @@ window.MusicaQuiz = (function () {
     $('q-info').textContent = 'Chat: ' + n + (n === 1 ? ' resposta' : ' respostas');
   }
 
+  function addFeed(name, pts, n, mine) {
+    if (n > 8 && !mine) return;
+    $('q-feed').append(el('li', { class: mine ? 'me' : '' }, [el('span', { text: (n === 1 ? '🥇 ' : n === 2 ? '🥈 ' : n === 3 ? '🥉 ' : '✓ ') + name }), el('span', { class: 'q-close-v', text: '+' + pts })]));
+  }
+
   function award(user, name, pts) {
+    if (user === ME) { if (pts) { me.pts += pts; me.hits += 1; } return; }
     if (!pts) return;
     const s = scores[user] || (scores[user] = { name, pts: 0, hits: 0 });
     s.pts += pts; s.hits += 1; s.name = name;
@@ -249,33 +270,38 @@ window.MusicaQuiz = (function () {
     const total = round.answers.size;
     if (typing()) {
       $('q-ask').replaceChildren(el('span', { class: 'q-song', text: round.song.title }), el('small', { text: round.song.artist + ' · ' + round.song.year }));
-      const n = round.solved.size;
-      const hit = round.mine != null && Kit.matchAnswer(round.mine, round.variants);
-      if (hit) { me.pts += 10; me.hits += 1; }
-      $('q-me').textContent = round.mine == null ? 'Você não chutou.' : hit ? 'Você acertou! +10' : 'Você errou (' + round.mine + ').';
-      $('q-info').textContent = n ? n + (n === 1 ? ' pessoa acertou.' : ' pessoas acertaram.') : 'Ninguém do chat acertou.';
+      const mine = round.solved.get(ME);
+      const n = round.solved.size - (mine ? 1 : 0);
+      if (!mine) $('q-me').textContent = round.tries ? 'Você não acertou essa.' : 'Você não chutou.';
+      $('q-info').textContent = n ? n + (n === 1 ? ' pessoa do chat acertou.' : ' pessoas do chat acertaram.') : 'Ninguém do chat acertou.';
       const inp = $('q-myyear'); if (inp) inp.disabled = true;
     } else if (mode === 'qual') {
       const counts = [0, 0, 0, 0];
-      round.answers.forEach((a) => counts[a.v]++);
-      let rank = 0;
+      round.answers.forEach((a, u) => { if (u !== ME) counts[a.v]++; });
+      let rank = 0, myPts = 0, myRank = 0;
       const firsts = [];
       round.order.forEach((u) => {
         const a = round.answers.get(u);
-        if (a.v === round.correct) { award(u, a.name, 10 + (BONUS[rank] || 0)); if (rank < 3) firsts.push(a.name); rank++; }
+        if (a.v !== round.correct) return;
+        const pts = 10 + (BONUS[rank] || 0);
+        if (u === ME) { myPts = pts; myRank = rank + 1; }
+        award(u, a.name, pts);
+        if (rank < 3) firsts.push(a.name);
+        rank++;
       });
       $('q-options').querySelectorAll('.q-opt').forEach((b, i) => {
-        const pct = total ? Math.round(counts[i] / total * 100) : 0;
+        const chatN = total - (round.mine != null ? 1 : 0);
+        const pct = chatN ? Math.round(counts[i] / chatN * 100) : 0;
         b.classList.add('done');
         b.classList.toggle('right', i === round.correct);
         b.querySelector('.q-bar span').style.width = pct + '%';
         b.querySelector('.q-pct').textContent = pct + '%';
+        b.classList.toggle('mine', i === round.mine);
       });
-      const hit = round.mine === round.correct;
-      if (hit) { me.pts += 10; me.hits += 1; }
-      $('q-me').textContent = round.mine == null ? 'Você não chutou.' : hit ? 'Você acertou! +10' : 'Você errou.';
-      $('q-info').textContent = total
-        ? counts[round.correct] + ' de ' + total + ' acertaram' + (firsts.length ? '. Primeiros: ' + firsts.join(', ') : '') + '.'
+      const chatTotal = total - (round.mine != null ? 1 : 0);
+      $('q-me').textContent = round.mine == null ? 'Você não chutou.' : myPts ? '✓ Você acertou (' + myRank + 'º a acertar)! +' + myPts : '✗ Você errou.';
+      $('q-info').textContent = chatTotal
+        ? counts[round.correct] + ' de ' + chatTotal + ' do chat acertaram' + (firsts.length ? '. Primeiros: ' + firsts.join(', ') : '') + '.'
         : 'Ninguém do chat respondeu.';
     } else {
       const y = round.song.year;
@@ -283,23 +309,26 @@ window.MusicaQuiz = (function () {
       const close = [];
       round.order.forEach((u) => {
         const a = round.answers.get(u);
-        sum += a.v;
         const d = Math.abs(a.v - y);
         award(u, a.name, yearPts(d));
-        close.push({ name: a.name, v: a.v, d });
+        close.push({ name: a.name, v: a.v, d, me: u === ME });
+        if (u !== ME) sum += a.v;
       });
-      close.sort((a, b) => a.d - b.d);
+      close.sort((a, b) => a.d - b.d || (a.me ? -1 : 0));
       const myPts = round.mine == null ? 0 : yearPts(Math.abs(round.mine - y));
-      if (myPts) { me.pts += myPts; me.hits += 1; }
+      const chatCount = total - (round.mine != null ? 1 : 0);
       $('q-me').textContent = round.mine == null ? 'Você não chutou.' : 'Você chutou ' + round.mine + (round.mine === y ? ': na mosca! +10' : ' (' + Math.abs(round.mine - y) + ' de diferença) +' + myPts);
-      const avg = total ? Math.round(sum / total) : null;
+      const avg = chatCount ? Math.round(sum / chatCount) : null;
+      const top = close.slice(0, 5);
+      const meRow = close.find((c) => c.me);
+      if (meRow && !top.includes(meRow)) top.push(meRow);
       $('q-yres').replaceChildren(
         el('div', { class: 'q-year-big', text: String(y) }),
-        el('p', { class: 'note', text: total ? 'Média do chat: ' + avg + ' · ' + total + (total === 1 ? ' resposta' : ' respostas') : 'Ninguém do chat respondeu.' }),
-        close.length ? el('ol', { class: 'q-close' }, close.slice(0, 5).map((c) => el('li', {}, [el('span', { text: c.name }), el('span', { class: 'q-close-v', text: c.v + (c.d ? ' (' + c.d + ')' : ' ✓') })]))) : null
+        el('p', { class: 'note', text: chatCount ? 'Média do chat: ' + avg + ' · ' + chatCount + (chatCount === 1 ? ' resposta' : ' respostas') : 'Ninguém do chat respondeu.' }),
+        top.length ? el('ol', { class: 'q-close' }, top.map((c) => el('li', { class: c.me ? 'me' : '' }, [el('span', { text: c.name }), el('span', { class: 'q-close-v', text: c.v + (c.d ? ' (' + c.d + ')' : ' ✓') })]))) : null
       );
       const inp = $('q-myyear'); if (inp) inp.disabled = true;
-      $('q-info').textContent = total ? 'Chegou mais perto: ' + close[0].name + ' (' + close[0].v + ').' : '';
+      $('q-info').textContent = close.length ? 'Chegou mais perto: ' + close[0].name + ' (' + close[0].v + ').' : '';
     }
     $('q-next').textContent = idx === songs.length - 1 ? 'Ver resultado →' : 'Próxima →';
   }
@@ -314,16 +343,7 @@ window.MusicaQuiz = (function () {
     clearInterval(timer);
     player.stop();
     Live.simulator(null);
-    const list = Object.values(scores).sort((a, b) => b.pts - a.pts || b.hits - a.hits);
-    const best = list[0];
-    $('f-title').textContent = best ? '🏆 ' + best.name + ' mandou melhor' : 'Fim de jogo';
-    $('f-lede').textContent = 'Você fez ' + me.pts + ' pontos em ' + songs.length + ' rodadas' +
-      (best ? '. ' + (me.pts > best.pts ? 'Ganhou do chat inteiro!' : me.pts === best.pts ? 'Empatou com o melhor do chat.' : 'O melhor do chat fez ' + best.pts + '.') : '.');
-    $('f-list').replaceChildren(...list.slice(0, 10).map((p, i) => el('li', {}, [
-      el('span', { class: 'sum-year', text: i === 0 ? '👑' : String(i + 1) }),
-      el('span', { class: 'sum-song', text: p.name }),
-      el('span', { class: 'sum-tag', text: p.pts + ' pts · ' + p.hits + (p.hits === 1 ? ' acerto' : ' acertos') })
-    ])));
+    Kit.rankingFinal($('f-title'), $('f-lede'), $('f-list'), scores, me, songs.length);
     view('final');
     window.scrollTo(0, 0);
   }
@@ -346,6 +366,7 @@ window.MusicaQuiz = (function () {
     placarPanel($('placar'));
     view('none');
     live = liveBar($('livebar'), onChat, onLiveChange);
+    window.__mq = { song: () => round && round.song }; // usado nos testes
   }
 
   return { start };

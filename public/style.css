@@ -537,3 +537,26 @@ a.game:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
 .g-ask small { display: block; margin-top: 6px; font: 500 1rem/1.3 var(--font-body); color: var(--muted); }
 .g-ask .q-hint.on { color: var(--sun); font-weight: 700; }
 #g-options { margin-top: 12px; }
+
+/* o streamer na lista de quem acertou e no ranking final */
+.q-close li.me { box-shadow: inset 3px 0 0 var(--sun); font-weight: 700; }
+.sum-list li.me { box-shadow: inset 0 0 0 2px var(--sun); }
+
+/* ---------- Futebol (Quem é o jogador?, Qual é o time?, Que ano foi?) ---------- */
+.b-clues { list-style: none; padding: 0; margin: 10px 0 6px; display: grid; gap: 8px; }
+.b-clue {
+  display: grid; grid-template-columns: 2.2em 1fr; gap: 12px; align-items: center; padding: 12px 14px;
+  background: var(--surface); border: 2px solid var(--line); border-radius: 12px; font: 600 1.05rem/1.35 var(--font-body);
+  animation: p-in .4s ease both;
+}
+.b-clue:last-child { border-color: var(--sun); }
+.b-clue-n { width: 2em; height: 2em; border-radius: 8px; display: grid; place-items: center; background: var(--ink); color: var(--bg); font: 800 1rem/1 var(--font-display); }
+.b-next-clue { margin: 0 0 14px; }
+.b-fact { display: block; font: 700 clamp(1.3rem, 3.5vw, 1.8rem)/1.25 var(--font-display); }
+.b-form { margin-top: 10px; }
+.b-me { margin: 8px 0 0; }
+@media (prefers-reduced-motion: reduce) { .b-clue { animation: none; } }
+
+/* chute do streamer embaçado: a live vê que tem algo escrito, mas não consegue ler e copiar */
+.live-input.secret { color: transparent; text-shadow: 0 0 16px var(--ink), 0 0 16px var(--ink); caret-color: var(--ink); }
+.live-input.secret::placeholder { color: var(--muted); text-shadow: none; }
