@@ -121,7 +121,12 @@ window.GeoQuiz = (function () {
     renderStage();
     const ask = [document.createTextNode(TITLES[mode])];
     if (mode === 'capital') ask.splice(0, 1, document.createTextNode(p.name + ': qual é a capital?'));
-    if (typing) ask.push(el('span', { class: 'q-mask', text: mask(answerOf(p)) }), el('small', { class: 'q-hint', text: 'Dica na metade do tempo' }));
+    // começa sem nada; a dica da metade do tempo é mostrar os tracinhos do nome, como na forca
+    if (typing) {
+      const m = el('span', { class: 'q-mask', text: mask(answerOf(p)) });
+      m.hidden = true;
+      ask.push(m, el('small', { class: 'q-hint', text: 'Na metade do tempo aparecem os tracinhos do nome' }));
+    }
     $('g-ask').replaceChildren(...ask);
     renderAnswers(typing);
     $('g-me').textContent = typing ? 'Você joga junto: chute quantas vezes quiser.' : 'Você joga junto: aperte 1, 2, 3 ou 4 no teclado (o chat não vê a tecla; clicando, vê o mouse). Vale a ordem de quem responde.';
@@ -196,8 +201,9 @@ window.GeoQuiz = (function () {
     if (round.open && round.hintAt && Date.now() >= round.hintAt) {
       round.hintAt = 0;
       const h = $('g-ask').querySelector('.q-hint');
-      const first = answerOf(round.p).charAt(0).toUpperCase();
-      if (h) { h.textContent = 'Dica: ' + (mode === 'capital' ? 'começa com ' + first : 'fica na ' + (CONT[round.p.cont] === 'Américas' ? 'América' : CONT[round.p.cont]) + ' e começa com ' + first); h.classList.add('on'); }
+      const m = $('g-ask').querySelector('.q-mask');
+      if (m) m.hidden = false;
+      if (h) { h.textContent = 'Dica: os tracinhos do nome'; h.classList.add('on'); }
     }
     if (round.open && left <= 0) reveal();
   }
