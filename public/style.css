@@ -350,3 +350,29 @@ body.is-playing .logo-disc { animation: logo-spin 1.8s linear infinite; }
 .bk-vs { display: block; font: 600 0.68rem/1.2 var(--font-mono); font-style: normal; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
 #bk-path li { grid-template-columns: 6.5em 44px 1fr; }
 @media (max-width: 560px) { .champ { grid-template-columns: 1fr; } .champ-cover { max-width: 220px; } }
+
+/* Conteudinho: página inicial com os jogos */
+a.logo, a.link-btn { text-decoration: none; color: inherit; }
+a.link-btn { display: inline-block; color: var(--muted); }
+.hub-live { margin-top: 8px; padding: 18px; background: var(--surface); border: 2px solid var(--line); border-radius: 16px; }
+.hub-live .cat-head { margin-bottom: 12px; }
+.hub-live .note { margin: 10px 0 0; }
+.hub-live .note strong { color: var(--ink); }
+#hub-status.error { color: var(--danger); }
+.cat-icon { font-size: 1.4rem; line-height: 1; }
+.game-cat { margin-top: 36px; }
+.game-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.game {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px 16px 14px;
+  background: var(--surface); border: 2px solid var(--line); border-radius: 14px; color: var(--ink); text-decoration: none;
+  transition: border-color .15s ease, transform .15s ease;
+}
+a.game:hover { border-color: var(--ink); transform: translateY(-2px); }
+a.game:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+.game-name { font: 700 1.15rem/1.15 var(--font-display); }
+.game-desc { color: var(--muted); font-size: 0.92rem; line-height: 1.35; }
+.game .badge { margin-top: auto; }
+.game.is-off { opacity: .6; cursor: default; }
+.badge-soon { background: var(--surface-2); color: var(--muted); }
+.badge-lock { background: color-mix(in srgb, var(--live) 18%, var(--surface)); color: var(--ink); }
+.hub main { padding-top: 28px; }

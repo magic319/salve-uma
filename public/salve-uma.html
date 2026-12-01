@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Salve Uma · Conteudinho</title>
+  <meta name="description" content="Uma música por ano. Você salva uma, as outras vão embora. Veja quantos por cento do Brasil salvou a mesma.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <button class="logo" id="logo" type="button" aria-label="Voltar ao início">
+        <svg class="logo-mark" viewBox="0 0 40 40" aria-hidden="true">
+          <g class="logo-disc">
+            <circle cx="20" cy="20" r="19" class="lm-vinyl"/>
+            <circle cx="20" cy="20" r="15.5" class="lm-groove"/>
+            <circle cx="20" cy="20" r="12.5" class="lm-groove"/>
+            <path d="M8.5 13.5 A13.5 13.5 0 0 1 15 7.6" class="lm-shine"/>
+            <circle cx="20" cy="20" r="7.2" class="lm-buoy"/>
+            <circle cx="20" cy="20" r="7.2" class="lm-buoy-stripes" stroke-dasharray="5.655 5.655" stroke-dashoffset="2.83"/>
+            <circle cx="20" cy="20" r="2.2" class="lm-hole"/>
+          </g>
+        </svg>
+        <span class="logo-word">Salve <em>Uma</em></span>
+      </button>
+      <nav class="topnav">
+        <a class="link-btn" href="/">← Conteudinho</a>
+        <button type="button" class="link-btn" data-go="home">Categorias</button>
+        <button type="button" class="link-btn" data-go="how">Como funciona</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap" id="app">
+    <!-- HOME -->
+    <section id="view-home" class="view">
+      <div class="hero">
+        <p class="eyebrow">Um ano por rodada</p>
+        <h1>Só uma música fica.<br>As outras vão embora.</h1>
+        <p class="lede">Escolha uma categoria e uma década. A cada ano aparecem dez músicas lançadas naquele ano. Você salva uma e vê quantos por cento das pessoas salvaram a mesma.</p>
+      </div>
+
+      <div class="cat-section" data-type="br">
+        <div class="cat-head"><span class="pill pill-br">BR</span><h2>Brasil</h2></div>
+        <div class="cat-grid" id="cats-br"></div>
+      </div>
+      <div class="cat-section" data-type="gr" hidden>
+        <div class="cat-head"><span class="pill pill-gr">GRINGA</span><h2>Gringa</h2></div>
+        <div class="cat-grid" id="cats-gr"></div>
+      </div>
+      <div class="cat-section" data-type="mix">
+        <div class="cat-head"><span class="pill pill-mix">BR × GRINGA</span><h2>Brasil x Gringa</h2></div>
+        <div class="cat-grid" id="cats-mix"></div>
+      </div>
+      <div class="cat-section" data-type="kpop">
+        <div class="cat-head"><span class="pill pill-kpop">K-POP</span><h2>K-pop</h2></div>
+        <div class="cat-grid" id="cats-kpop"></div>
+      </div>
+      <div class="cat-section live-section">
+        <div class="cat-head"><span class="pill pill-live">KICK</span><h2>Modo live</h2></div>
+        <p class="note">Para streamers: conecte o chat do seu canal e abra a votação em cada ano. O chat vota digitando o número da música, de 1 a 10. Os votos do chat aparecem só na sua tela e não entram nas porcentagens do site. Para experimentar sem live, use o canal <strong>teste</strong>.</p>
+        <form class="live-form" id="live-form">
+          <input id="live-channel" class="live-input" placeholder="nome do canal na Kick" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Nome do canal na Kick">
+          <button class="btn" type="submit" id="live-connect">Conectar ao chat</button>
+        </form>
+        <p class="note" id="live-status" role="status"></p>
+      </div>
+
+      <div class="top-section">
+        <h2>Mais salvas até agora</h2>
+        <ol class="top-list" id="top-list"><li class="muted">Carregando…</li></ol>
+      </div>
+    </section>
+
+    <!-- ESCOLHA DA DÉCADA -->
+    <section id="view-decade" class="view" hidden>
+      <button type="button" class="back" data-go="home">← Categorias</button>
+      <p class="eyebrow" id="decade-type"></p>
+      <h1 id="decade-title"></h1>
+      <p class="lede">Escolha quais anos jogar.</p>
+      <div class="decade-grid" id="decade-grid"></div>
+    </section>
+
+    <!-- RODADA -->
+    <section id="view-round" class="view" hidden>
+      <div class="round-top">
+        <button type="button" class="back" id="quit">← Sair</button>
+        <span class="progress" id="progress"></span>
+      </div>
+      <div class="progress-bar"><span id="progress-fill"></span></div>
+      <div class="round-head">
+        <div class="year" id="year"></div>
+        <div>
+          <p class="eyebrow" id="round-cat"></p>
+          <p class="round-q" id="round-q">Qual você salva?</p>
+        </div>
+      </div>
+      <div class="round-tools">
+        <button type="button" class="tool" id="sound" aria-pressed="true">Som ligado</button>
+        <label class="tool volume" for="volume"><span>Volume</span><input type="range" id="volume" min="0" max="1" step="0.05" value="0.8" aria-label="Volume"></label>
+        <button type="button" class="tool" id="skip" hidden>Mostrar todas</button>
+      </div>
+      <div class="live-panel" id="live-panel" hidden>
+        <span class="live-dot" id="live-dot" aria-hidden="true"></span>
+        <span class="live-info" id="live-info" role="status"></span>
+        <select id="live-time" class="tool live-time" aria-label="Tempo da votação do chat">
+          <option value="15">15 s</option><option value="30" selected>30 s</option><option value="45">45 s</option><option value="60">60 s</option><option value="90">90 s</option>
+        </select>
+        <button type="button" class="btn btn-live" id="live-open">Abrir votação do chat</button>
+      </div>
+      <div class="options" id="options"></div>
+      <div class="round-foot">
+        <p class="note" id="round-note" role="status"></p>
+        <button type="button" class="btn" id="next" hidden>Próximo ano →</button>
+      </div>
+    </section>
+
+    <!-- RESUMO -->
+    <section id="view-summary" class="view" hidden>
+      <p class="eyebrow" id="sum-cat"></p>
+      <h1 id="sum-title"></h1>
+      <p class="lede" id="sum-lede"></p>
+      <ol class="sum-list" id="sum-list"></ol>
+      <div class="sum-actions">
+        <button type="button" class="btn btn-sun" id="bracket-start" hidden>Mata-mata das minhas →</button>
+        <button type="button" class="btn" id="share">Copiar minha lista</button>
+        <button type="button" class="btn btn-ghost" data-go="home">Jogar outra categoria</button>
+      </div>
+      <textarea id="share-fallback" class="share-fallback" readonly hidden aria-label="Texto para compartilhar"></textarea>
+    </section>
+
+    <!-- MATA-MATA -->
+    <section id="view-bracket" class="view" hidden>
+      <div class="round-top">
+        <button type="button" class="back" data-go="summary">← Voltar para a lista</button>
+        <span class="progress" id="bk-progress"></span>
+      </div>
+      <div class="progress-bar"><span id="bk-fill"></span></div>
+      <div id="bk-play">
+        <p class="eyebrow" id="bk-stage"></p>
+        <h1 class="bk-title">Qual fica?</h1>
+        <p class="note bk-hint" id="bk-hint">Clique na música que segue no mata-mata.</p>
+        <div class="duel" id="bk-duel"></div>
+      </div>
+      <div id="bk-champ" class="champ-wrap" hidden>
+        <p class="eyebrow">Mata-mata · campeã</p>
+        <div class="champ" id="bk-champ-card"></div>
+        <h2 class="champ-path-title">Caminho até o título</h2>
+        <ol class="sum-list" id="bk-path"></ol>
+        <div class="sum-actions">
+          <button type="button" class="btn" id="bk-share">Copiar resultado</button>
+          <button type="button" class="btn btn-ghost" id="bk-again">Refazer mata-mata</button>
+          <button type="button" class="btn btn-ghost" data-go="home">Jogar outra categoria</button>
+        </div>
+        <textarea id="bk-share-fallback" class="share-fallback" readonly hidden aria-label="Texto para compartilhar"></textarea>
+      </div>
+    </section>
+
+    <!-- COMO FUNCIONA -->
+    <section id="view-how" class="view" hidden>
+      <button type="button" class="back" data-go="home">← Categorias</button>
+      <h1>Como funciona</h1>
+      <div class="prose">
+        <p>Cada rodada é um ano. Aparecem dez músicas que fizeram sucesso naquele ano, e todo mundo vê as mesmas opções.</p>
+        <p>No fim, as músicas que você salvou podem disputar um mata-mata: duas por vez, você escolhe qual segue, até sobrar a campeã.</p>
+        <p>Você salva uma. Depois do voto aparece a porcentagem de pessoas que salvou cada música naquele ano.</p>
+        <p>Cada pessoa tem um voto por rodada. Se jogar a mesma rodada de novo, o voto novo substitui o anterior.</p>
+        <p class="only-mix">No Brasil x Gringa, cada rodada coloca cinco músicas brasileiras contra cinco gringas.</p>
+        <p>No modo live, o streamer conecta o chat do canal dele na Kick e abre a votação em cada ano. O chat vota digitando o número da música, de 1 a 10, e cada pessoa tem um voto por votação (vale o último número). Os votos do chat ficam só na tela da live e não entram nas porcentagens do site.</p>
+        <p>As músicas aparecem uma por vez, cada uma tocando um trechinho. Use o botão de play na capa para ouvir mais um pouco ou pausar, e "Mostrar todas" para pular a apresentação. "Ouvir" abre a música inteira no YouTube. Capas e trechos vêm do Deezer.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap foot muted">Salve Uma · os anos são de lançamento das músicas</footer>
+
+  <script src="/game.js"></script>
+  <script src="/covers.js"></script>
+  <script src="/live.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,109 @@
+// Conteudinho: página inicial com as categorias de jogos e a conexão com o chat da Kick.
+(function () {
+  const $ = (id) => document.getElementById(id);
+  function el(tag, attrs, children) {
+    const n = document.createElement(tag);
+    Object.entries(attrs || {}).forEach(([k, v]) => {
+      if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v; else n.setAttribute(k, v);
+    });
+    (children || []).forEach((c) => c && n.append(c));
+    return n;
+  }
+
+  // live: precisa do chat conectado. href: página do jogo (sem href = ainda não existe).
+  const CATEGORIES = [
+    { key: 'musica', name: 'Música', icon: '🎵', games: [
+      { name: 'Salve Uma', desc: 'Um ano por rodada: salve uma música, as outras vão embora. O chat vota pelo número.', href: '/salve-uma', live: false },
+      { name: 'Qual é a música?', desc: 'Toca um trechinho e o chat tenta acertar a música.', live: true },
+      { name: 'Que ano é?', desc: 'Toca a música e o chat chuta o ano. Ganha quem chegar mais perto.', live: true }
+    ] },
+    { key: 'geral', name: 'Geral', icon: '💬', games: [
+      { name: 'Você conhece seu chat?', desc: 'Dilemas de "você prefere". Você tenta adivinhar o que o chat vai escolher.', live: true },
+      { name: 'Verdade ou mentira', desc: 'Um fato curioso por vez. O chat vota: verdade ou mentira?', live: true },
+      { name: 'Quanto custa?', desc: 'Aparece um produto e o chat chuta o preço.', live: true },
+      { name: 'Pesquisa do chat', desc: 'Uma pergunta, o chat responde e sai o top 5. Você adivinha antes.', live: true }
+    ] },
+    { key: 'geografia', name: 'Geografia', icon: '🌎', games: [
+      { name: 'Onde é isso?', desc: 'Aparece a foto de um lugar e o chat tenta adivinhar o país.', live: true },
+      { name: 'Bandeiras', desc: 'Aparece a bandeira e o chat diz de que país é.', live: true },
+      { name: 'Capitais', desc: 'Aparece o país e o chat digita a capital.', live: true }
+    ] },
+    { key: 'futebol', name: 'Futebol', icon: '⚽', games: [
+      { name: 'Quem é o jogador?', desc: 'As dicas vão aparecendo e o chat tenta acertar o jogador.', live: true },
+      { name: 'Que ano foi?', desc: 'Um fato do futebol e o chat chuta o ano.', live: true },
+      { name: 'Qual é o time?', desc: 'Dicas sobre o clube e o chat digita o time.', live: true }
+    ] }
+  ];
+
+  const live = { conn: null, on: false, channel: '' };
+
+  function renderCats() {
+    const box = $('hub-cats');
+    box.replaceChildren();
+    CATEGORIES.forEach((cat) => {
+      const grid = el('div', { class: 'game-grid' });
+      cat.games.forEach((g) => {
+        const ready = !!g.href;
+        const locked = ready && g.live && !live.on;
+        let tag = null;
+        if (!ready) tag = el('span', { class: 'badge badge-soon', text: 'Em breve' });
+        else if (locked) tag = el('span', { class: 'badge badge-lock', text: 'Conecte o chat' });
+        else if (g.live) tag = el('span', { class: 'badge badge-chat', text: 'Com o chat' });
+        const inner = [el('span', { class: 'game-name', text: g.name }), el('span', { class: 'game-desc', text: g.desc }), tag];
+        const card = ready && !locked
+          ? el('a', { class: 'game', href: g.href }, inner)
+          : el('div', { class: 'game is-off', 'aria-disabled': 'true' }, inner);
+        grid.append(card);
+      });
+      box.append(el('section', { class: 'cat-section game-cat', id: 'cat-' + cat.key }, [
+        el('div', { class: 'cat-head' }, [el('span', { class: 'cat-icon', text: cat.icon, 'aria-hidden': 'true' }), el('h2', { text: cat.name })]),
+        grid
+      ]));
+    });
+  }
+
+  const TEXT = { connecting: 'Conectando ao chat…', reconnecting: 'Reconectando ao chat…' };
+  function setStatus(status, msg) {
+    const s = $('hub-status');
+    s.classList.toggle('error', status === 'error');
+    if (status === 'on') s.textContent = 'Chat conectado: ' + live.channel + '. Pode escolher um jogo.';
+    else if (status === 'error') s.textContent = msg || 'Não deu para falar com a Kick.';
+    else if (status === 'off') s.textContent = 'Chat desconectado.';
+    else s.textContent = msg || TEXT[status] || '';
+    $('hub-connect').textContent = live.conn ? 'Desconectar' : 'Conectar ao chat';
+    $('hub-channel').disabled = !!live.conn;
+    const wasOn = live.on;
+    live.on = status === 'on';
+    if (wasOn !== live.on) renderCats();
+  }
+
+  function start(channel) {
+    live.channel = channel;
+    Live.remember(channel);
+    live.conn = Live.connect(channel, () => {}, (s, msg) => {
+      if (s === 'error') { stop(true); setStatus('error', msg); return; }
+      setStatus(s, msg);
+    });
+    setStatus('connecting');
+  }
+  function stop() {
+    if (live.conn) live.conn.stop();
+    live.conn = null;
+    Live.forget();
+    setStatus('off');
+  }
+
+  $('hub-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (live.conn) return stop();
+    const channel = Live.cleanChannel($('hub-channel').value);
+    if (!channel) { $('hub-channel').focus(); return; }
+    $('hub-channel').value = channel;
+    start(channel);
+  });
+
+  const saved = Live.saved();
+  $('hub-channel').value = saved.channel;
+  renderCats();
+  if (saved.on && saved.channel) start(saved.channel);
+})();

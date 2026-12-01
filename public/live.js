@@ -1,0 +1,133 @@
+/*
+ * Conteudinho — conexão com o chat da Kick, compartilhada por todos os jogos.
+ *
+ * O chat é lido pela mesma conexão que o site da Kick usa (Pusher). Não é a API oficial,
+ * então pode parar de funcionar se a Kick mudar algo. A chave do Pusher muda de tempos em
+ * tempos (mudou em out/2026), então é pedida para a Kick a cada conexão; a fixa abaixo só
+ * é usada se esse pedido falhar.
+ *
+ * O canal conectado fica guardado no navegador: conectando uma vez, todas as páginas do
+ * Conteudinho já abrem ligadas no mesmo chat (até o streamer desconectar).
+ *
+ *   Live.connect(canal, onMsg, onStatus) -> { stop() }
+ *     onMsg({ user, name, text })   user = id estável de quem escreveu, name = nome para mostrar
+ *     onStatus(status, mensagem?)   'connecting' | 'on' | 'reconnecting' | 'error'
+ *   Live.remember(canal) / Live.forget() / Live.saved() -> { channel, on }
+ *   Live.cleanChannel('https://kick.com/fulano') -> 'fulano'
+ *   Canal "teste": chat de mentira (Live.simulator(fn) troca o que ele manda).
+ */
+(function () {
+  const KEY = 'conteudinho:live';
+  const KICK_FALLBACK = { app_key: '34bf7a0ff419a2a775b9', cluster: 'us2' };
+  const SAFE_KEY = /^[A-Za-z0-9_-]{2,64}$/;
+  const kickWsUrl = (c) => 'wss://ws-' + c.cluster + '.pusher.com/app/' + c.app_key + '?protocol=7&client=js&version=8.4.0&flash=false';
+  const pickCreds = (c) => (c && SAFE_KEY.test(c.app_key || '') && SAFE_KEY.test(c.cluster || '') ? { app_key: c.app_key, cluster: c.cluster } : null);
+
+  async function kickCreds() {
+    // 1) direto na Kick, pelo navegador
+    try {
+      const r = await fetch('https://web.kick.com/api/v1/realtime/connection', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ client: { id: 'conteudinho', type: 'web' }, capabilities: { accepted_providers: [{ provider: 'pusher' }] } })
+      });
+      if (r.ok) {
+        const b = await r.json();
+        const conns = (b && b.data && b.data.connections) || b.connections || [];
+        const c = pickCreds((conns.find((x) => x.provider === 'pusher') || {}).credentials);
+        if (c) return c;
+      }
+    } catch { /* a Kick pode não deixar o navegador pedir: tenta pelo servidor */ }
+    // 2) pelo nosso servidor
+    try {
+      const r = await fetch('/api/kick/connection');
+      if (r.ok) { const c = pickCreds(await r.json()); if (c) return c; }
+    } catch { /* usa a chave fixa */ }
+    return KICK_FALLBACK;
+  }
+
+  function connectKick(channel, onMsg, onStatus) {
+    let ws = null, stopped = false, retry = 0, chatroomId = null, lastError = '';
+    async function resolveRoom() {
+      if (/^\d+$/.test(channel)) return Number(channel); // id do chat digitado direto
+      const r = await fetch('https://kick.com/api/v2/channels/' + encodeURIComponent(channel), { headers: { Accept: 'application/json' } });
+      if (r.status === 404) throw new Error('Não achei o canal "' + channel + '" na Kick.');
+      if (!r.ok) throw new Error('A Kick não respondeu (erro ' + r.status + '). Tente de novo.');
+      const j = await r.json();
+      if (!j.chatroom || !j.chatroom.id) throw new Error('Não achei o chat desse canal.');
+      return j.chatroom.id;
+    }
+    async function open() {
+      const creds = await kickCreds(); // a cada (re)conexão: a chave pode ter mudado
+      if (stopped) return;
+      ws = new WebSocket(kickWsUrl(creds));
+      ws.onmessage = (m) => {
+        let d; try { d = JSON.parse(m.data); } catch { return; }
+        if (d.event === 'pusher:connection_established') {
+          ws.send(JSON.stringify({ event: 'pusher:subscribe', data: { auth: '', channel: 'chatrooms.' + chatroomId + '.v2' } }));
+        } else if (d.event === 'pusher_internal:subscription_succeeded') {
+          retry = 0; lastError = ''; onStatus('on');
+        } else if (d.event === 'pusher:ping') {
+          ws.send(JSON.stringify({ event: 'pusher:pong', data: {} }));
+        } else if (d.event === 'pusher:error') {
+          const e = typeof d.data === 'string' ? (() => { try { return JSON.parse(d.data); } catch { return {}; } })() : (d.data || {});
+          lastError = (e.code ? e.code + ' ' : '') + (e.message || '');
+        } else if (d.event === 'App\\Events\\ChatMessageEvent') {
+          let x; try { x = typeof d.data === 'string' ? JSON.parse(d.data) : d.data; } catch { return; }
+          const s = x.sender || {};
+          onMsg({ user: String(s.id || s.username || ''), name: String(s.username || s.slug || 'alguém'), text: String(x.content || '') });
+        }
+      };
+      ws.onclose = (ev) => {
+        if (stopped) return;
+        if (!lastError && ev && ev.code && ev.code !== 1000) lastError = 'código ' + ev.code + (ev.reason ? ' ' + ev.reason : '');
+        retry++;
+        // depois de algumas tentativas, mostra o motivo que a Kick deu
+        onStatus('reconnecting', retry >= 3 && lastError ? 'Reconectando ao chat… (a Kick recusou: ' + lastError + ')' : '');
+        setTimeout(() => { if (!stopped) open(); }, Math.min(15000, 1000 * 2 ** retry));
+      };
+    }
+    resolveRoom()
+      .then((id) => { chatroomId = id; if (!stopped) open(); })
+      .catch((e) => { if (!stopped) onStatus('error', e.message || 'Não deu para falar com a Kick.'); });
+    return { stop() { stopped = true; if (ws) ws.close(); } };
+  }
+
+  // Canal "teste": um chat de mentira, para experimentar sem live. Cada jogo pode trocar
+  // o que ele manda com Live.simulator(() => 'texto'); o padrão é votar de 1 a 10.
+  let simulate = null;
+  function defaultSim() {
+    if (!defaultSim.w) { defaultSim.w = Array.from({ length: 10 }, () => Math.random() ** 2); defaultSim.s = defaultSim.w.reduce((a, b) => a + b, 0); }
+    if (Math.random() < 0.2) return ['kkkkk', 'essa é boa demais', 'salve', 'que ano', 'PRIMEIRO', '11'][Math.floor(Math.random() * 6)];
+    let r = Math.random() * defaultSim.s, n = 0;
+    while (r > defaultSim.w[n] && n < 9) r -= defaultSim.w[n++];
+    return String(n + 1);
+  }
+  const FAKE_NAMES = ['ana_gamer', 'joaozinho', 'mari.s', 'pedrao', 'bia_lima', 'lucas123', 'carol', 'tiago_br', 'nanda', 'rafa_ttv', 'gui', 'leti'];
+  function simulatedChat(onMsg, onStatus) {
+    const t = setInterval(() => {
+      const n = Math.floor(Math.random() * 300);
+      const name = FAKE_NAMES[n % FAKE_NAMES.length] + (n >= FAKE_NAMES.length ? n : '');
+      onMsg({ user: 'viewer' + n, name, text: String((simulate || defaultSim)()) });
+    }, 120);
+    setTimeout(() => onStatus('on'), 300);
+    return { stop() { clearInterval(t); } };
+  }
+
+  function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }
+  function store(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* sem armazenamento */ } }
+
+  window.Live = {
+    connect(channel, onMsg, onStatus) {
+      return String(channel).toLowerCase() === 'teste' ? simulatedChat(onMsg, onStatus) : connectKick(channel, onMsg, onStatus);
+    },
+    simulator(fn) { simulate = fn || null; },
+    remember(channel) { store({ channel, on: true }); },
+    forget() { store({ channel: load().channel || '', on: false }); },
+    saved() {
+      const v = load();
+      if (!v.channel) { try { const old = JSON.parse(localStorage.getItem('salvauma:kick')); if (old) return { channel: old, on: false }; } catch { /* nada */ } }
+      return { channel: v.channel || '', on: !!v.on };
+    },
+    cleanChannel(input) { return String(input || '').trim().replace(/^.*kick\.com\//i, '').replace(/[/?#].*$/, ''); }
+  };
+})();

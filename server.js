@@ -254,7 +254,8 @@ app.get('/health', (req, res) => res.json({ ok: true, store: store.kind }));
 // Sem cache longo: o navegador confere (ETag) a cada carregamento, então uma versão nova
 // do jogo aparece no próximo F5 em vez de ficar até 1 h presa no cache.
 app.get('/game.js', (req, res) => res.sendFile(path.join(__dirname, 'shared', 'game.js'), { maxAge: 0 }));
-app.use(express.static(path.join(__dirname, 'public'), { maxAge: 0 }));
+// extensions: /salve-uma serve public/salve-uma.html (cada jogo do Conteudinho é uma página)
+app.use(express.static(path.join(__dirname, 'public'), { maxAge: 0, extensions: ['html'] }));
 
 app.use((err, req, res, next) => {
   console.error(err);

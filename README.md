@@ -1,3 +1,13 @@
+# Conteudinho
+
+Site de jogos para o streamer jogar com o chat da live (Kick). A página inicial (`/`) mostra as categorias — Música, Geral, Geografia e Futebol — e cada jogo é uma página própria. O streamer conecta o chat uma vez na página inicial (ou dentro de um jogo) e todas as páginas já abrem ligadas no mesmo canal; a conexão fica em `public/live.js`.
+
+| Página | Jogo |
+|---|---|
+| `/salve-uma` | Salve Uma (abaixo) |
+
+Os outros jogos aparecem na página inicial como "Em breve" e são liberados só com o chat conectado.
+
 # Salve Uma
 
 Jogo de música: a cada rodada aparece um ano e 10 músicas que fizeram sucesso nele, uma por vez, cada uma com a capa do álbum e tocando um trechinho. Um botão de play na capa continua a música ou pausa. Você salva uma e vê quantos por cento das pessoas salvaram cada música.
