@@ -501,6 +501,12 @@
     again.before(b);
   }
 
+  // Na lista de quem acertou, o nick fica escondido até a revelação (data-nome guarda o texto real).
+  const HIDDEN = '🔒 alguém do chat';
+  function revealNames() {
+    document.querySelectorAll('li[data-nome]').forEach((li) => { li.firstChild.textContent = li.dataset.nome; li.removeAttribute('data-nome'); });
+  }
+
   // texto do cronômetro: segundos, ou a espera pelo chat depois do zero
   const timerText = (left, waiting) => (waiting ? '⏳ chat…' : left + ' s');
 
@@ -515,5 +521,5 @@
     });
   }
 
-  window.Kit = { $, el, load, save, norm, shuffle, coverUrl, player, volumeControl, liveBar, Placar, placarPanel, answerVariants, matchAnswer, lev, setting, seg, countdown, rankingFinal, secretKeys, delayMs, delaySec, timerText, now, isPaused, setPaused, sfx, timerSound, replay };
+  window.Kit = { $, el, load, save, norm, shuffle, coverUrl, player, volumeControl, liveBar, Placar, placarPanel, answerVariants, matchAnswer, lev, setting, seg, countdown, rankingFinal, secretKeys, delayMs, delaySec, timerText, revealNames, HIDDEN, now, isPaused, setPaused, sfx, timerSound, replay };
 })();

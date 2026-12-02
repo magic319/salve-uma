@@ -219,7 +219,7 @@ window.PalavraQuiz = (function () {
     s.pts += pts; s.hits += 1; s.name = msg.name;
     Placar.add(msg.user, msg.name, pts);
     Kit.sfx('acerto');
-    if (n < 8) $('w-feed').append(el('li', {}, [el('span', { text: (n === 0 ? '🥇 ' : n === 1 ? '🥈 ' : n === 2 ? '🥉 ' : '✓ ') + msg.name }), el('span', { class: 'q-close-v', text: '+' + pts })]));
+    if (n < 8) $('w-feed').append(el('li', { 'data-nome': (n === 0 ? '🥇 ' : n === 1 ? '🥈 ' : n === 2 ? '🥉 ' : '✓ ') + msg.name }, [el('span', { text: (n === 0 ? '🥇 ' : n === 1 ? '🥈 ' : n === 2 ? '🥉 ' : '✓ ') + Kit.HIDDEN }), el('span', { class: 'q-close-v', text: '+' + pts })]));
     $('w-info').textContent = (n + 1) + ((n + 1) === 1 ? ' pessoa acertou' : ' pessoas acertaram');
     if (cfg.first) reveal(false);
   }
@@ -227,6 +227,7 @@ window.PalavraQuiz = (function () {
   function reveal(skipped) {
     if (round.phase !== 'play') return;
     Kit.sfx('revela');
+    Kit.revealNames();
     round.phase = 'done';
     updateCam();
     clearInterval(timer);

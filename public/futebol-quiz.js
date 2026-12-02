@@ -169,7 +169,8 @@ window.FutebolQuiz = (function () {
   // ---------- chat ----------
   function addFeed(name, pts, n, mine) {
     if (n > 8 && !mine) return;
-    $('b-feed').append(el('li', { class: mine ? 'me' : '' }, [el('span', { text: (n === 1 ? '🥇 ' : n === 2 ? '🥈 ' : n === 3 ? '🥉 ' : '✓ ') + name }), el('span', { class: 'q-close-v', text: '+' + pts })]));
+    // o nick só aparece na revelação (o "Você" do streamer aparece na hora)
+    $('b-feed').append(el('li', { class: mine ? 'me' : '', ...(mine ? {} : { 'data-nome': (n === 1 ? '🥇 ' : n === 2 ? '🥈 ' : n === 3 ? '🥉 ' : '✓ ') + name }) }, [el('span', { text: (n === 1 ? '🥇 ' : n === 2 ? '🥈 ' : n === 3 ? '🥉 ' : '✓ ') + (mine ? name : Kit.HIDDEN) }), el('span', { class: 'q-close-v', text: '+' + pts })]));
   }
   function award(user, name, pts) {
     if (!pts) return;
@@ -204,6 +205,7 @@ window.FutebolQuiz = (function () {
   function reveal() {
     if (!round.open) return;
     Kit.sfx('revela');
+    Kit.revealNames();
     if (round.meCommit) round.meCommit(); // acerto do streamer que ainda esperava o atraso
     round.open = false;
     clearInterval(timer);

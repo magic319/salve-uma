@@ -222,7 +222,8 @@ window.NomeQuiz = (function () {
   // ---------- chat ----------
   function addFeed(name, pts, n, mine) {
     if (n > 8 && !mine) return;
-    $('n-feed').append(el('li', { class: mine ? 'me' : '' }, [el('span', { text: (n === 1 ? '🥇 ' : n === 2 ? '🥈 ' : n === 3 ? '🥉 ' : '✓ ') + name }), el('span', { class: 'q-close-v', text: '+' + pts })]));
+    // o nick só aparece na revelação (o "Você" do streamer aparece na hora)
+    $('n-feed').append(el('li', { class: mine ? 'me' : '', ...(mine ? {} : { 'data-nome': (n === 1 ? '🥇 ' : n === 2 ? '🥈 ' : n === 3 ? '🥉 ' : '✓ ') + name }) }, [el('span', { text: (n === 1 ? '🥇 ' : n === 2 ? '🥈 ' : n === 3 ? '🥉 ' : '✓ ') + (mine ? name : Kit.HIDDEN) }), el('span', { class: 'q-close-v', text: '+' + pts })]));
   }
   function award(user, name, pts) {
     if (!pts) return;
@@ -258,6 +259,7 @@ window.NomeQuiz = (function () {
     if (!round.open) return;
     if (round.meCommit) round.meCommit();
     Kit.sfx('revela');
+    Kit.revealNames();
     round.open = false;
     clearInterval(timer);
     $('n-timer').textContent = '';
