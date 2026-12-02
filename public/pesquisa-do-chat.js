@@ -3,11 +3,11 @@
  * O streamer escreve os 5 palpites ANTES de o chat responder (senão é só ler o chat).
  * Respostas parecidas viram um grupo só: sem acento/maiúscula, sem artigo ("uma cerveja"),
  * plural simples ("cervejas") e erro pequeno de digitação.
- * Pontos: 1º lugar vale 5, 2º vale 4 ... 5º vale 1 — para o streamer (por palpite certo) e
- * para quem do chat respondeu algo do top 5 (vai para o placar da live).
+ * Pontos: 1º lugar vale 5, 2º vale 4 ... 5º vale 1, para o streamer, por palpite certo.
+ * O chat só responde: ninguém do chat ganha ponto por ir com a maioria.
  */
 (function () {
-  const { $, el, shuffle, liveBar, Placar, placarPanel, seg, setting, countdown, norm, lev } = Kit;
+  const { $, el, shuffle, liveBar, placarPanel, seg, setting, countdown, norm, lev } = Kit;
   const RANK_PTS = [5, 4, 3, 2, 1];
   let cfg, list = [], idx = 0, round = null, clock = null, total = 0, history = [];
 
@@ -127,7 +127,6 @@
       return pos;
     });
     total += mine;
-    top.forEach((t, i) => t.people.forEach((p) => Placar.add(p.user, p.name, RANK_PTS[i])));
     const rows = top.map((t, i) => el('li', { class: 'p-row' + (used.has(i) ? ' hit' : ''), style: '--d:' + ((4 - i) * 0.35) + 's' }, [
       el('span', { class: 'p-pos', text: (i + 1) + 'º' }),
       el('span', { class: 'p-label', text: t.label }),
