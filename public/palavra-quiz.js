@@ -221,7 +221,7 @@ window.PalavraQuiz = (function () {
     s.pts += pts; s.hits += 1; s.name = msg.name;
     Placar.add(msg.user, msg.name, pts);
     if (!Kit.hideHits()) Kit.sfx('acerto');
-    if (n < 8) $('w-feed').append(el('li', { 'data-nome': (n === 0 ? '🥇 ' : n === 1 ? '🥈 ' : n === 2 ? '🥉 ' : '✓ ') + msg.name }, [el('span', { text: (n === 0 ? '🥇 ' : n === 1 ? '🥈 ' : n === 2 ? '🥉 ' : '✓ ') + Kit.HIDDEN }), el('span', { class: 'q-close-v', text: '+' + pts })]));
+    if (n < 10) $('w-feed').append(el('li', { 'data-nome': (n === 0 ? '🥇 ' : n === 1 ? '🥈 ' : n === 2 ? '🥉 ' : (n + 1) + 'º ') + msg.name }, [el('span', { text: (n === 0 ? '🥇 ' : n === 1 ? '🥈 ' : n === 2 ? '🥉 ' : (n + 1) + 'º ') + Kit.HIDDEN }), el('span', { class: 'q-close-v', text: '+' + pts })]));
     if (!Kit.hideHits()) $('w-info').textContent = (n + 1) + ((n + 1) === 1 ? ' pessoa acertou' : ' pessoas acertaram');
     if (cfg.first) reveal(false);
   }

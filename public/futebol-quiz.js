@@ -170,9 +170,9 @@ window.FutebolQuiz = (function () {
 
   // ---------- chat ----------
   function addFeed(name, pts, n, mine) {
-    if (n > 8 && !mine) return;
+    if (n > 10 && !mine) return;
     // o nick só aparece na revelação (o "Você" do streamer aparece na hora)
-    $('b-feed').append(el('li', { class: mine ? 'me' : '', ...(mine ? {} : { 'data-nome': (n === 1 ? '🥇 ' : n === 2 ? '🥈 ' : n === 3 ? '🥉 ' : '✓ ') + name }) }, [el('span', { text: (n === 1 ? '🥇 ' : n === 2 ? '🥈 ' : n === 3 ? '🥉 ' : '✓ ') + (mine ? name : Kit.HIDDEN) }), el('span', { class: 'q-close-v', text: '+' + pts })]));
+    $('b-feed').append(el('li', { class: mine ? 'me' : '', ...(mine ? {} : { 'data-nome': (n === 1 ? '🥇 ' : n === 2 ? '🥈 ' : n === 3 ? '🥉 ' : n + 'º ') + name }) }, [el('span', { text: (n === 1 ? '🥇 ' : n === 2 ? '🥈 ' : n === 3 ? '🥉 ' : n + 'º ') + (mine ? name : Kit.HIDDEN) }), el('span', { class: 'q-close-v', text: '+' + pts })]));
   }
   function award(user, name, pts) {
     if (!pts) return;
@@ -228,13 +228,13 @@ window.FutebolQuiz = (function () {
       close.sort((a, b) => a.d - b.d || (a.me ? -1 : 0));
       const mine = round.answers.get(ME);
       $('b-me').textContent = !mine ? 'Você não chutou.' : 'Você chutou ' + mine.v + (mine.v === y ? ': na mosca! +10' : ' (' + Math.abs(mine.v - y) + ' de diferença) +' + yearPts(Math.abs(mine.v - y)));
-      const top = close.slice(0, 5);
+      const top = close.slice(0, 10);
       const meRow = close.find((c) => c.me);
       if (meRow && !top.includes(meRow)) top.push(meRow);
       $('b-result').replaceChildren(
         el('div', { class: 'q-year-big', text: String(y) }),
         el('p', { class: 'note', text: n ? 'Média do chat: ' + Math.round(sum / n) + ' · ' + n + (n === 1 ? ' resposta' : ' respostas') : 'Ninguém do chat respondeu.' }),
-        top.length ? el('ol', { class: 'q-close' }, top.map((c) => el('li', { class: c.me ? 'me' : '' }, [el('span', { text: c.name }), el('span', { class: 'q-close-v', text: c.v + (c.d ? ' (' + c.d + ')' : ' ✓') })]))) : null
+        top.length ? el('ol', { class: 'q-close q-anos' }, top.map((c) => el('li', { class: c.me ? 'me' : '' }, [el('span', { text: (close.indexOf(c) + 1) + 'º ' + c.name }), el('span', { class: 'q-close-v', text: c.v + (c.d ? ' (' + c.d + (c.d === 1 ? ' ano)' : ' anos)') : ' ✓') + (yearPts(c.d) ? ' · +' + yearPts(c.d) : '') })]))) : null
       );
       $('b-info').textContent = close.length ? 'Chegou mais perto: ' + close[0].name + ' (' + close[0].v + ').' : '';
     } else {
