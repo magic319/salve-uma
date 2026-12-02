@@ -78,6 +78,7 @@ window.FutebolQuiz = (function () {
     $('b-fill').style.width = (idx / items.length * 100) + '%';
     if ($('b-clues')) $('b-clues').replaceChildren(); // 'Que ano foi?' não tem dicas
     $('b-feed').replaceChildren();
+    $('b-feed').hidden = Kit.hideHits(); // com a opção "só no fim", a lista aparece na revelação
     $('b-result').replaceChildren();
     if (mode === 'ano') {
       $('b-ask').replaceChildren(el('span', { class: 'b-fact', text: it[1] }), el('small', { text: 'Em que ano foi isso?' }));
@@ -85,7 +86,7 @@ window.FutebolQuiz = (function () {
       $('b-ask').replaceChildren(document.createTextNode(ASK[mode]));
     }
     renderForm();
-    $('b-info').textContent = mode === 'ano' ? 'Chat: 0 respostas' : 'Ninguém acertou ainda.';
+    $('b-info').textContent = mode === 'ano' ? 'Chat: 0 respostas' : Kit.hideHits() ? 'Quem acertou aparece só no fim da rodada.' : 'Ninguém acertou ainda.';
     $('b-me').textContent = mode === 'ano' ? 'Você joga junto: chute o ano (vale o primeiro chute, como no chat).' : 'Você joga junto: chute quantas vezes quiser.';
     $('b-next').textContent = 'Revelar agora';
     // chat de teste
@@ -196,10 +197,10 @@ window.FutebolQuiz = (function () {
     const pts = hitPts(chatClues());
     round.solved.set(msg.user, { name: msg.name, pts });
     award(msg.user, msg.name, pts);
-    Kit.sfx('acerto');
+    if (!Kit.hideHits()) Kit.sfx('acerto');
     const n = round.solved.size;
     const chatN = n - (round.solved.has(ME) ? 1 : 0);
-    $('b-info').textContent = chatN + (chatN === 1 ? ' pessoa do chat acertou' : ' pessoas do chat acertaram');
+    if (!Kit.hideHits()) $('b-info').textContent = chatN + (chatN === 1 ? ' pessoa do chat acertou' : ' pessoas do chat acertaram');
     addFeed(msg.name, pts, n, false);
   }
 
@@ -277,6 +278,7 @@ window.FutebolQuiz = (function () {
     else seg('opt-time', [30, 45, 60].map((n) => [n, n + ' s']), 'fq-time', 45);
     // a foto do jogador aparece logo abaixo do nome, antes das dicas (sem precisar rolar a página)
     if ($('b-clues')) $('b-clues').before($('b-result'));
+    Kit.hitsOption();
     $('start').addEventListener('click', startGame);
     $('b-next').addEventListener('click', next);
     $('f-again').addEventListener('click', () => view('setup'));

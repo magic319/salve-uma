@@ -503,7 +503,14 @@
 
   // Na lista de quem acertou, o nick fica escondido até a revelação (data-nome guarda o texto real).
   const HIDDEN = '🔒 alguém do chat';
+  // Acertos do chat durante a rodada: escondidos até o fim (padrão, evita o chat copiar) ou na hora.
+  const hideHits = () => load('conteudinho:acertos', 'fim') !== 'hora';
+  function hitsOption() {
+    if (!document.getElementById('opt-acertos')) return;
+    seg('opt-acertos', [['fim', 'Só no fim da rodada'], ['hora', 'Na hora']], 'acertos', 'fim');
+  }
   function revealNames() {
+    document.querySelectorAll('.q-feed[hidden]').forEach((f) => { f.hidden = false; });
     document.querySelectorAll('li[data-nome]').forEach((li) => { li.firstChild.textContent = li.dataset.nome; li.removeAttribute('data-nome'); });
   }
 
@@ -539,5 +546,5 @@
     });
   }
 
-  window.Kit = { $, el, load, save, norm, shuffle, coverUrl, player, volumeControl, liveBar, Placar, placarPanel, answerVariants, matchAnswer, lev, setting, seg, countdown, rankingFinal, secretKeys, delayMs, delaySec, timerText, revealNames, HIDDEN, fresh, now, isPaused, setPaused, sfx, timerSound, replay };
+  window.Kit = { $, el, load, save, norm, shuffle, coverUrl, player, volumeControl, liveBar, Placar, placarPanel, answerVariants, matchAnswer, lev, setting, seg, countdown, rankingFinal, secretKeys, delayMs, delaySec, timerText, revealNames, HIDDEN, fresh, hideHits, hitsOption, now, isPaused, setPaused, sfx, timerSound, replay };
 })();

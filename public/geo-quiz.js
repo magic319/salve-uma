@@ -140,7 +140,7 @@ window.GeoQuiz = (function () {
     $('g-ask').replaceChildren(...ask);
     renderAnswers(typing);
     $('g-me').textContent = typing ? (limited() ? 'Você joga junto: são 2 chutes por rodada, como o chat.' : 'Você joga junto: chute quantas vezes quiser.') : 'Você joga junto: aperte 1, 2, 3 ou 4 no teclado (o chat não vê a tecla; clicando, vê o mouse). Vale a ordem de quem responde.';
-    $('g-info').textContent = typing ? (limited() ? 'Cada pessoa tem 2 chutes. Ninguém acertou ainda.' : 'Ninguém acertou ainda.') : 'Chat: 0 respostas';
+    $('g-info').textContent = typing ? ((limited() ? 'Cada pessoa tem 2 chutes. ' : '') + (Kit.hideHits() ? 'Quem acertou aparece só no fim da rodada.' : 'Ninguém acertou ainda.')) : 'Chat: 0 respostas';
     $('g-next').textContent = 'Revelar agora';
     $('g-skip').hidden = mode !== 'foto';
     // chat de teste
@@ -246,13 +246,13 @@ window.GeoQuiz = (function () {
           const pts = TYPE_PTS[pos] || 5;
           r.solved.set(ME, { name: 'Você', pts });
           award(ME, 'Você', pts);
-          if (round === r) { $('g-me').textContent = '✓ Você acertou em ' + (pos + 1) + 'º! +' + pts; addFeed('Você', pts, pos + 1, true); }
+          if (round === r) { $('g-me').textContent = Kit.hideHits() ? '✓ Você acertou! A posição aparece no fim da rodada.' : '✓ Você acertou em ' + (pos + 1) + 'º! +' + pts; addFeed('Você', pts, pos + 1, true); }
         };
         if (Kit.delayMs()) { $('g-me').textContent = '✓ Acertou! Sua posição entra daqui a ' + Kit.delaySec().toLocaleString('pt-BR') + ' s (atraso da live).'; r.meTimer = setTimeout(r.meCommit, Kit.delayMs()); } else r.meCommit();
       };
       lock.addEventListener('click', doGuess);
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') doGuess(); });
-      box.replaceChildren(el('div', { class: 'q-year-form' }, [input, lock]), el('ol', { class: 'q-close q-feed', id: 'g-feed' }));
+      box.replaceChildren(el('div', { class: 'q-year-form' }, [input, lock]), el('ol', { class: 'q-close q-feed', id: 'g-feed', ...(Kit.hideHits() ? { hidden: '' } : {}) }));
     } else {
       box.className = 'q-options';
       box.replaceChildren(...round.options.map((x, i) => {
@@ -298,10 +298,10 @@ window.GeoQuiz = (function () {
       const pts = TYPE_PTS[round.solved.size] || 5;
       round.solved.set(msg.user, { name: msg.name, pts });
       award(msg.user, msg.name, pts);
-      Kit.sfx('acerto');
+      if (!Kit.hideHits()) Kit.sfx('acerto');
       const n = round.solved.size;
       const chatN = n - (round.solved.has(ME) ? 1 : 0);
-      $('g-info').textContent = chatN + (chatN === 1 ? ' pessoa do chat acertou' : ' pessoas do chat acertaram');
+      if (!Kit.hideHits()) $('g-info').textContent = chatN + (chatN === 1 ? ' pessoa do chat acertou' : ' pessoas do chat acertaram');
       addFeed(msg.name, pts, n, false);
       return;
     }
@@ -398,6 +398,7 @@ window.GeoQuiz = (function () {
       if (b) b.click();
       return !!b;
     });
+    Kit.hitsOption();
     $('start').addEventListener('click', startGame);
     $('g-next').addEventListener('click', next);
     $('g-skip').addEventListener('click', skipPhoto);

@@ -137,6 +137,7 @@ window.PalavraQuiz = (function () {
     $('w-mask').textContent = maskOf(word, round.shown);
     $('w-mask').hidden = true;
     $('w-feed').replaceChildren();
+    $('w-feed').hidden = Kit.hideHits(); // com a opção "só no fim", a lista aparece na revelação
     $('w-result').replaceChildren();
     if (board) board.clear();
     renderReady();
@@ -219,9 +220,9 @@ window.PalavraQuiz = (function () {
     const s = scores[msg.user] || (scores[msg.user] = { name: msg.name, pts: 0, hits: 0 });
     s.pts += pts; s.hits += 1; s.name = msg.name;
     Placar.add(msg.user, msg.name, pts);
-    Kit.sfx('acerto');
+    if (!Kit.hideHits()) Kit.sfx('acerto');
     if (n < 8) $('w-feed').append(el('li', { 'data-nome': (n === 0 ? '🥇 ' : n === 1 ? '🥈 ' : n === 2 ? '🥉 ' : '✓ ') + msg.name }, [el('span', { text: (n === 0 ? '🥇 ' : n === 1 ? '🥈 ' : n === 2 ? '🥉 ' : '✓ ') + Kit.HIDDEN }), el('span', { class: 'q-close-v', text: '+' + pts })]));
-    $('w-info').textContent = (n + 1) + ((n + 1) === 1 ? ' pessoa acertou' : ' pessoas acertaram');
+    if (!Kit.hideHits()) $('w-info').textContent = (n + 1) + ((n + 1) === 1 ? ' pessoa acertou' : ' pessoas acertaram');
     if (cfg.first) reveal(false);
   }
 
@@ -341,6 +342,7 @@ window.PalavraQuiz = (function () {
     renderCamButtons();
     seg('opt-fim', [['primeiro', 'No 1º acerto'], ['tempo', 'No fim do tempo']], (mode === 'desenho' ? 'wd-' : 'wm-') + 'fim', 'primeiro');
     if (mode === 'desenho') board = makeBoard($('w-canvas'), $('w-draw-tools'));
+    Kit.hitsOption();
     $('start').addEventListener('click', startGame);
     $('w-next').addEventListener('click', next);
     $('w-skip').addEventListener('click', () => reveal(true));

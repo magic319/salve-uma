@@ -136,7 +136,7 @@ window.NomeQuiz = (function () {
     $('n-ask').replaceChildren(...ask);
     renderAnswers(typing);
     $('n-me').textContent = typing ? 'Você joga junto: chute quantas vezes quiser.' : 'Você joga junto: aperte 1, 2, 3 ou 4 no teclado (o chat não vê a tecla; clicando, vê o mouse).';
-    $('n-info').textContent = typing ? 'Ninguém acertou ainda.' : 'Chat: 0 respostas';
+    $('n-info').textContent = typing ? (Kit.hideHits() ? 'Quem acertou aparece só no fim da rodada.' : 'Ninguém acertou ainda.') : 'Chat: 0 respostas';
     $('n-next').textContent = 'Revelar agora';
     // chat de teste
     Live.simulator(typing
@@ -192,13 +192,13 @@ window.NomeQuiz = (function () {
           const pts = TYPE_PTS[pos] || 5;
           r.solved.set(ME, { name: 'Você', pts });
           award(ME, 'Você', pts);
-          if (round === r) { $('n-me').textContent = '✓ Você acertou em ' + (pos + 1) + 'º! +' + pts; addFeed('Você', pts, pos + 1, true); }
+          if (round === r) { $('n-me').textContent = Kit.hideHits() ? '✓ Você acertou! A posição aparece no fim da rodada.' : '✓ Você acertou em ' + (pos + 1) + 'º! +' + pts; addFeed('Você', pts, pos + 1, true); }
         };
         if (Kit.delayMs()) { $('n-me').textContent = '✓ Acertou! Sua posição entra daqui a ' + Kit.delaySec().toLocaleString('pt-BR') + ' s (atraso da live).'; r.meTimer = setTimeout(r.meCommit, Kit.delayMs()); } else r.meCommit();
       };
       go.addEventListener('click', doGuess);
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') doGuess(); });
-      box.replaceChildren(el('div', { class: 'q-year-form' }, [input, go]), el('ol', { class: 'q-close q-feed', id: 'n-feed' }));
+      box.replaceChildren(el('div', { class: 'q-year-form' }, [input, go]), el('ol', { class: 'q-close q-feed', id: 'n-feed', ...(Kit.hideHits() ? { hidden: '' } : {}) }));
     } else {
       box.className = 'q-options';
       box.replaceChildren(...round.options.map((x, i) => {
@@ -240,10 +240,10 @@ window.NomeQuiz = (function () {
       const pts = TYPE_PTS[round.solved.size] || 5;
       round.solved.set(msg.user, { name: msg.name, pts });
       award(msg.user, msg.name, pts);
-      Kit.sfx('acerto');
+      if (!Kit.hideHits()) Kit.sfx('acerto');
       const n = round.solved.size;
       const chatN = n - (round.solved.has(ME) ? 1 : 0);
-      $('n-info').textContent = chatN + (chatN === 1 ? ' pessoa do chat acertou' : ' pessoas do chat acertaram');
+      if (!Kit.hideHits()) $('n-info').textContent = chatN + (chatN === 1 ? ' pessoa do chat acertou' : ' pessoas do chat acertaram');
       addFeed(msg.name, pts, n, false);
       return;
     }
@@ -329,6 +329,7 @@ window.NomeQuiz = (function () {
       if (b) b.click();
       return !!b;
     });
+    Kit.hitsOption();
     $('start').addEventListener('click', startGame);
     $('n-next').addEventListener('click', next);
     $('f-again').addEventListener('click', () => view('setup'));
