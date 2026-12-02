@@ -266,7 +266,7 @@
     showDelay();
     // "?" com um balãozinho explicando para que serve
     const helpBtn = el('button', { type: 'button', class: 'delay-help-btn', 'aria-label': 'Para que serve medir o atraso?', 'aria-expanded': 'false', text: '?' });
-    const bubble = el('span', { class: 'delay-bubble', role: 'tooltip', id: 'delay-bubble', text: 'O chat vê a sua live alguns segundos depois de você, e isso te dá vantagem. Clique em "Medir atraso" (caso você queira disputar com o chat) e peça para o chat digitar o número que aparecer: o site mede esse atraso e ajusta os jogos sozinho (depois dá para ajustar em meio segundo). Seu acerto só conta depois desse tempo, as dicas valem no tempo do chat e o cronômetro espera o chat antes de revelar.' });
+    const bubble = el('span', { class: 'delay-bubble', role: 'tooltip', id: 'delay-bubble', text: 'O chat vê a live alguns segundos depois de você. Se quiser disputar com o chat, clique em "Medir atraso" e peça para digitarem o número que aparecer: o site desconta esse atraso nos jogos. Dá para ajustar depois em meio segundo.' });
     helpBtn.setAttribute('aria-describedby', 'delay-bubble');
     const help = el('span', { class: 'delay-help' }, [helpBtn, bubble]);
     helpBtn.addEventListener('click', () => { const on = !help.classList.contains('open'); help.classList.toggle('open', on); helpBtn.setAttribute('aria-expanded', String(on)); });

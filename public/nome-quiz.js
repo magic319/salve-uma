@@ -76,6 +76,15 @@ window.NomeQuiz = (function () {
     all.forEach((it) => variantsOf(it).forEach((v) => { if (!ownersOf.has(v)) ownersOf.set(v, new Set()); ownersOf.get(v).add(it.id); }));
   }
   const FILL = /^(acho que (e |eh )?|eu acho que (e )?|e (o |a )?|eh (o |a )?|sera (que e )?|foi (o |a )?)/;
+  // Que estádio é esse?: 2 chutes por pessoa por rodada; só conta como chute o nome de um estádio
+  // (conversa no chat não gasta chute).
+  const MAX_TRIES = 2;
+  const limited = () => mode === 'estadio';
+  function isNameGuess(text) {
+    let g = norm(text);
+    for (let i = 0; i < 2; i++) g = g.replace(FILL, '');
+    return !!g && (ownersOf.has(g) || ownersOf.has(g.replace(/^(o|a|os|as)\s+/, '')));
+  }
   function isRight(text, it, variants) {
     let g = norm(text);
     for (let i = 0; i < 2; i++) g = g.replace(FILL, '');
@@ -115,7 +124,7 @@ window.NomeQuiz = (function () {
     clearInterval(timer);
     const it = items[idx];
     const typing = cfg.style === 'digitar';
-    round = { it, open: true, start: Kit.now(), endsAt: Kit.now() + cfg.time * 1000, mine: null, answers: new Map(), order: [], solved: new Map(), variants: variantsOf(it), tries: 0 };
+    round = { chatTries: new Map(), it, open: true, start: Kit.now(), endsAt: Kit.now() + cfg.time * 1000, mine: null, answers: new Map(), order: [], solved: new Map(), variants: variantsOf(it), tries: 0 };
     round.hintAt = round.start + cfg.time * 500;
     if (!typing) { round.options = shuffle([it, ...distractors(it)]); round.correct = round.options.indexOf(it); }
     $('n-progress').textContent = 'Rodada ' + (idx + 1) + ' de ' + items.length;
@@ -135,8 +144,8 @@ window.NomeQuiz = (function () {
     }
     $('n-ask').replaceChildren(...ask);
     renderAnswers(typing);
-    $('n-me').textContent = typing ? 'Você joga junto: chute quantas vezes quiser.' : 'Você joga junto: aperte 1, 2, 3 ou 4 no teclado (o chat não vê a tecla; clicando, vê o mouse).';
-    $('n-info').textContent = typing ? (Kit.hideHits() ? 'Quem acertou aparece só no fim da rodada.' : 'Ninguém acertou ainda.') : 'Chat: 0 respostas';
+    $('n-me').textContent = typing ? (limited() ? 'Você joga junto: são 2 chutes por rodada, como o chat.' : 'Você joga junto: chute quantas vezes quiser.') : 'Você joga junto: aperte 1, 2, 3 ou 4 no teclado (o chat não vê a tecla; clicando, vê o mouse).';
+    $('n-info').textContent = typing ? (limited() ? 'Cada pessoa tem 2 chutes. ' : '') + (Kit.hideHits() ? 'Quem acertou aparece só no fim da rodada.' : 'Ninguém acertou ainda.') : 'Chat: 0 respostas';
     $('n-next').textContent = 'Revelar agora';
     // chat de teste
     Live.simulator(typing
@@ -182,7 +191,12 @@ window.NomeQuiz = (function () {
         if (!round.open || round.meCommit || !v) { input.focus(); return; }
         round.tries++;
         input.value = '';
-        if (!isRight(v, round.it, round.variants)) { $('n-me').textContent = '✗ Errou (chute ' + round.tries + '). Chuta de novo!'; input.focus(); return; }
+        if (!isRight(v, round.it, round.variants)) {
+          if (limited() && round.tries >= MAX_TRIES) { input.disabled = true; go.disabled = true; $('n-me').textContent = '✗ Errou os ' + MAX_TRIES + ' chutes desta rodada.'; return; }
+          $('n-me').textContent = '✗ Errou (chute ' + round.tries + (limited() ? ' de ' + MAX_TRIES : '') + '). Chuta de novo!';
+          input.focus();
+          return;
+        }
         input.disabled = true; go.disabled = true;
         const r = round;
         r.meCommit = () => {
@@ -236,7 +250,12 @@ window.NomeQuiz = (function () {
   function onChat(msg) {
     if (!round || !round.open || !msg.user) return;
     if (cfg.style === 'digitar') {
-      if (round.solved.has(msg.user) || !isRight(msg.text, round.it, round.variants)) return;
+      if (round.solved.has(msg.user)) return;
+      if (limited()) {
+        const used = round.chatTries.get(msg.user) || 0;
+        if (used >= MAX_TRIES) return; // já gastou os 2 chutes
+        if (!isRight(msg.text, round.it, round.variants)) { if (isNameGuess(msg.text)) round.chatTries.set(msg.user, used + 1); return; }
+      } else if (!isRight(msg.text, round.it, round.variants)) return;
       const pts = TYPE_PTS[round.solved.size] || 5;
       round.solved.set(msg.user, { name: msg.name, pts });
       award(msg.user, msg.name, pts);
@@ -337,7 +356,7 @@ window.NomeQuiz = (function () {
     placarPanel($('placar'));
     view('none');
     liveBar($('livebar'), onChat, onLiveChange);
-    window.__nq = { item: () => round && round.it, isRight: (t, id) => { const it = all.find((x) => x.id === id); return isRight(t, it, variantsOf(it)); }, all: () => all };
+    window.__nq = { chat: (m) => onChat(m), item: () => round && round.it, isRight: (t, id) => { const it = all.find((x) => x.id === id); return isRight(t, it, variantsOf(it)); }, all: () => all };
   }
 
   return { start };
