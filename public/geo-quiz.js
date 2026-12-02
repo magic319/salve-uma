@@ -36,6 +36,15 @@ window.GeoQuiz = (function () {
     PAISES.forEach((p) => { if (!p[field()]) return; variantsOf(p).forEach((v) => { if (!ownersOf.has(v)) ownersOf.set(v, new Set()); ownersOf.get(v).add(p.code); }); });
   }
   const FILL = /^(acho que (e |eh )?|eu acho que (e )?|e (o |a )?|eh (o |a )?|sera (que e )?|capital (e |de )?)/;
+  // Onde é isso?: cada pessoa tem 2 chutes por rodada. Só conta como chute uma mensagem que é o
+  // nome de algum país (conversa no chat não gasta chute).
+  const MAX_TRIES = 2;
+  const limited = () => mode === 'foto';
+  function isCountryGuess(text) {
+    let g = norm(text);
+    for (let i = 0; i < 2; i++) g = g.replace(FILL, '');
+    return !!g && (ownersOf.has(g) || ownersOf.has(g.replace(/^(o|a|os|as)\s+/, '')));
+  }
   function isRight(text, p, variants) {
     let g = norm(text);
     for (let i = 0; i < 2; i++) g = g.replace(FILL, '');
@@ -114,7 +123,7 @@ window.GeoQuiz = (function () {
     clearInterval(timer);
     const p = items[idx];
     const typing = cfg.style === 'digitar';
-    round = { p, open: true, endsAt: Kit.now() + cfg.time * 1000, mine: null, answers: new Map(), order: [], solved: new Map(), variants: variantsOf(p) };
+    round = { chatTries: new Map(), p, open: true, endsAt: Kit.now() + cfg.time * 1000, mine: null, answers: new Map(), order: [], solved: new Map(), variants: variantsOf(p) };
     if (typing) round.hintAt = Kit.now() + cfg.time * 500;
     else { round.options = shuffle([p, ...distractors(p)]); round.correct = round.options.indexOf(p); }
     $('g-progress').textContent = 'Rodada ' + (idx + 1) + ' de ' + items.length;
@@ -130,8 +139,8 @@ window.GeoQuiz = (function () {
     }
     $('g-ask').replaceChildren(...ask);
     renderAnswers(typing);
-    $('g-me').textContent = typing ? 'Você joga junto: chute quantas vezes quiser.' : 'Você joga junto: aperte 1, 2, 3 ou 4 no teclado (o chat não vê a tecla; clicando, vê o mouse). Vale a ordem de quem responde.';
-    $('g-info').textContent = typing ? 'Ninguém acertou ainda.' : 'Chat: 0 respostas';
+    $('g-me').textContent = typing ? (limited() ? 'Você joga junto: são 2 chutes por rodada, como o chat.' : 'Você joga junto: chute quantas vezes quiser.') : 'Você joga junto: aperte 1, 2, 3 ou 4 no teclado (o chat não vê a tecla; clicando, vê o mouse). Vale a ordem de quem responde.';
+    $('g-info').textContent = typing ? (limited() ? 'Cada pessoa tem 2 chutes. Ninguém acertou ainda.' : 'Ninguém acertou ainda.') : 'Chat: 0 respostas';
     $('g-next').textContent = 'Revelar agora';
     $('g-skip').hidden = mode !== 'foto';
     // chat de teste
@@ -222,7 +231,12 @@ window.GeoQuiz = (function () {
         if (!round.open || round.meCommit || !v) { input.focus(); return; }
         round.tries = (round.tries || 0) + 1;
         input.value = '';
-        if (!isRight(v, round.p, round.variants)) { $('g-me').textContent = '✗ Errou (chute ' + round.tries + '). Chuta de novo!'; input.focus(); return; }
+        if (!isRight(v, round.p, round.variants)) {
+          if (limited() && round.tries >= MAX_TRIES) { input.disabled = true; lock.disabled = true; $('g-me').textContent = '✗ Errou os ' + MAX_TRIES + ' chutes desta rodada.'; return; }
+          $('g-me').textContent = '✗ Errou (chute ' + round.tries + (limited() ? ' de ' + MAX_TRIES : '') + '). Chuta de novo!';
+          input.focus();
+          return;
+        }
         input.disabled = true; lock.disabled = true;
         const r = round;
         r.meCommit = () => {
@@ -275,7 +289,12 @@ window.GeoQuiz = (function () {
   function onChat(msg) {
     if (!round || !round.open || !msg.user) return;
     if (cfg.style === 'digitar') {
-      if (round.solved.has(msg.user) || !isRight(msg.text, round.p, round.variants)) return;
+      if (round.solved.has(msg.user)) return;
+      if (limited()) {
+        const used = round.chatTries.get(msg.user) || 0;
+        if (used >= MAX_TRIES) return; // já gastou os 2 chutes
+        if (!isRight(msg.text, round.p, round.variants)) { if (isCountryGuess(msg.text)) round.chatTries.set(msg.user, used + 1); return; }
+      } else if (!isRight(msg.text, round.p, round.variants)) return;
       const pts = TYPE_PTS[round.solved.size] || 5;
       round.solved.set(msg.user, { name: msg.name, pts });
       award(msg.user, msg.name, pts);
@@ -387,7 +406,7 @@ window.GeoQuiz = (function () {
     placarPanel($('placar'));
     view('none');
     liveBar($('livebar'), onChat, onLiveChange);
-    window.__geo = { isRight: (t, code) => { const p = PAISES.find((x) => x.code === code); return isRight(t, p, variantsOf(p)); }, build: buildOwners };
+    window.__geo = { chat: (m) => onChat(m), item: () => round && round.p, isRight: (t, code) => { const p = PAISES.find((x) => x.code === code); return isRight(t, p, variantsOf(p)); }, build: buildOwners };
   }
 
   return { start };
