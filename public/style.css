@@ -676,3 +676,5 @@ kbd {
 
 .n-estadio { padding: 0; background: var(--surface-2); max-width: 720px; margin-inline: auto; }
 .n-estadio .n-crest { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 0; }
+
+.delay-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }

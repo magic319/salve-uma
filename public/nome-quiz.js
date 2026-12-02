@@ -13,6 +13,8 @@ window.NomeQuiz = (function () {
   const ME = '__streamer__';
   const TYPE_PTS = [15, 12, 10];
   const BONUS = [5, 3, 2];
+  // desfoque inicial: escudo e jogador bem embaçados; estádio só um pouco
+  const BLUR = () => (mode === 'estadio' ? 8 : 45);
   const mask = (t) => t.replace(/[\p{L}\p{N}]/gu, '_');
   let mode, cfg, items = [], idx = 0, round = null, timer = null, scores = {}, me = { pts: 0, hits: 0 }, ownersOf, all = [];
 
@@ -123,7 +125,7 @@ window.NomeQuiz = (function () {
       $('n-stage').replaceChildren(el('p', { class: 'n-tema', text: GROUPS()[it.group] || '' }), el('blockquote', { class: 'n-quote', text: '“' + it.text + '”' }));
     } else {
       $('n-stage').className = 'n-stage n-escudo' + (mode === 'craque' ? ' n-foto' : mode === 'estadio' ? ' n-estadio' : '');
-      $('n-stage').replaceChildren(el('img', { src: it.img, alt: mode === 'craque' ? 'Foto de um jogador' : mode === 'estadio' ? 'Foto de um estádio' : 'Escudo de um time', class: 'n-crest', id: 'n-crest', style: 'filter: blur(45px)' }));
+      $('n-stage').replaceChildren(el('img', { src: it.img, alt: mode === 'craque' ? 'Foto de um jogador' : mode === 'estadio' ? 'Foto de um estádio' : 'Escudo de um time', class: 'n-crest', id: 'n-crest', style: 'filter: blur(' + BLUR() + 'px)' }));
     }
     const ask = [document.createTextNode(mode === 'frase' ? 'Quem disse isso?' : mode === 'craque' ? 'Quem é esse jogador?' : mode === 'estadio' ? 'Que estádio é esse?' : 'De que time é esse escudo?')];
     if (typing) {
@@ -157,8 +159,8 @@ window.NomeQuiz = (function () {
     $('n-timer').textContent = round.open ? Kit.timerText(left, waiting) : '';
     // escudo e foto: começam bem embaçados e vão ficando nítidos aos poucos, até 90% do tempo
     if (round.open && mode !== 'frase') {
-      const frac = Math.min(1, (t - round.start) / (cfg.time * 1000 * 0.9));
-      const c = $('n-crest'); if (c) c.style.filter = 'blur(' + (45 * (1 - frac)).toFixed(1) + 'px)';
+      const frac = Math.min(1, (t - round.start) / (cfg.time * 1000 * (mode === 'estadio' ? 0.6 : 0.9)));
+      const c = $('n-crest'); if (c) c.style.filter = 'blur(' + (BLUR() * (1 - frac)).toFixed(1) + 'px)';
     }
     if (round.open && round.hintAt && t >= round.hintAt) {
       round.hintAt = 0;

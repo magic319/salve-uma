@@ -177,6 +177,35 @@
   const delaySec = () => Math.max(0, Math.min(30, Number(load('conteudinho:delay', 0)) || 0));
   const delayMs = () => delaySec() * 1000;
 
+  // Ajuste fino do atraso (−/+ 0,5 s), medir de novo ou zerar. Abre ao clicar no botão do atraso.
+  function delayAdjust(state, onDone, msg) {
+    const val = el('p', { class: 'delay-code' });
+    const show = () => { val.textContent = delaySec().toLocaleString('pt-BR') + ' s'; };
+    const set = (v) => { save('conteudinho:delay', Math.max(0, Math.min(30, Math.round(v * 2) / 2))); show(); if (onDone) onDone(delaySec()); };
+    const minus = el('button', { type: 'button', class: 'btn btn-ghost', text: '− 0,5 s', 'aria-label': 'Diminuir meio segundo' });
+    const plus = el('button', { type: 'button', class: 'btn btn-ghost', text: '+ 0,5 s', 'aria-label': 'Aumentar meio segundo' });
+    const again = el('button', { type: 'button', class: 'btn btn-ghost', text: 'Medir de novo' });
+    const zero = el('button', { type: 'button', class: 'btn btn-ghost', text: 'Sem atraso' });
+    const done = el('button', { type: 'button', class: 'btn btn-live', text: 'Pronto' });
+    const modal = el('div', { class: 'delay-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Atraso da live' }, [
+      el('div', { class: 'delay-box' }, [
+        el('p', { class: 'delay-title', text: 'Atraso da live' }), val,
+        el('div', { class: 'delay-row' }, [minus, plus]),
+        el('p', { class: 'delay-status', text: msg || 'O chat vê a live esse tanto de tempo depois de você.' }),
+        el('div', { class: 'delay-row' }, [again, zero, done])
+      ])
+    ]);
+    minus.addEventListener('click', () => set(delaySec() - 0.5));
+    plus.addEventListener('click', () => set(delaySec() + 0.5));
+    zero.addEventListener('click', () => set(0));
+    again.addEventListener('click', () => { modal.remove(); measureDelay(state, onDone); });
+    done.addEventListener('click', () => modal.remove());
+    modal.addEventListener('keydown', (e) => { if (e.key === 'Escape') modal.remove(); });
+    show();
+    document.body.append(modal);
+    done.focus();
+  }
+
   // Mostra um código; o chat digita; o atraso é o tempo até as primeiras respostas, menos o tempo de digitar.
   function measureDelay(state, onDone) {
     const code = String(1000 + Math.floor(Math.random() * 9000));
@@ -198,15 +227,13 @@
       cancel.textContent = 'Fechar';
       cancel.onclick = () => modal.remove();
       if (!times.length) { status.textContent = 'Ninguém digitou o código. Tente de novo quando o chat estiver ativo.'; return; }
-      // mediana das primeiras respostas (até 5), menos ~1,5 s de quem leu e digitou rápido
-      const first = times.slice(0, 5);
-      const med = first[Math.floor((first.length - 1) / 2)];
-      const sec = Math.max(0, Math.min(30, Math.round((med - 1.5) * 2) / 2));
+      // a resposta mais rápida, menos ~2 s de ler o número, digitar e enviar
+      // (a mediana puxava para cima com quem digita devagar)
+      const sec = Math.max(0, Math.min(30, Math.round((times[0] - 2) * 2) / 2));
       save('conteudinho:delay', sec);
-      big.textContent = sec.toLocaleString('pt-BR') + ' s';
-      status.textContent = 'Atraso medido com ' + times.length + (times.length === 1 ? ' resposta' : ' respostas') + '. Todos os jogos já usam esse valor.';
-      cancel.textContent = 'Pronto';
       if (onDone) onDone(sec);
+      modal.remove();
+      delayAdjust(state, onDone, 'Medido com ' + times.length + (times.length === 1 ? ' resposta' : ' respostas') + '. Se achar que ficou alto ou baixo, ajuste aqui.');
     }
     state.calib = (m) => {
       if (!m.user || seen.has(m.user) || !String(m.text).includes(code) || !shownAt) return false;
@@ -235,11 +262,11 @@
     const delayBtn = el('button', { type: 'button', class: 'btn btn-ghost delay-btn' });
     const showDelay = () => { delayBtn.textContent = '⏱ ' + (delaySec() ? 'Atraso: ' + delaySec().toLocaleString('pt-BR') + ' s' : 'Medir atraso'); };
     delayBtn.title = 'Mede o atraso da live para o chat não ficar em desvantagem';
-    delayBtn.addEventListener('click', () => measureDelay(state, showDelay));
+    delayBtn.addEventListener('click', () => (delaySec() ? delayAdjust(state, showDelay) : measureDelay(state, showDelay)));
     showDelay();
     // "?" com um balãozinho explicando para que serve
     const helpBtn = el('button', { type: 'button', class: 'delay-help-btn', 'aria-label': 'Para que serve medir o atraso?', 'aria-expanded': 'false', text: '?' });
-    const bubble = el('span', { class: 'delay-bubble', role: 'tooltip', id: 'delay-bubble', text: 'O chat vê a sua live alguns segundos depois de você, e isso te dá vantagem. Clique em "Medir atraso" (caso você queira disputar com o chat) e peça para o chat digitar o número que aparecer: o site mede esse atraso e ajusta os jogos sozinho. Seu acerto só conta depois desse tempo, as dicas valem no tempo do chat e o cronômetro espera o chat antes de revelar.' });
+    const bubble = el('span', { class: 'delay-bubble', role: 'tooltip', id: 'delay-bubble', text: 'O chat vê a sua live alguns segundos depois de você, e isso te dá vantagem. Clique em "Medir atraso" (caso você queira disputar com o chat) e peça para o chat digitar o número que aparecer: o site mede esse atraso e ajusta os jogos sozinho (depois dá para ajustar em meio segundo). Seu acerto só conta depois desse tempo, as dicas valem no tempo do chat e o cronômetro espera o chat antes de revelar.' });
     helpBtn.setAttribute('aria-describedby', 'delay-bubble');
     const help = el('span', { class: 'delay-help' }, [helpBtn, bubble]);
     helpBtn.addEventListener('click', () => { const on = !help.classList.contains('open'); help.classList.toggle('open', on); helpBtn.setAttribute('aria-expanded', String(on)); });
