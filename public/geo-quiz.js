@@ -86,7 +86,8 @@ window.GeoQuiz = (function () {
     let pool = poolFor(cfg.region, cfg.level);
     if (pool.length < 4) pool = poolFor(cfg.region, 'all');
     if (pool.length < 4) pool = poolFor('all', 'all');
-    items = shuffle(pool.slice()).slice(0, cfg.rounds);
+    // não repete o que já saiu nesta sessão
+    items = Kit.fresh('geo-' + mode, pool, cfg.rounds, (p) => p.code);
     usedPhotos = new Set();
     idx = 0; scores = {}; me = { pts: 0, hits: 0 }; history = [];
     buildOwners();

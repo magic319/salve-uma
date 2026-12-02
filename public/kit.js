@@ -507,6 +507,24 @@
     document.querySelectorAll('li[data-nome]').forEach((li) => { li.firstChild.textContent = li.dataset.nome; li.removeAttribute('data-nome'); });
   }
 
+  // Sorteia n itens sem repetir o que já saiu nesta sessão (enquanto a aba estiver aberta), mesmo
+  // jogando várias partidas seguidas. Quando não sobram itens novos, recomeça a contagem (sem repetir
+  // dentro da mesma partida). keyOf(item) dá a identidade do item.
+  function fresh(game, pool, n, keyOf) {
+    const store = 'conteudinho:vistos:' + game;
+    let seen;
+    try { seen = new Set(JSON.parse(sessionStorage.getItem(store) || '[]')); } catch { seen = new Set(); }
+    const key = (x) => String(keyOf ? keyOf(x) : x);
+    let pick = shuffle(pool.filter((x) => !seen.has(key(x)))).slice(0, n);
+    if (pick.length < n) {
+      pick = pick.concat(shuffle(pool.filter((x) => !pick.includes(x))).slice(0, n - pick.length));
+      seen = new Set();
+    }
+    pick.forEach((x) => seen.add(key(x)));
+    try { sessionStorage.setItem(store, JSON.stringify([...seen])); } catch { /* sem armazenamento */ }
+    return pick;
+  }
+
   // texto do cronômetro: segundos, ou a espera pelo chat depois do zero
   const timerText = (left, waiting) => (waiting ? '⏳ chat…' : left + ' s');
 
@@ -521,5 +539,5 @@
     });
   }
 
-  window.Kit = { $, el, load, save, norm, shuffle, coverUrl, player, volumeControl, liveBar, Placar, placarPanel, answerVariants, matchAnswer, lev, setting, seg, countdown, rankingFinal, secretKeys, delayMs, delaySec, timerText, revealNames, HIDDEN, now, isPaused, setPaused, sfx, timerSound, replay };
+  window.Kit = { $, el, load, save, norm, shuffle, coverUrl, player, volumeControl, liveBar, Placar, placarPanel, answerVariants, matchAnswer, lev, setting, seg, countdown, rankingFinal, secretKeys, delayMs, delaySec, timerText, revealNames, HIDDEN, fresh, now, isPaused, setPaused, sfx, timerSound, replay };
 })();

@@ -54,7 +54,8 @@
   // ---------- rodadas ----------
   function startGame() {
     cfg = { rounds: Number(setting('pc-rounds', 5)), time: Number(setting('pc-time', 30)) };
-    list = shuffle(PESQUISAS.slice()).slice(0, cfg.rounds);
+    // não repete o que já saiu nesta sessão
+    list = Kit.fresh('pc', PESQUISAS, cfg.rounds, (p) => p[0]);
     idx = 0; total = 0; history = [];
     view('play');
     startRound();
@@ -67,9 +68,9 @@
     $('p-fill').style.width = (idx / list.length * 100) + '%';
     $('p-timer').textContent = '';
     $('p-ask').textContent = q;
-    const inputs = [0, 1, 2, 3, 4].map((i) => el('input', { class: 'live-input', placeholder: 'Palpite ' + (i + 1), autocomplete: 'off', 'aria-label': 'Palpite ' + (i + 1) }));
+    const inputs = [0, 1, 2, 3, 4].map((i) => el('input', { class: 'live-input secret', placeholder: 'Palpite ' + (i + 1), autocomplete: 'off', 'aria-label': 'Palpite ' + (i + 1) }));
     inputs.forEach((inp, i) => inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); (inputs[i + 1] || $('p-next')).focus(); } }));
-    $('p-body').replaceChildren(el('p', { class: 'note', text: 'Seus palpites para o top 5 (antes de o chat responder):' }), el('div', { class: 'p-guesses' }, inputs));
+    $('p-body').replaceChildren(el('p', { class: 'note', text: 'Seus palpites para o top 5 (antes de o chat responder). Ficam embaçados na tela para o chat não copiar:' }), el('div', { class: 'p-guesses' }, inputs));
     round.inputs = inputs;
     $('p-info').textContent = '';
     $('p-next').textContent = 'Abrir respostas do chat';
@@ -89,7 +90,8 @@
     round.guesses = round.inputs.map((i) => i.value.trim()).filter(Boolean);
     round.phase = 'collect';
     $('p-body').replaceChildren(
-      el('p', { class: 'note', text: 'Seus palpites: ' + (round.guesses.length ? round.guesses.join(', ') : 'nenhum') }),
+      // os palpites só aparecem na revelação (o chat vê a tela)
+      el('p', { class: 'c-locked', text: round.guesses.length ? '🔒 Seus ' + round.guesses.length + (round.guesses.length === 1 ? ' palpite está travado' : ' palpites estão travados') : 'Você não deu palpite nesta.' }),
       el('p', { class: 'p-call', text: 'Chat, respondam agora! Uma resposta por pessoa.' })
     );
     $('p-info').textContent = '0 respostas';

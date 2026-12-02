@@ -58,7 +58,8 @@
   // ---------- rodadas ----------
   function startGame() {
     cfg = { rounds: Number(setting('qc-rounds', 8)), time: Number(setting('qc-time', 30)) };
-    list = shuffle(PRECOS.slice()).slice(0, cfg.rounds);
+    // não repete o que já saiu nesta sessão
+    list = Kit.fresh('qc', PRECOS, cfg.rounds, (p) => p.q + '|' + p.ref);
     idx = 0; total = 0; wins = 0; losses = 0; history = []; scores = {}; me = { pts: 0, hits: 0 };
     view('play');
     startRound();

@@ -20,7 +20,8 @@
   function startGame() {
     cfg = { tema: setting('cc-tema', 'all'), rounds: Number(setting('cc-rounds', 10)), time: Number(setting('cc-time', 20)) };
     const pool = DILEMAS.filter((d) => cfg.tema === 'all' || d[0] === cfg.tema);
-    list = shuffle(pool.slice()).slice(0, cfg.rounds);
+    // não repete o que já saiu nesta sessão
+    list = Kit.fresh('cc', pool, cfg.rounds, (d) => d[1] + '|' + d[2]);
     idx = 0; hits = 0; history = [];
     view('play');
     startRound();

@@ -24,7 +24,8 @@
     const base = cfg.nivel === 'normal' ? FATOS : cfg.nivel === 'dificil' ? (window.FATOS_DIFICEIS || []) : FATOS.concat(window.FATOS_DIFICEIS || []);
     let pool = base.filter((f) => cfg.tema === 'all' || f[0] === cfg.tema);
     if (!pool.length) pool = base.length ? base : FATOS; // tema sem pergunta nesse nível: usa todos os temas
-    list = shuffle(pool.slice()).slice(0, cfg.rounds);
+    // não repete o que já saiu nesta sessão
+    list = Kit.fresh('vm', pool, cfg.rounds, (f) => f[1]);
     idx = 0; me = 0; chat = 0; history = []; scores = {}; mePts = { pts: 0, hits: 0 };
     view('play');
     startRound();

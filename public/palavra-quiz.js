@@ -119,7 +119,8 @@ window.PalavraQuiz = (function () {
     cfg = { tema: P('tema', 'all'), rounds: Number(P('rounds', 8)), time: Number(P('time', mode === 'desenho' ? 90 : 60)), first: P('fim', 'primeiro') === 'primeiro' };
     const lists = LISTS();
     const pool = Object.entries(lists).filter(([k]) => cfg.tema === 'all' || k === cfg.tema).flatMap(([, v]) => v);
-    words = shuffle([...new Set(pool)]).slice(0, cfg.rounds);
+    // não repete o que já saiu nesta sessão
+    words = Kit.fresh('palavra-' + mode, [...new Set(pool)], cfg.rounds);
     words.spare = shuffle(pool.filter((w) => !words.includes(w)));
     idx = 0; scores = {}; history = [];
     view('play');

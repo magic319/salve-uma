@@ -104,7 +104,8 @@ window.NomeQuiz = (function () {
     cfg = { style: setting('nq-style', 'digitar'), group: $('opt-group') ? setting('nq-group-' + mode, 'all') : 'all', rounds: Number(setting('nq-rounds', 10)), time: Number(setting('nq-time-' + mode, mode === 'escudo' ? 20 : 25)) };
     let pool = all.filter((x) => inGroup(x, cfg.group));
     if (pool.length < 4) pool = all;
-    items = shuffle(pool.slice()).slice(0, cfg.rounds);
+    // não repete o que já saiu nesta sessão
+    items = Kit.fresh('nome-' + mode, pool, cfg.rounds, (x) => x.id);
     idx = 0; scores = {}; me = { pts: 0, hits: 0 };
     view('play');
     startRound();

@@ -58,7 +58,8 @@ window.FutebolQuiz = (function () {
   // ---------- rodadas ----------
   function startGame() {
     cfg = { rounds: Number(setting('fq-rounds', 10)), time: Number(setting(mode === 'ano' ? 'fq-time-ano' : 'fq-time', mode === 'ano' ? 20 : 45)) };
-    items = shuffle(source().slice()).slice(0, cfg.rounds);
+    // não repete o que já saiu nesta sessão
+    items = Kit.fresh('fut-' + mode, source(), cfg.rounds, (it) => (mode === 'ano' ? it[1] : it[0]));
     idx = 0; scores = {}; me = { pts: 0, hits: 0 };
     if (mode !== 'ano') buildOwners();
     view('play');

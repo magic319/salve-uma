@@ -86,7 +86,8 @@ window.MusicaQuiz = (function () {
 
   function startGame() {
     cfg = { style: mode === 'qual' ? segValue('mq-style', 'digitar') : null, pool: segValue('mq-pool', 'all'), decade: mode === 'ano' ? 'all' : segValue('mq-decade', 'all'), rounds: Number(segValue('mq-rounds', 10)), time: Number(segValue('mq-time', 20)) };
-    songs = shuffle(poolFor(cfg.pool, cfg.decade).slice()).slice(0, cfg.rounds);
+    // não repete o que já saiu nesta sessão
+    songs = Kit.fresh('musica-' + mode, poolFor(cfg.pool, cfg.decade), cfg.rounds, (s) => s.id);
     if (!songs.length) return;
     idx = 0; scores = {}; me = { pts: 0, hits: 0 };
     view('play');
