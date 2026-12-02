@@ -193,6 +193,17 @@ async function download(url, file) {
     }
   }
   out.estadios = [...estadios.values()];
+  // jogador sem foto: a API manda uma silhueta genérica, sempre a mesma imagem. Imagem repetida
+  // em 5 ou mais jogadores é a silhueta: esses jogadores saem do jogo e o arquivo é apagado.
+  const hash = (f) => require('crypto').createHash('md5').update(fs.readFileSync(path.join(ROOT, 'public', f))).digest('hex');
+  const porHash = {};
+  out.jogadores.forEach((p) => { p.h = hash(p.foto); (porHash[p.h] = porHash[p.h] || []).push(p); });
+  const silhueta = new Set(Object.keys(porHash).filter((h) => porHash[h].length >= 5));
+  const semFoto = out.jogadores.filter((p) => silhueta.has(p.h));
+  semFoto.forEach((p) => { try { fs.unlinkSync(path.join(ROOT, 'public', p.foto)); } catch { /* já apagado */ } });
+  out.jogadores = out.jogadores.filter((p) => !silhueta.has(p.h));
+  out.jogadores.forEach((p) => { delete p.h; });
+  if (semFoto.length) console.log('Sem foto (silhueta da API), fora do jogo:', semFoto.length);
   fs.writeFileSync(path.join(ROOT, 'public', 'data', 'brasileirao.js'),
     '/* Gerado por scripts/fetch-brasileirao.js — API-Football: times das Séries A e B e elencos atuais */\n' +
     'window.BRASILEIRAO = ' + JSON.stringify(out, null, 0).replace(/\},\{/g, '},\n  {') + ';\n');
