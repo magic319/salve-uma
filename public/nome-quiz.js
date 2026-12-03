@@ -30,6 +30,26 @@ window.NomeQuiz = (function () {
   const GRANDES = new Set(['Flamengo', 'Palmeiras', 'Corinthians', 'São Paulo', 'Santos', 'Vasco', 'Fluminense', 'Botafogo', 'Grêmio', 'Internacional', 'Cruzeiro', 'Atlético Mineiro']);
   const POS = { Goalkeeper: 'Goleiro', Defender: 'Defensor', Midfielder: 'Meio-campista', Attacker: 'Atacante' };
   const clube = (n) => CLUBE[n] || n;
+  // Quem é esse jogador? (Brasileirão): só sorteia jogadores conhecidos (time da API → nomes como estão na API)
+  const FAMOSOS = {
+    'Flamengo': ['A. Rossi', 'Alex Sandro', 'Ayrton Lucas', 'Danilo', 'Emerson Royal', 'Léo Ortiz', 'Léo Pereira', 'G. Varela', 'Jorginho', 'Lucas Paquetá', 'Saúl', 'E. Pulgar', 'G. de Arrascaeta', 'N. de la Cruz', 'Bruno Henrique', 'J. Carrascal', 'Luiz Araújo', 'Pedro', 'G. Plata', 'Samuel Lino'],
+    'Palmeiras': ['Carlos Miguel', 'Marcelo Lomba', 'G. Gómez', 'Murilo', 'J. Piquerez', 'Khellven', 'Andreas Pereira', 'Marlon Freitas', 'E. Martínez', 'Maurício', 'R. Sosa', 'J. Arias', 'Felipe Anderson', 'Paulinho', 'Vitor Roque', 'Lucas Evangelista', 'Bruno Fuchs'],
+    'Corinthians': ['Hugo Souza', 'André Ramalho', 'F. Angileri', 'Gabriel Paulista', 'Gustavo Henrique', 'Matheus Bidu', 'Matheuzinho', 'Breno', 'Raniele', 'R. Garro', 'A. Carrillo', 'M. Depay', 'Pedro Raul', 'Vitinho', 'Yuri Alberto', 'Charles'],
+    'Sao Paulo': ['Rafael', 'R. Arboleda', 'Wendell', 'R. Tolói', 'Pablo Maia', 'Marcos Antônio', 'Lucas Moura', 'J. Calleri', 'Luciano', 'André Silva', 'Ferreira', 'Sabino', 'D. Bobadilla'],
+    'Fluminense': ['Fábio', 'Thiago Silva', 'Guilherme Arana', 'Samuel Xavier', 'Renê', 'Ignacio', 'J. Freytes', 'Martinelli', 'Hércules', 'PH Ganso', 'J. Savarino', 'G. Cano', 'A. Canobbio', 'Hulk', 'John Kennedy', 'Y. Soteldo', 'L. Acosta'],
+    'Botafogo': ['Alex Telles', 'Marçal', 'Allan', 'H. Ziyech', 'Arthur Cabral', 'Tiquinho Soares', 'Júnior Santos', 'Vitinho', 'Gabriel Batista', 'C. Medina', 'Matheus Martins'],
+    'Vasco DA Gama': ['Léo Jardim', 'Lucas Piton', 'Tchê Tchê', 'Thiago Mendes', 'Brenner', 'David', 'Nuno Moreira', 'Jair', 'Adson', 'Robert Renan', 'Paulinho'],
+    'Gremio': ['Weverton', 'W. Kannemann', 'Marcos Rocha', 'F. Balbuena', 'Dodi', 'M. Villasanti', 'M. Braithwaite', 'C. Pavón', 'Tetê', 'F. Amuzu', 'Marlon', 'João Pedro'],
+    'Internacional': ['S. Rochet', 'Alan Patrick', 'Bruno Henrique', 'Thiago Maia', 'A. Bernabéi', 'G. Mercado', 'Vitinho', 'Alerrandro', 'B. Aguirre', 'Juninho', 'Kayky', 'R. Villagra'],
+    'Atletico-MG': ['Everson', 'Renan Lodi', 'Lyanco', 'Vitor Hugo', 'Gustavo Scarpa', 'Bernard', 'Reinier', 'Igor Gomes', 'T. Cuello', 'Alexsander', 'A. Franco', 'Fred'],
+    'Cruzeiro': ['Cássio', 'Fágner', 'Fabrício Bruno', 'William', 'Gerson', 'Lucas Silva', 'Matheus Henrique', 'Matheus Pereira', 'Kaio Jorge', 'L. Romero', 'L. Sinisterra', 'L. Villalba'],
+    'Bahia': ['Éverton Ribeiro', 'Willian José', 'Everaldo', 'Caio Alexandre', 'Jean Lucas', 'Erick Pulga', 'Kanu', 'Rodrigo Nestor', 'Ademir', 'Erick'],
+    'Atletico Paranaense': ['Santos', 'Luiz Gustavo'],
+    'RB Bragantino': ['Tiago Volpi', 'Eduardo Sasha', 'Juninho Capixaba'],
+    'Fortaleza EC': ['João Ricardo', 'Pedro Henrique'],
+    'Vitoria': ['Marinho', 'Lucas Arcanjo'],
+  };
+  const famoso = (p, serie) => serie === 'A' && (FAMOSOS[p.time] || []).includes(p.nome);
   function loadItems() {
     if (mode === 'frase') return FRASES.map((f, i) => ({ id: 'f' + i, name: f[2], alt: f[3] || [], group: f[0], text: f[1], ctx: f[4] }));
     const B = window.BRASILEIRAO || { times: [], jogadores: [], estadios: [] };
@@ -53,7 +73,7 @@ window.NomeQuiz = (function () {
         if (ult !== semInicial && ult.length >= 4 && conta[last(p.nome)] === 1) alt.push(ult);
         const time = clube(p.time);
         const groups = ['all', serie[p.time] === 'A' ? 'A' : 'B'].concat(GRANDES.has(time) ? ['grandes'] : []);
-        return { id: 'j' + p.id, name: p.nome, alt, group: time, groups, img: p.foto, ctx: time + ' · ' + (POS[p.posicao] || p.posicao) + (p.numero ? ' · camisa ' + p.numero : '') };
+        return { id: 'j' + p.id, name: p.nome, alt, group: time, groups, famoso: famoso(p, serie[p.time]), img: p.foto, ctx: time + ' · ' + (POS[p.posicao] || p.posicao) + (p.numero ? ' · camisa ' + p.numero : '') };
       });
     }
     const T = TIMES.concat(window.TIMES_DIFICEIS || []);
@@ -111,7 +131,8 @@ window.NomeQuiz = (function () {
   // ---------- rodadas ----------
   function startGame() {
     cfg = { style: setting('nq-style', 'digitar'), group: $('opt-group') ? setting('nq-group-' + mode, 'all') : 'all', rounds: Number(setting('nq-rounds', 10)), time: Number(setting('nq-time-' + mode, mode === 'escudo' ? 20 : 25)) };
-    let pool = all.filter((x) => inGroup(x, cfg.group));
+    // Brasileirão: sorteia só os conhecidos (os outros continuam valendo para conferir os chutes)
+    let pool = all.filter((x) => inGroup(x, cfg.group) && (mode !== 'craque' || x.famoso));
     if (pool.length < 4) pool = all;
     // não repete o que já saiu nesta sessão
     items = Kit.fresh('nome-' + mode, pool, cfg.rounds, (x) => x.id);

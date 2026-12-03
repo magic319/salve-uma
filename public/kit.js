@@ -252,7 +252,8 @@
 
   // ---------- barra do chat ----------
   // Os jogos novos só funcionam com o chat conectado: sem chat, mostra o campo para conectar.
-  function liveBar(box, onMsg, onChange) {
+  // opts.semAtraso: o modo não depende do atraso da live (some o "Medir atraso")
+  function liveBar(box, onMsg, onChange, opts) {
     const state = { on: false, channel: '', conn: null };
     const dot = el('span', { class: 'live-dot', 'aria-hidden': 'true' });
     const info = el('span', { class: 'live-info', role: 'status' });
@@ -281,7 +282,7 @@
     const showSound = () => { soundBtn.textContent = soundsOn() ? '🔊 Sons' : '🔇 Sons'; soundBtn.setAttribute('aria-pressed', String(soundsOn())); };
     soundBtn.addEventListener('click', () => { save('conteudinho:sons', !soundsOn()); showSound(); if (soundsOn()) sfx('acerto'); });
     showSound();
-    box.replaceChildren(el('div', { class: 'live-panel livebar' }, [dot, info, pauseBtn, soundBtn, delayBtn, help, form]));
+    box.replaceChildren(el('div', { class: 'live-panel livebar' }, [dot, info, pauseBtn, soundBtn].concat(opts && opts.semAtraso ? [] : [delayBtn, help], [form])));
     function set(status, msg) {
       dot.dataset.status = status;
       const wasOn = state.on;

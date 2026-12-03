@@ -818,3 +818,24 @@ kbd { border-width: 1px; border-bottom-width: 3px; }
 #cp-campeao-nome .cp-crest { width: 64px; height: 64px; flex-basis: 64px; }
 .cp-crest, .cp-crest-lg { background: #fff; border-radius: 8px; padding: 2px; box-shadow: 0 0 0 1px var(--line); box-sizing: content-box; }
 #cp-campeao-nome .cp-crest { border-radius: 14px; padding: 6px; }
+
+/* Copa do Chat: resumo do jogo, notas */
+.cp-resumo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 14px; margin: 12px 0; }
+@media (max-width: 760px) { .cp-resumo { grid-template-columns: 1fr; } }
+.cp-resumo-stats, .cp-resumo-notas { padding: 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.cp-resumo-stats { display: grid; gap: 12px; align-content: start; }
+.cp-rs { display: grid; grid-template-columns: 3.2em 1fr 3.2em; align-items: center; gap: 4px 8px; text-align: center; font-size: .88rem; }
+.cp-rs b { font: 700 .95rem/1 var(--font-mono); }
+.cp-rs span { color: var(--muted); }
+.cp-rs-bar { grid-column: 1 / -1; display: flex; gap: 3px; height: 6px; }
+.cp-rs-bar i { display: block; height: 100%; border-radius: 6px; background: var(--ink); }
+.cp-rs-bar i + i { background: color-mix(in srgb, var(--ink) 30%, var(--surface-2)); }
+.cp-resumo-notas { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 520px) { .cp-resumo-notas { grid-template-columns: 1fr; } }
+.cp-notas { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 5px; }
+.cp-notas li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: .88rem; }
+.cp-notas li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-notas .cp-av { width: 26px; height: 26px; flex-basis: 26px; font-size: .65rem; }
+.cp-notas b { font: 700 .82rem/1 var(--font-mono); padding: 4px 6px; border-radius: 6px; background: var(--surface-2); }
+.cp-notas li.mvp b { background: #22b14c; color: #fff; }
+.cp-lances li.pen { border-left: 3px solid var(--danger); font-weight: 600; }
