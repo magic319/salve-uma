@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Desafio do dia · Conteudinho</title>
+  <meta name="description" content="Todo dia um desafio novo de 10 rodadas, só do seu canal, com ranking do dia entre os streamers.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="/conteudinho.svg" type="image/svg+xml">
+</head>
+<body class="hub">
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="logo" href="/" aria-label="Conteudinho, início">
+        <img class="logo-mark" src="/conteudinho.svg" alt="" width="40" height="40">
+        <span class="logo-word">Conteu<em>dinho</em></span>
+      </a>
+      <nav class="topnav"><a class="link-btn" href="/">← Jogos</a><a class="support-btn" href="https://livepix.gg/conteudinho" target="_blank" rel="noopener">💛 Apoie o projeto</a></nav>
+    </div>
+  </header>
+
+  <main class="wrap game-page">
+    <p class="eyebrow">Todo dia</p>
+    <h1>Desafio do dia</h1>
+    <div id="livebar"></div>
+
+    <section id="setup" class="setup" hidden>
+      <p class="d-hoje" id="d-hoje"></p>
+      <p class="lede">Todo dia, um desafio novo de <strong>10 rodadas variadas</strong>: bandeira, capital, escudo, estádio, frase famosa, jogador do Brasileirão, preço e ano do futebol. O desafio é <strong>só do seu canal</strong> (cada streamer recebe um diferente), então quem assiste a outra live não traz as respostas. Nas rodadas de nome cada pessoa tem 2 chutes; nas de número vale o primeiro chute e pontua quem chegar mais perto. <strong>Você joga junto</strong>, e os seus pontos da primeira vez que jogar no dia vão para o <strong>ranking do dia</strong> entre os streamers. O desafio muda à meia-noite (horário de Brasília).</p>
+      <div class="setup-grid">
+        <fieldset class="seg"><legend>Acertos do chat</legend><div id="opt-acertos"></div></fieldset>
+      </div>
+      <p class="note" id="d-status"></p>
+      <button type="button" class="btn btn-live btn-big" id="start">Começar o desafio de hoje</button>
+      <section class="placar d-rank">
+        <div class="placar-head"><h2>Ranking de hoje</h2></div>
+        <ol class="placar-list" id="d-ranking"></ol>
+      </section>
+    </section>
+
+    <section id="play" hidden>
+      <div class="round-top">
+        <span class="progress" id="d-progress"></span>
+        <span class="q-timer" id="d-timer" aria-live="off"></span>
+      </div>
+      <div class="progress-bar"><span id="d-fill"></span></div>
+      <p class="eyebrow" id="d-tipo"></p>
+      <div id="d-stage"></div>
+      <p class="round-q g-ask" id="d-ask"></p>
+      <div id="d-result"></div>
+      <p class="note" id="d-info" role="status"></p>
+      <div class="q-year-form b-form" id="d-form"></div>
+      <p class="note b-me" id="d-me"></p>
+      <ol class="q-close q-feed" id="d-feed"></ol>
+      <div class="round-foot">
+        <span></span>
+        <button type="button" class="btn" id="d-next">Revelar agora</button>
+      </div>
+    </section>
+
+    <section id="final" hidden>
+      <p class="eyebrow">Resultado do desafio de hoje</p>
+      <h2 class="final-title" id="f-title"></h2>
+      <p class="lede" id="f-lede"></p>
+      <p class="note d-envio" id="d-envio"></p>
+      <ol class="sum-list" id="f-list"></ol>
+      <section class="placar d-rank">
+        <div class="placar-head"><h2>Ranking de hoje</h2></div>
+        <ol class="placar-list" id="d-ranking-final"></ol>
+      </section>
+      <div class="sum-actions">
+        <button type="button" class="btn btn-ghost" id="f-again">Voltar</button>
+        <a class="btn btn-ghost" href="/">Outros jogos</a>
+      </div>
+    </section>
+
+    <div id="placar"></div>
+  </main>
+
+  <script src="/data/paises.js"></script>
+  <script src="/data/frases.js"></script>
+  <script src="/data/futebol.js"></script>
+  <script src="/data/escudos.js"></script>
+  <script src="/data/brasileirao.js"></script>
+  <script src="/data/precos.js"></script>
+  <script src="/live.js"></script>
+  <script src="/kit.js"></script>
+  <script src="/diario.js"></script>
+  <script>Diario.start();</script>
+</body>
+</html>

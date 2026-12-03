@@ -30,6 +30,33 @@ function createPgStore(url) {
         PRIMARY KEY (voter_id, round_id)
       )`);
       await pool.query('CREATE INDEX IF NOT EXISTS votes_round_idx ON votes (round_id)');
+      // Desafio do dia: um resultado por canal por dia (o primeiro que chega)
+      await pool.query(`CREATE TABLE IF NOT EXISTS diario (
+        dia         TEXT NOT NULL,
+        canal       TEXT NOT NULL,
+        pontos      INT NOT NULL,
+        acertos     INT NOT NULL,
+        chat_acertos INT NOT NULL,
+        melhor_nome TEXT,
+        melhor_pts  INT,
+        criado      TIMESTAMPTZ NOT NULL DEFAULT now(),
+        PRIMARY KEY (dia, canal)
+      )`);
+    },
+    async salvarDiario(r) {
+      const { rowCount } = await pool.query(
+        `INSERT INTO diario (dia, canal, pontos, acertos, chat_acertos, melhor_nome, melhor_pts)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (dia, canal) DO NOTHING`,
+        [r.dia, r.canal, r.pontos, r.acertos, r.chatAcertos, r.melhorNome, r.melhorPts]
+      );
+      return rowCount === 1;
+    },
+    async rankingDiario(dia) {
+      const { rows } = await pool.query(
+        'SELECT canal, pontos, acertos, chat_acertos AS "chatAcertos", melhor_nome AS "melhorNome", melhor_pts AS "melhorPts" FROM diario WHERE dia = $1 ORDER BY pontos DESC, acertos DESC, criado ASC LIMIT 100',
+        [dia]
+      );
+      return rows;
     },
     async vote(voterId, roundId, songId) {
       await pool.query(
@@ -51,11 +78,25 @@ function createPgStore(url) {
 function createFileStore(file) {
   let votes = {}; // { voterId: { roundId: songId } }
   let saving = Promise.resolve();
+  const diarioFile = path.join(path.dirname(file), 'diario.json');
+  let diario = {}; // { dia: { canal: resultado } }
   return {
     kind: 'arquivo ' + path.relative(process.cwd(), file),
     async init() {
       fs.mkdirSync(path.dirname(file), { recursive: true });
       if (fs.existsSync(file)) votes = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (fs.existsSync(diarioFile)) diario = JSON.parse(fs.readFileSync(diarioFile, 'utf8'));
+    },
+    async salvarDiario(r) {
+      const dia = diario[r.dia] || (diario[r.dia] = {});
+      if (dia[r.canal]) return false;
+      dia[r.canal] = { canal: r.canal, pontos: r.pontos, acertos: r.acertos, chatAcertos: r.chatAcertos, melhorNome: r.melhorNome, melhorPts: r.melhorPts, criado: Date.now() };
+      await fs.promises.writeFile(diarioFile, JSON.stringify(diario));
+      return true;
+    },
+    async rankingDiario(dia) {
+      return Object.values(diario[dia] || {}).sort((a, b) => b.pontos - a.pontos || b.acertos - a.acertos || a.criado - b.criado).slice(0, 100)
+        .map(({ criado, ...r }) => r);
     },
     async vote(voterId, roundId, songId) {
       (votes[voterId] = votes[voterId] || {})[roundId] = songId;
@@ -280,6 +321,40 @@ app.get('/api/erros', (req, res) => {
   if (!key || req.query.chave !== key) return res.status(404).end();
   res.set('Cache-Control', 'no-store');
   res.json({ total: erros.length, erros: erros.slice().reverse() });
+});
+
+// ---------------------------------------------------------------------------
+// Desafio do dia: cada canal tem o seu desafio (gerado no navegador pelo nome do canal + data);
+// o primeiro resultado do dia de cada canal vai para o ranking. Dia no horário de Brasília.
+const hojeBR = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+const CANAL = /^[a-z0-9_-]{2,30}$/;
+const diarioPorIp = new Map();
+app.get('/api/diario', async (req, res, next) => {
+  try {
+    const dia = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.dia || '')) ? req.query.dia : hojeBR();
+    res.set('Cache-Control', 'no-store');
+    res.json({ dia, hoje: hojeBR(), ranking: await store.rankingDiario(dia) });
+  } catch (e) { next(e); }
+});
+app.post('/api/diario', async (req, res, next) => {
+  try {
+    const ip = req.ip || '';
+    const minuto = Math.floor(Date.now() / 60000);
+    const c = diarioPorIp.get(ip);
+    if (c && c.minuto === minuto && c.n >= 5) return res.status(429).json({ erro: 'muitas tentativas' });
+    diarioPorIp.set(ip, c && c.minuto === minuto ? { minuto, n: c.n + 1 } : { minuto, n: 1 });
+    const b = req.body || {};
+    const canal = String(b.canal || '').toLowerCase();
+    const int = (v, max) => Math.max(0, Math.min(max, Math.round(Number(v) || 0)));
+    if (!CANAL.test(canal) || canal === 'teste') return res.status(400).json({ erro: 'canal inválido' });
+    if (b.dia !== hojeBR()) return res.status(400).json({ erro: 'o desafio é de outro dia' });
+    const r = {
+      dia: b.dia, canal, pontos: int(b.pontos, 150), acertos: int(b.acertos, 10), chatAcertos: int(b.chatAcertos, 10),
+      melhorNome: b.melhorNome ? String(b.melhorNome).slice(0, 40) : null, melhorPts: b.melhorNome ? int(b.melhorPts, 150) : null
+    };
+    const novo = await store.salvarDiario(r);
+    res.json({ ok: true, contou: novo });
+  } catch (e) { next(e); }
 });
 
 app.get('/health', (req, res) => res.json({ ok: true, store: store.kind }));

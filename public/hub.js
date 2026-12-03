@@ -12,8 +12,11 @@
 
   // live: precisa do chat conectado. href: página do jogo (sem href = ainda não existe).
   const CATEGORIES = [
+    { key: 'diario', name: 'Desafio do dia', icon: '📅', games: [
+      { name: 'Desafio do dia', desc: 'Todo dia um desafio novo de 10 rodadas, só do seu canal. Os seus pontos entram no ranking do dia entre os streamers.', href: '/desafio-do-dia', live: true }
+    ] },
     { key: 'musica', name: 'Música', icon: '🎵', games: [
-      { name: 'Salve Uma', desc: 'Um ano por rodada: salve uma música, as outras vão embora. O chat vota pelo número.', href: '/salve-uma', live: false },
+      { name: 'Salve Uma', desc: 'Um ano por rodada: salve uma música, as outras vão embora. O chat vota pelo número.', href: '/salve-uma', live: false, chat: true },
       { name: 'Qual é a música?', desc: 'Toca um trechinho e o chat tenta acertar a música.', href: '/qual-e-a-musica', live: true },
       { name: 'Que ano é?', desc: 'Toca a música e o chat chuta o ano. Ganha quem chegar mais perto.', href: '/que-ano-e', live: true }
     ] },
@@ -32,6 +35,7 @@
       { name: 'Capitais', desc: 'Aparece o país e o chat digita a capital.', href: '/capitais', live: true }
     ] },
     { key: 'futebol', name: 'Futebol', icon: '⚽', games: [
+      { name: 'Copa do Chat', desc: 'Campeonato de futebol de 5 com o seu chat: times sorteados, jogos simulados no campinho, artilheiro e craque.', href: '/copa-do-chat', live: true },
       { name: 'Quem é o jogador?', desc: 'As dicas vão aparecendo e o chat tenta acertar o jogador.', href: '/quem-e-o-jogador', live: true },
       { name: 'Que ano foi?', desc: 'Um fato do futebol e o chat chuta o ano.', href: '/que-ano-foi', live: true },
       { name: 'Qual é o time?', desc: 'Dicas sobre o clube e o chat digita o time.', href: '/qual-e-o-time', live: true },
@@ -54,7 +58,7 @@
         let tag = null;
         if (!ready) tag = el('span', { class: 'badge badge-soon', text: 'Em breve' });
         else if (locked) tag = el('span', { class: 'badge badge-lock', text: 'Conecte o chat' });
-        else if (g.live) tag = el('span', { class: 'badge badge-chat', text: 'Com o chat' });
+        else if (g.live || g.chat) tag = el('span', { class: 'badge badge-chat', text: 'Com o chat' }); // chat: tem modo com o chat, mas abre sem ele
         const inner = [el('span', { class: 'game-name', text: g.name }), el('span', { class: 'game-desc', text: g.desc }), tag];
         const card = ready && !locked
           ? el('a', { class: 'game', href: g.href }, inner)

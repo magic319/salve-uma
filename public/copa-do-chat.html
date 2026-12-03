@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Copa do Chat · Conteudinho</title>
+  <meta name="description" content="Campeonato de futebol de 5 com os viewers do chat: times sorteados, jogos simulados no campinho, artilheiro e craque da Copa.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="/conteudinho.svg" type="image/svg+xml">
+</head>
+<body class="hub">
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="logo" href="/" aria-label="Conteudinho, início">
+        <img class="logo-mark" src="/conteudinho.svg" alt="" width="40" height="40">
+        <span class="logo-word">Conteu<em>dinho</em></span>
+      </a>
+      <nav class="topnav"><a class="link-btn" href="/">← Jogos</a><a class="support-btn" href="https://livepix.gg/conteudinho" target="_blank" rel="noopener">💛 Apoie o projeto</a></nav>
+    </div>
+  </header>
+
+  <main class="wrap game-page cp-page">
+    <p class="eyebrow">Futebol</p>
+    <h1>Copa do Chat</h1>
+    <div id="livebar"></div>
+
+    <section id="setup" class="setup" hidden>
+      <p class="lede">Um campeonato de <strong>futebol de 5</strong> em que os jogadores são o seu chat. Abra a inscrição: <strong>todo mundo que mandar mensagem entra</strong>. Os inscritos viram times de 5 (1 goleiro e 4 na linha), com atributos sorteados, e a Copa tem fase de grupos e mata-mata. Cada jogo é simulado e aparece no campinho, com a foto de cada viewer. No fim saem o campeão, o artilheiro, o garçom, a luva de ouro e o craque da Copa.</p>
+      <div class="setup-grid">
+        <fieldset class="seg"><legend>Tempo de inscrição</legend><div id="opt-insc"></div></fieldset>
+        <fieldset class="seg"><legend>Jogos da fase de grupos</legend><div id="opt-grupos"></div></fieldset>
+      </div>
+      <p class="note" id="cp-insc-msg">Precisa de pelo menos 10 pessoas no chat (2 times).</p>
+      <button type="button" class="btn btn-live btn-big" id="start">Abrir inscrição</button>
+    </section>
+
+    <section id="inscricao" hidden>
+      <div class="round-top"><span class="progress" id="cp-insc-count">0 inscritos</span><span class="q-timer" id="cp-insc-timer"></span></div>
+      <p class="p-call">Chat, mande qualquer mensagem para entrar na Copa!</p>
+      <div class="cp-inscritos" id="cp-inscritos"></div>
+      <div class="sum-actions">
+        <button type="button" class="btn btn-live" id="cp-insc-close" disabled>Fechar inscrição e sortear os times</button>
+        <button type="button" class="btn btn-ghost" id="cp-insc-cancel">Cancelar</button>
+      </div>
+    </section>
+
+    <section id="times" hidden>
+      <h2 class="c-ask">Os times</h2>
+      <p class="note" id="cp-times-info"></p>
+      <div class="cp-times" id="cp-times"></div>
+      <h2 class="c-ask">Os grupos</h2>
+      <div class="cp-groups" id="cp-grupos-pre"></div>
+      <div class="sum-actions">
+        <button type="button" class="btn btn-live btn-big" id="cp-comecar">Começar a Copa ▶</button>
+        <button type="button" class="btn btn-ghost" id="cp-sortear">Sortear de novo</button>
+      </div>
+    </section>
+
+    <section id="jogo" hidden>
+      <p class="eyebrow" id="cp-fase"></p>
+      <div class="cp-board">
+        <div class="cp-placar" id="cp-placar"></div>
+        <span class="q-timer" id="cp-relogio"></span>
+      </div>
+      <canvas class="cp-campo" id="cp-campo" width="1000" height="560" aria-label="Campinho com o jogo"></canvas>
+      <div class="cp-controls">
+        <div class="cp-speed" id="cp-speed" aria-label="Velocidade"></div>
+        <button type="button" class="btn btn-ghost" id="cp-skip">Pular para o resultado</button>
+        <button type="button" class="btn btn-live" id="cp-next" hidden>Próximo jogo →</button>
+      </div>
+      <ol class="cp-lances" id="cp-lances"></ol>
+      <div class="cp-side">
+        <div><h3>Grupos</h3><div class="cp-groups" id="cp-grupos"></div></div>
+        <div><h3>Mata-mata</h3><div id="cp-chave"><p class="note">Começa depois dos grupos.</p></div></div>
+        <div><h3>Estatísticas</h3><div class="cp-stats" id="cp-stats"></div></div>
+      </div>
+    </section>
+
+    <section id="campeao" hidden>
+      <p class="eyebrow">Campeão da Copa do Chat 🏆</p>
+      <h2 class="final-title" id="cp-campeao-nome"></h2>
+      <div class="cp-inscritos" id="cp-campeao-elenco"></div>
+      <p class="lede" id="cp-campeao-info"></p>
+      <div class="cp-premios" id="cp-premios"></div>
+      <div class="sum-actions">
+        <button type="button" class="btn btn-live" id="cp-nova">Nova Copa</button>
+        <a class="btn btn-ghost" href="/">Outros jogos</a>
+      </div>
+    </section>
+
+    <div id="placar"></div>
+  </main>
+
+  <script src="/live.js"></script>
+  <script src="/kit.js"></script>
+  <script src="/copa.js"></script>
+  <script>Copa.start();</script>
+</body>
+</html>

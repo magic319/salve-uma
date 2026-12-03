@@ -10,7 +10,7 @@
  * Conteudinho já abrem ligadas no mesmo chat (até o streamer desconectar).
  *
  *   Live.connect(canal, onMsg, onStatus) -> { stop() }
- *     onMsg({ user, name, text })   user = id estável de quem escreveu, name = nome para mostrar
+ *     onMsg({ user, name, slug, text })   user = id estável, name = nome para mostrar, slug = canal da conta (para a foto)
  *     onStatus(status, mensagem?)   'connecting' | 'on' | 'reconnecting' | 'error'
  *   Live.remember(canal) / Live.forget() / Live.saved() -> { channel, on }
  *   Live.cleanChannel('https://kick.com/fulano') -> 'fulano'
@@ -74,7 +74,7 @@
         } else if (d.event === 'App\\Events\\ChatMessageEvent') {
           let x; try { x = typeof d.data === 'string' ? JSON.parse(d.data) : d.data; } catch { return; }
           const s = x.sender || {};
-          onMsg({ user: String(s.id || s.username || ''), name: String(s.username || s.slug || 'alguém'), text: String(x.content || '') });
+          onMsg({ user: String(s.id || s.username || ''), name: String(s.username || s.slug || 'alguém'), slug: String(s.slug || ''), text: String(x.content || '') });
         }
       };
       ws.onclose = (ev) => {

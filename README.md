@@ -4,6 +4,7 @@ Site de jogos para o streamer jogar com o chat da live (Kick). A página inicial
 
 | Página | Jogo |
 |---|---|
+| `/desafio-do-dia` | Desafio do dia — 10 rodadas variadas sorteadas pelo nome do canal + data (cada canal tem o seu); o primeiro resultado do dia vai para o ranking do dia (`/api/diario`, tabela `diario`) |
 | `/salve-uma` | Salve Uma (abaixo) |
 | `/qual-e-a-musica` | Qual é a música? — trecho com a capa escondida; o chat digita o nome (com tolerância a erro) ou, no modo fácil, responde de 1 a 4 |
 | `/que-ano-e` | Que ano é? — o chat digita o ano da música; pontua quem chegar mais perto |
@@ -16,6 +17,7 @@ Site de jogos para o streamer jogar com o chat da live (Kick). A página inicial
 | `/onde-e-isso` | Onde é isso? — imagem de rua do Mapillary (dá para girar e andar), o chat digita o país (`public/data/ruas.js`, gerado por `scripts/fetch-ruas.js`; precisa de `MAPILLARY_TOKEN` no servidor) |
 | `/bandeiras` | Bandeiras — o chat digita o país da bandeira (`public/flags/`, baixadas por `scripts/fetch-flags.js`) |
 | `/capitais` | Capitais — o chat digita a capital (`public/data/paises.js`) |
+| `/copa-do-chat` | Copa do Chat — inscrição pelo chat, times de 5 com escudo de clube europeu e geral igual (os jogadores variam), grupos + mata-mata simulados e animados no campinho (foto da conta da Kick), estatísticas e premiação (`public/copa.js`) |
 | `/quem-e-o-jogador` | Quem é o jogador? — 5 dicas, uma de cada vez; menos dicas, mais pontos (`public/data/futebol.js`; fotos na revelação em `public/data/fotos-jogadores.js`, geradas por `scripts/fetch-fotos-jogadores.js`) |
 | `/qual-e-o-time` | Qual é o time? — mesma ideia, com clubes (`public/data/futebol.js`) |
 | `/escudo-do-time` | Escudo do time — o escudo começa embaçado e fica nítido (`public/escudos/` e `public/data/escudos.js`, baixados por `scripts/fetch-escudos.js`; clubes brasileiros também de `public/data/brasileirao.js`) |
