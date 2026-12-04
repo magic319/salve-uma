@@ -683,9 +683,17 @@
     auto.addEventListener('change', () => save('conteudinho:aa-auto', auto.checked));
     const clipBox = el('input', { type: 'checkbox', id: 'aa-clipe' });
     clipBox.checked = clipOn();
-    clipBox.addEventListener('change', () => { save('conteudinho:aa-clipe', clipBox.checked); if (clipBox.checked) { loadClip(cur); loadClip(cur + 1); } renderClipStatus(); });
+    // ligar o clipe já liga o som do clipe junto (dá para desmarcar o som depois); sem clipe, a opção do som fica apagada
+    clipBox.addEventListener('change', () => {
+      save('conteudinho:aa-clipe', clipBox.checked);
+      if (clipBox.checked) { somBox.checked = true; save('conteudinho:aa-clip-som', true); loadClip(cur); loadClip(cur + 1); }
+      somBox.disabled = !clipBox.checked;
+      renderClipStatus();
+      renderPlayer();
+    });
     const somBox = el('input', { type: 'checkbox', id: 'aa-clip-som' });
     somBox.checked = somOn();
+    somBox.disabled = !clipOn();
     somBox.addEventListener('change', () => { save('conteudinho:aa-clip-som', somBox.checked); renderPlayer(); });
     const vol = el('input', { type: 'range', min: '0', max: '100', step: '5', class: 'aa-clip-vol', id: 'aa-clip-vol', 'aria-label': 'Volume do clipe', title: 'Volume do clipe' });
     vol.value = String(clipVol());
@@ -1126,9 +1134,11 @@
     const total = votesTotal();
     $('f-scores').replaceChildren(
       resScore('Chat', chat, total ? total + (total === 1 ? ' nota' : ' notas') + ' em ' + rated.length + (rated.length === 1 ? ' faixa' : ' faixas') : 'o chat não deu nota'),
-      resScore(who, me, me == null ? 'sem nota' : 'nota do streamer')
+      resScore(who, me, me == null ? 'sem nota' : 'nota do streamer'),
+      // a nota conjunta: média do chat com a do streamer (também no adesivo da capa)
+      resScore('Conjunta', final, chat != null && me != null ? 'média do chat e do streamer' : 'falta uma das notas', false, 'conj')
     );
-    $('f-sticker').replaceChildren(resScore('Nota do álbum', final, '', true));
+    $('f-sticker').replaceChildren(resScore('Nota conjunta', final, '', true));
     const high = [];
     const vs = (i) => [...votes[i].values()].map((x) => x.v);
     if (byChat.length) high.push(card('🏆', 'Melhor faixa', byChat[0].t.title, 'chat ' + fmt(byChat[0].chat), tone(byChat[0].chat)));
@@ -1156,8 +1166,8 @@
     revealResult();
   }
   // nota grande do resultado: sobe do zero até a nota, e a barra enche junto
-  function resScore(label, v, sub, fin) {
-    return el('div', { class: 'aa-res-score' + (fin ? ' fin' : '') }, [
+  function resScore(label, v, sub, fin, cls) {
+    return el('div', { class: 'aa-res-score' + (fin ? ' fin' : '') + (cls ? ' ' + cls : '') }, [
       el('p', { class: 'aa-lab', text: label }),
       el('b', { class: tone(v), 'data-v': v == null ? '' : String(v), text: fmt(v) }),
       el('i', {}, [el('u', { 'data-w': v == null ? '0' : String(v * 10) })]),
