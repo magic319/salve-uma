@@ -990,13 +990,13 @@ body.aa-voting .aa-page { padding-top: 20px; }
 
 /* avaliar álbum: ranking de álbuns do canal */
 .aa-hist li { grid-template-columns: 2.4em 48px minmax(0, 1fr) 3.6em 3.6em; }
-.aa-hist li:has(.aa-rank-x) { grid-template-columns: 2.4em 48px minmax(0, 1fr) 3.6em 3.6em 1.8em; }
+.aa-hist li:has(.aa-rank-x) { grid-template-columns: 2.4em 48px minmax(0, 1fr) 3.6em 3.6em auto; }
 .aa-hist li.now { border-color: var(--live); box-shadow: inset 3px 0 0 var(--live); }
 .aa-hist .aa-n { font: 800 1rem/1 var(--font-display); color: var(--muted); text-align: center; }
 .aa-hist li.now .aa-n { color: var(--live); }
-.aa-rank-x { background: none; border: 0; color: var(--muted); font-size: 1.3rem; line-height: 1; cursor: pointer; padding: 4px; border-radius: 6px; opacity: .5; }
-.aa-hist li:hover .aa-rank-x, .aa-rank-x:focus-visible { opacity: 1; }
-.aa-rank-x:hover { color: var(--ink); background: var(--surface-2); }
+.aa-rank-x { display: inline-flex; align-items: center; gap: 6px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink); font: 600 .85rem/1 var(--font-body); cursor: pointer; padding: 8px 10px; border-radius: 999px; }
+.aa-rank-x:hover, .aa-rank-x:focus-visible { border-color: var(--aa-bad); color: var(--aa-bad); }
+@media (max-width: 620px) { .aa-rank-x-txt { display: none; } }
 .aa-rank-gap { background: none !important; justify-content: center; color: var(--muted); padding: 0 !important; cursor: default !important; display: block !important; text-align: center; }
 .aa-rank-by { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .aa-rank { margin: 28px 0 8px; }

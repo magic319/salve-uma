@@ -673,10 +673,10 @@
     ]);
     if (opts.open) li.addEventListener('click', () => openAlbum(h.id));
     if (opts.remove) {
-      const x = el('button', { type: 'button', class: 'aa-rank-x', title: 'Tirar do ranking', 'aria-label': 'Tirar ' + h.title + ' do ranking', text: '×' });
+      const x = el('button', { type: 'button', class: 'aa-rank-x', title: 'Excluir do histórico', 'aria-label': 'Excluir ' + h.title + ' do histórico' }, [el('span', { 'aria-hidden': 'true', text: '🗑' }), el('span', { class: 'aa-rank-x-txt', text: 'Excluir' })]);
       x.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (!confirm('Tirar "' + h.title + '" do ranking deste canal?')) return;
+        if (!confirm('Excluir "' + h.title + '" do histórico de álbuns deste canal? Isso não dá para desfazer.')) return;
         save(rankKey(), loadRank().filter((r) => r.id !== h.id));
         renderHist();
       });
