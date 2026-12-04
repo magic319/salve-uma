@@ -146,7 +146,10 @@ window.Copa = (function () {
 
   // ---------- times e cartinhas ----------
   const rnd = (a, b) => Math.round(a + Math.random() * (b - a));
-  const attr = () => Math.max(40, Math.min(99, Math.round(66 + (Math.random() + Math.random() + Math.random() - 1.5) * 26)));
+  // atributos perto do geral dos times: cada jogador ainda tem o seu ponto forte, mas sem 45 nem 98
+const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() + Math.random() + Math.random() - 1.5) * 12)));
+  const SPREAD = 5; // o geral de cada jogador fica entre GERAL - 5 e GERAL + 5…
+  const CRAQUE = 9, CRAQUE_CHANCE = 0.3; // …e em ~30% dos times um craque fica um pouco acima (até GERAL + 9)
   function makeTeams() {
     const players = shuffle([...inscritos.values()]).map((p) => ({ ...p, fin: attr(), pas: attr(), def: attr(), vel: attr(), gk: attr() }));
     const nTeams = Math.min(32, Math.floor(players.length / 5));
@@ -162,16 +165,25 @@ window.Copa = (function () {
       const line = five.slice(1).sort((a, b) => b.def - a.def);
       const squad = [gk, line[0], line[1], line[2], line[3]];
       squad.forEach((p, k) => { p.pos = k === 0 ? 'GOL' : k < 3 ? 'ZAG' : 'ATA'; p.team = i; p.ovr = ovrOf(p); });
-      // equilibra: soma dos gerais dos 5 = GERAL x 5 (sobe/desce 1 ponto em todos os atributos de um jogador por vez)
-      for (let guard = 0; guard < 2000; guard++) {
-        const diff = GERAL * 5 - squad.reduce((s, p) => s + p.ovr, 0);
+      // equilibra: cada jogador ganha um geral perto do GERAL e os 5 somam GERAL x 5 (o time fica com o GERAL)
+      const target = squad.map(() => GERAL + rnd(-SPREAD, SPREAD));
+      const craque = Math.random() < CRAQUE_CHANCE ? Math.floor(Math.random() * 5) : -1;
+      if (craque >= 0) target[craque] = GERAL + rnd(SPREAD + 1, CRAQUE);
+      for (let guard = 0; guard < 100; guard++) {
+        const diff = GERAL * 5 - target.reduce((a, b) => a + b, 0);
         if (!diff) break;
-        const d = Math.sign(diff);
-        const can = squad.filter((p) => KEYS[p.pos].every((k) => (d > 0 ? p[k] < 99 : p[k] > 40)));
-        const p = can.length ? can[Math.floor(Math.random() * can.length)] : squad[0];
-        KEYS[p.pos].forEach((k) => { p[k] = Math.max(40, Math.min(99, p[k] + d)); });
-        p.ovr = ovrOf(p);
+        // o craque fica como está: os outros compensam
+        const d = Math.sign(diff), can = target.map((t, k) => k).filter((k) => k !== craque && Math.abs(target[k] + d - GERAL) <= SPREAD);
+        target[can[Math.floor(Math.random() * can.length)]] += d;
       }
+      // chega no geral de cada um subindo/descendo 1 ponto em todos os atributos da posição
+      squad.forEach((p, k) => {
+        for (let guard = 0; guard < 200 && p.ovr !== target[k]; guard++) {
+          const d = Math.sign(target[k] - p.ovr);
+          KEYS[p.pos].forEach((key) => { p[key] = Math.max(40, Math.min(99, p[key] + d)); });
+          p.ovr = ovrOf(p);
+        }
+      });
       const club = clubs[i % clubs.length];
       teams.push({ id: i, name: club.name, crest: club.crest, color: club.color, players: squad, ovr: Math.round(squad.reduce((s, p) => s + p.ovr, 0) / 5) });
     }
