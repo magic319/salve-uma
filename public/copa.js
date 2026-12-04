@@ -53,22 +53,33 @@ window.Copa = (function () {
   }
 
   // ---------- fotos dos viewers (canal da conta na Kick) ----------
+  // a foto guardada aparece na hora, mas cada pessoa é conferida de novo na Kick uma vez por abertura
+  // da página: quem trocou a foto aparece com a nova (e quem ficou sem foto numa falha ganha outra chance)
   let fetching = false;
-  const pending = [];
-  function wantAvatar(slug) { if (slug && !avatars.has(slug) && !pending.includes(slug)) { pending.push(slug); pump(); } }
+  const pending = [], checked = new Set();
+  function wantAvatar(slug) { if (slug && !checked.has(slug) && !pending.includes(slug)) { pending.push(slug); pump(); } }
   async function pump() {
     if (fetching) return;
     fetching = true;
     while (pending.length) {
       const slug = pending.shift();
+      const before = avatars.get(slug);
       try {
-        const r = await fetch('https://kick.com/api/v2/channels/' + encodeURIComponent(slug), { headers: { Accept: 'application/json' } });
-        const j = r.ok ? await r.json() : null;
-        const pic = j && j.user && j.user.profile_pic;
-        avatars.set(slug, typeof pic === 'string' && pic.startsWith('https://') ? pic : '');
-      } catch { avatars.set(slug, ''); }
+        const r = await fetch('https://kick.com/api/v2/channels/' + encodeURIComponent(slug), { headers: { Accept: 'application/json' }, cache: 'no-store' });
+        if (r.ok) {
+          const j = await r.json();
+          const pic = j && j.user && j.user.profile_pic;
+          avatars.set(slug, typeof pic === 'string' && pic.startsWith('https://') ? pic : '');
+          checked.add(slug);
+        } else if (r.status === 404) { avatars.set(slug, ''); checked.add(slug); }
+        else if (before === undefined) avatars.set(slug, ''); // a Kick não respondeu: tenta de novo quando a pessoa falar
+      } catch { if (before === undefined) avatars.set(slug, ''); }
+      // a mais recente fica no fim, para não ser a primeira a sair quando passar de 500
+      const now = avatars.get(slug);
+      avatars.delete(slug);
+      avatars.set(slug, now);
       try { localStorage.setItem(AV_KEY, JSON.stringify(Object.fromEntries([...avatars].slice(-500)))); } catch { /* cheio */ }
-      refreshChip(slug);
+      if (now !== before) refreshChip(slug);
       await new Promise((r) => setTimeout(r, 350)); // devagar, para a Kick não bloquear
     }
     fetching = false;
