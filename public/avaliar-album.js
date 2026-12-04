@@ -253,7 +253,7 @@
     resetLyrics();
     if (!trReady(0) && !(await waitTr())) return;
     CAPA = album.tracks.length;
-    setZoom(false);
+    setZoom(false, true);
     votes = [...album.tracks, 0].map(() => new Map());
     mine = [...album.tracks, 0].map(() => null);
     begun = album.tracks.map(() => false);
@@ -362,12 +362,14 @@
 
   const btn = (text, cls, fn, id) => { const b = el('button', { type: 'button', class: cls, text }); if (id) b.id = id; b.addEventListener('click', fn); return b; };
   // medidor do rodapé do palco: rótulo, nota grande, barra de 0 a 10 e um detalhe
+  // montado uma vez e depois só atualizado: assim a barra desliza (scaleX) até a nota nova
   function meter(box, label, v, sub) {
-    box.replaceChildren(
-      el('p', { class: 'aa-lab', text: label }),
-      el('div', { class: 'aa-meter-row' }, [el('b', { class: tone(v), text: fmt(v) }), el('i', {}, [el('u', { style: 'width:' + (v == null ? 0 : v * 10) + '%' })])]),
-      el('small', { text: sub || '' })
-    );
+    if (!box.firstChild) box.replaceChildren(el('p', { class: 'aa-lab' }), el('div', { class: 'aa-meter-row' }, [el('b'), el('i', {}, [el('u')])]), el('small'));
+    const [lab, row, small] = box.children, u = row.lastChild.firstChild, w = 'scaleX(' + (v == null ? 0 : v / 10) + ')';
+    setTxt(lab, label);
+    setTxt(row.firstChild, fmt(v), tone(v));
+    if (u.style.transform !== w) u.style.transform = w;
+    setTxt(small, sub || '');
   }
   let lastCtl = '';
   function renderCurrent() {
@@ -1037,7 +1039,7 @@
     const box = $('aa-clip-box');
     if (box) box.replaceChildren(el('div', { id: 'aa-clip-v' }));
     const scr = $('aa-screen');
-    if (scr) scr.classList.remove('clip');
+    if (scr) scr.classList.remove('clip'); // direto: aqui é troca de faixa ou fim da avaliação
   }
   // chamado 4x por segundo junto com o player: troca o vídeo, toca/pausa e acerta o tempo.
   // Clipe mudo: ele segue o Spotify. Com "Som do clipe": é o Spotify que fica parado e o site segue o clipe.
@@ -1084,7 +1086,7 @@
         } else if (ytState === 1) yt.pauseVideo();
       }
     }
-    scr.classList.toggle('clip', show);
+    if (scr.classList.contains('clip') !== show) morph(() => scr.classList.toggle('clip', show));
   }
   // no meio da faixa o som muda de lugar (o clipe foi achado depois, deu erro, ou o streamer mexeu na opção)
   function switchDriver(drive) {
@@ -1136,14 +1138,24 @@
   }
 
   // ---------- resultado (também vai para a live: palco com animação de entrada) ----------
+  // Troca de layout do palco (entra/sai o clipe, amplia a capa) com View Transition: o navegador
+  // fotografa o antes e o depois e anima as caixas na placa de vídeo. Sem suporte, troca direto.
+  let morphing = false;
+  function morph(fn) {
+    const off = morphing || !document.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches || !$('aa-screen').getClientRects().length; // palco fora da tela
+    if (off) return fn();
+    morphing = true;
+    try { document.startViewTransition(fn).finished.finally(() => { morphing = false; }); } catch { morphing = false; fn(); }
+  }
   // capa grande no meio do palco, no lugar onde fica o clipe (para analisar a capa antes de votar)
-  function setZoom(on) {
-    $('aa-screen').classList.toggle('zoom', on);
+  function setZoom(on, direto) {
+    const scr = $('aa-screen');
+    if (scr.classList.contains('zoom') !== on) (direto ? (f) => f() : morph)(() => scr.classList.toggle('zoom', on));
     const b = $('aa-zoom'), t = on ? 'Diminuir a capa' : 'Ampliar a capa';
     b.title = t; b.setAttribute('aria-label', t);
   }
   function finish() {
-    setZoom(false);
+    setZoom(false, true);
     stopPlayer();
     const rows = album.tracks.map((t, i) => ({ t, i, chat: chatAvg(i), n: votes[i].size, mine: mine[i], j: joint(i), spread: spread(i) }));
     const rated = rows.filter((r) => r.chat != null);
@@ -1231,8 +1243,8 @@
     box.classList.add('go');
     box.querySelectorAll('.aa-res-score').forEach((sc, k) => {
       const b = sc.querySelector('b'), u = sc.querySelector('u'), v = b.dataset.v === '' ? null : Number(b.dataset.v), delay = 350 + k * 220;
-      u.style.width = '0%';
-      setTimeout(() => { u.style.width = u.dataset.w + '%'; }, calm ? 0 : delay);
+      u.style.transform = 'scaleX(0)';
+      setTimeout(() => { u.style.transform = 'scaleX(' + Number(u.dataset.w) / 100 + ')'; }, calm ? 0 : delay);
       if (v == null || calm) { b.textContent = fmt(v); return; }
       b.textContent = fmt(0);
       const t0 = performance.now() + delay, dur = 1100;
