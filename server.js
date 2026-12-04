@@ -319,29 +319,52 @@ app.get('/api/spotify-find', rateLimit, async (req, res) => {
   const upc = String(req.query.upc || '').replace(/\D/g, '').slice(0, 14);
   const title = String(req.query.title || '').slice(0, 200), artist = String(req.query.artist || '').slice(0, 200);
   if (!upc && !(title && artist)) return res.status(400).json({ error: 'faltam dados' });
-  const key = upc + '|' + plain(title) + '|' + plain(artist);
+  const nTr = Math.max(0, Math.min(500, Number(req.query.n) || 0)); // número de faixas no Deezer
+  const key = upc + '|' + plain(title) + '|' + plain(artist) + '|' + nTr;
   const hit = spotifyFinds.get(key);
   if (hit && hit.until > Date.now()) return res.json(hit.body);
   try {
     let token = await spotifyToken();
     if (!token) return res.json({ id: null, reason: 'sem-chave' });
-    const search = async (q) => {
+    const api = async (url) => {
       for (let attempt = 0; attempt < 2; attempt++) {
-        const r = await fetch('https://api.spotify.com/v1/search?type=album&limit=10&market=BR&q=' + encodeURIComponent(q), { headers: { Authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(8000) });
+        const r = await fetch('https://api.spotify.com/v1/' + url, { headers: { Authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(8000) });
         if (r.status === 401 && !attempt) { spotifyAuth = null; token = await spotifyToken(); continue; }
-        if (!r.ok) throw new Error('spotify search ' + r.status);
-        return ((await r.json()).albums || {}).items || [];
+        if (!r.ok) throw new Error('spotify ' + r.status);
+        return r.json();
       }
-      return [];
+      return {};
     };
+    const search = async (q) => ((await api('search?type=album&limit=10&market=BR&q=' + encodeURIComponent(q))).albums || {}).items || [];
+    // o código de barras de um álbum (a busca por "upc:" do Spotify às vezes põe na frente um disco
+    // nada a ver; a lista de vários álbuns de uma vez é bloqueada para o app, então é um por um)
+    const noZeros = (s) => String(s || '').replace(/^0+/, '');
+    const upcOf = async (id) => { try { return noZeros(((await api('albums/' + id + '?market=BR')).external_ids || {}).upc); } catch { return ''; } };
+    // quanto um resultado parece o álbum do Deezer: nome, artista, número de faixas e tipo
+    const t = plain(title), a = plain(artist);
+    const sameName = (x) => {
+      const n = plain(x.name);
+      if (!t) return String(x.name || '').trim().toLowerCase() === title.trim().toLowerCase() ? 2 : 0; // nome só de símbolos ("÷", "+")
+      return n === t ? 2 : n && (n.includes(t) || t.includes(n)) ? 1 : 0;
+    };
+    const sameArtist = (x) => {
+      const ns = (x.artists || []).map((y) => plain(y.name));
+      return ns.includes(a) ? 2 : ns.some((n) => n && a && (n.includes(a) || a.includes(n))) ? 1 : 0;
+    };
+    const score = (x) => sameName(x) * 4 + sameArtist(x) * 3 + (nTr && x.total_tracks === nTr ? 2 : nTr && Math.abs(x.total_tracks - nTr) <= 2 ? 1 : 0) + (x.album_type === 'album' ? 1 : 0);
+    const best = (items) => items.filter((x) => sameName(x) && sameArtist(x)).sort((p, q) => score(q) - score(p))[0] || null;
     let found = null, how = null;
-    if (upc) { const items = await search('upc:' + upc); if (items[0]) { found = items[0]; how = 'upc'; } }
+    if (upc) {
+      const items = await search('upc:' + upc);
+      // confere o código de barras dos mais parecidos primeiro (quase sempre o primeiro já é)
+      for (const x of items.slice().sort((p, q) => score(q) - score(p)).slice(0, 4)) {
+        if ((await upcOf(x.id)) === noZeros(upc)) { found = x; how = 'upc'; break; }
+      }
+      if (!found && title && artist) { found = best(items); if (found) how = 'upc-nome'; }
+    }
     if (!found && title && artist) {
-      // pelo nome: só aceita se o nome do álbum e o artista baterem
-      const t = plain(title), a = plain(artist);
-      const items = await search('album:' + title + ' artist:' + artist);
-      found = items.find((x) => plain(x.name) === t && (x.artists || []).some((y) => plain(y.name) === a))
-        || items.find((x) => (plain(x.name).includes(t) || t.includes(plain(x.name))) && (x.artists || []).some((y) => plain(y.name).includes(a) || a.includes(plain(y.name))));
+      // pelo nome: só aceita se o nome do álbum e o artista baterem; tenta a busca por campo e depois a livre
+      found = best(await search('album:' + title + ' artist:' + artist)) || best(await search(artist + ' ' + title));
       if (found) how = 'nome';
     }
     const body = found ? { id: found.id, name: found.name, artist: (found.artists || []).map((x) => x.name).join(', '), how } : { id: null, reason: 'nao-achou' };

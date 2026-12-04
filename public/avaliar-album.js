@@ -194,7 +194,7 @@
     info.classList.remove('error');
     info.textContent = 'Procurando o álbum no Spotify…';
     let r = null;
-    try { r = await (await fetch('/api/spotify-find?' + new URLSearchParams({ upc: a.upc, title: a.title, artist: a.artist }))).json(); } catch { /* sem resposta */ }
+    try { r = await (await fetch('/api/spotify-find?' + new URLSearchParams({ upc: a.upc, title: a.title, artist: a.artist, n: a.tracks.length }))).json(); } catch { /* sem resposta */ }
     if (album !== a || $('aa-sp-link').value.trim()) return; // trocou de álbum ou já colou um link
     if (r && r.id) {
       $('aa-sp-link').value = 'https://open.spotify.com/album/' + r.id;
