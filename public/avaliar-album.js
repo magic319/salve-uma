@@ -529,7 +529,7 @@
   async function trFetch(i, L) {
     try {
       // nome, ano e gênero do álbum ajudam a entender gíria e duplo sentido
-      const q = new URLSearchParams({ id: L.id, album: album.title || '', ano: album.year || '', genero: (album.genres || []).join(', ') });
+      const q = new URLSearchParams({ id: L.id, album: album.title || '', ano: album.year || '', genero: (album.genres || []).join(', '), v: 'g2' }); // v: o glossário mudou, não usa tradução velha guardada no navegador
       const r = await fetch('/api/traduzir-letra?' + q);
       if (!r.ok) throw new Error(String(r.status));
       const j = await r.json();
