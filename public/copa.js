@@ -4,10 +4,10 @@
  * 2) times de 5 (1 goleiro + 4 na linha) com atributos sorteados; quem sobra fica de reserva;
  * 3) fase de grupos (todos contra todos) e mata-mata (pênaltis se empatar);
  * 4) cada jogo é simulado lance a lance e animado no campinho;
- * 5) estatísticas: artilheiro, garçom, luva de ouro e craque; premiados ganham pontos no placar.
+ * 5) estatísticas: artilheiro, garçom, luva de ouro e craque (a Copa não dá pontos no placar da live).
  */
 window.Copa = (function () {
-  const { $, el, shuffle, liveBar, Placar, placarPanel, setting, seg } = Kit;
+  const { $, el, shuffle, liveBar, setting, seg } = Kit;
   // clubes europeus de verdade: nome, escudo (public/escudos) e cor da camisa
   const CLUBES = [
     ['Real Madrid', 'real-madrid', '#f2f2f2'], ['Barcelona', 'barcelona', '#a50044'], ['Manchester United', 'manchester-united', '#da291c'],
@@ -1061,12 +1061,7 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
       ...[['⚽ Artilheiro', art, art && art.gols + (art.gols === 1 ? ' gol' : ' gols')], ['🎯 Garçom', gar, gar && gar.assist + (gar.assist === 1 ? ' assistência' : ' assistências')], ['🧤 Luva de ouro', luva, luva && luva.defesas + ' defesas'], ['⭐ Craque da Copa', mvp, mvp && 'nota média ' + notaFmt(media(mvp)) + ' · ' + (mvp.p.pos === 'GOL' ? mvp.defesas + ' defesas' : mvp.gols + ' gols · ' + mvp.assist + ' assist.')]]
         .filter(([, s]) => s).map(([t, s, info]) => el('div', { class: 'cp-premio' }, [el('small', { text: t }), avatarEl(s.p, teams[s.p.team].color), el('strong', { text: s.p.name }), el('span', { text: info })]))
     );
-    // pontos no placar da live
-    champ.players.forEach((p) => Placar.add(p.user, p.name, 20));
-    vice.players.forEach((p) => Placar.add(p.user, p.name, 10));
-    [art, gar, luva].forEach((s) => s && Placar.add(s.p.user, s.p.name, 10));
-    if (mvp) Placar.add(mvp.p.user, mvp.p.name, 15);
-    $('cp-campeao-info').textContent = 'Final: ' + final.a.name + ' ' + final.score[0] + ' x ' + final.score[1] + ' ' + final.b.name + (final.pens ? ' (pênaltis ' + final.pens[0] + ' x ' + final.pens[1] + ')' : '') + '. Vice: ' + vice.name + '. Campeões ganham 20 pontos no placar, vice 10, e os premiados mais 10 (craque 15).';
+    $('cp-campeao-info').textContent = 'Final: ' + final.a.name + ' ' + final.score[0] + ' x ' + final.score[1] + ' ' + final.b.name + (final.pens ? ' (pênaltis ' + final.pens[0] + ' x ' + final.pens[1] + ')' : '') + '. Vice: ' + vice.name + '.';
     Kit.sfx('revela');
     view('campeao');
     window.scrollTo(0, 0);
@@ -1088,7 +1083,6 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
       return b;
     }));
     $('cp-nova').addEventListener('click', () => { phase = 'setup'; view('setup'); });
-    placarPanel($('placar'));
     view('none');
     liveBar($('livebar'), onChat, onLiveChange, { semAtraso: true }); // sem palpite, o atraso não muda nada aqui
     window.__cp = { state: () => ({ phase, teams, groups, bracket, queue, current, stats, inscritos }), chat: (m) => onChat(m), close: closeRegistration, skip, sim: (a, b, ko) => simulate({ a, b, ko }) };

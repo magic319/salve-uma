@@ -492,7 +492,7 @@
     }
     if (n.textContent !== t) n.textContent = t;
   }
-  // legenda: o verso atual (grande) e, embaixo, a tradução dele (ou o próximo verso, sem tradução)
+  // legenda: o verso atual (grande) e o próximo; com tradução, a tradução grande em cima e o original menor embaixo
   function renderLyrics() {
     trStatus();
     const box = $('aa-lyrics'), L = lyr.get(cur);
@@ -514,7 +514,9 @@
     if (!tr || k < 0 || !L.lines[k].text) return box.replaceChildren(first, line(k + 1, 'next'));
     // tradução igual ao original (um nome, um "yeah") não aparece de novo
     const t = k >= 0 && L.lines[k].text && tr[k] && Kit.norm(tr[k]) !== Kit.norm(L.lines[k].text) ? tr[k] : '';
-    box.replaceChildren(first, el('p', { class: 'aa-ly tr', text: t }));
+    // com tradução: o português grande no lugar do verso, e o original menor embaixo
+    if (!t) return box.replaceChildren(first);
+    box.replaceChildren(el('p', { class: 'aa-ly tr', text: t }), el('p', { class: 'aa-ly orig', text: L.lines[k].text }));
   }
 
   // ---------- player do site (o do Spotify toca por trás) ----------
