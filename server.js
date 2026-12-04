@@ -353,6 +353,142 @@ app.get('/api/spotify-find', rateLimit, async (req, res) => {
   }
 });
 
+// Avaliar álbum: tradução da letra para o português, verso a verso, feita pelo Claude (API da
+// Anthropic). Precisa de ANTHROPIC_API_KEY (no Railway, no painel). O navegador manda só o número
+// da letra no LRCLIB: o servidor busca a letra lá, então ninguém usa a rota para traduzir outro texto.
+// Cada letra é traduzida uma vez só e fica guardada (na memória e em data/traducoes.json).
+const Anthropic = require('@anthropic-ai/sdk');
+const TRAD_MODEL = process.env.TRADUCAO_MODELO || 'claude-opus-5-5';
+const TRAD_POR_DIA = Number(process.env.TRADUCAO_LIMITE_DIA) || 300; // traduções novas por dia (custo)
+const TRAD_POR_IP = 40; // traduções novas por pessoa por hora
+const tradFile = path.join(__dirname, 'data', 'traducoes.json');
+const traducoes = new Map(); // id do LRCLIB -> { lang, lines }
+try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(tradFile, 'utf8')))) traducoes.set(k, v); } catch { /* ainda não tem */ }
+let tradSaveTimer = null;
+function saveTraducoes() {
+  clearTimeout(tradSaveTimer);
+  tradSaveTimer = setTimeout(() => {
+    fs.mkdir(path.dirname(tradFile), { recursive: true }, () => fs.writeFile(tradFile, JSON.stringify(Object.fromEntries(traducoes)), () => {}));
+  }, 2000);
+}
+const tradIndo = new Map(); // id -> Promise (duas pessoas pedindo a mesma letra ao mesmo tempo)
+const tradPorIp = new Map(); // ip -> { start, n }
+let tradHoje = { dia: '', n: 0 };
+let anthropic = null;
+const tradOn = () => !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
+
+// palavras muito comuns em português: letra que já é em português não vai para a tradução
+const PT_WORDS = new Set('que não nao você voce eu meu minha pra para com uma um é é sou tá ta mais quando tudo nada amor vida coração coracao nós nos ela ele isso essa esse vai vou quero sem também tambem agora então entao aqui só so mim te teu tua seu sua'.split(' '));
+const EN_WORDS = new Set('the you i me my and to it in on is that this your we be all for with know love baby don\'t i\'m oh what just like got can when so na yeah'.split(' '));
+function looksPortuguese(lines) {
+  let pt = 0, en = 0;
+  for (const l of lines) for (const w of l.toLowerCase().split(/[^a-zà-ú']+/)) { if (PT_WORDS.has(w)) pt++; else if (EN_WORDS.has(w)) en++; }
+  return pt >= 8 && pt > en * 2;
+}
+
+const TRAD_SYSTEM = `Você traduz letras de música para legendas em português do Brasil, que aparecem na tela de uma live enquanto a música toca.
+
+Você recebe os versos numerados. Para cada número, devolva a tradução daquele verso, com o mesmo número. Não junte nem divida versos, não pule nenhum: a legenda é sincronizada verso a verso.
+
+Como traduzir:
+- Traduza o sentido, não palavra por palavra. A legenda tem que soar como um brasileiro falaria.
+- Gíria, expressão e duplo sentido viram o equivalente natural no português do Brasil (uma gíria brasileira quando existir uma que caiba), não a tradução literal. Ex.: "no cap" → "sem mentira", "I'm on one" → "tô chapado" ou "tô na pilha", conforme o contexto.
+- Mantenha como estão: nomes de pessoas, apelidos, marcas, lugares, nomes de música e ad-libs/onomatopeias ("yeah", "uh", "skrrt").
+- Palavrão continua palavrão, com a mesma força. Não suavize nem censure.
+- Frases curtas, como legenda: sem explicações, sem notas, sem aspas extras.
+- Verso que já está em português fica como está. Verso em outra língua que não dá para traduzir (ex.: só um nome) fica igual ao original.
+
+Em "lang", diga a língua principal da letra original (código ISO 639-1, ex.: "en", "es", "pt").`;
+
+const TRAD_SCHEMA = {
+  type: 'object',
+  properties: {
+    lang: { type: 'string' },
+    lines: { type: 'array', items: { type: 'object', properties: { n: { type: 'integer' }, t: { type: 'string' } }, required: ['n', 't'], additionalProperties: false } }
+  },
+  required: ['lang', 'lines'],
+  additionalProperties: false
+};
+
+async function traduzirLetra(id) {
+  const r = await fetch('https://lrclib.net/api/get/' + id, { headers: { 'User-Agent': 'Conteudinho (https://conteudinho.online)' }, signal: AbortSignal.timeout(8000) });
+  if (r.status === 404) return { lang: '', lines: [] };
+  if (!r.ok) throw new Error('lrclib ' + r.status);
+  const rec = await r.json();
+  // os mesmos versos, na mesma ordem, que o navegador mostra
+  const verses = [];
+  String(rec.syncedLyrics || '').split('\n').forEach((row) => {
+    const m = row.match(/^\[(\d+):(\d+(?:\.\d+)?)\](.*)$/);
+    if (m) verses.push(m[3].trim());
+  });
+  const filled = verses.map((text, i) => ({ i, text })).filter((x) => x.text);
+  if (!filled.length) return { lang: '', lines: [] };
+  if (looksPortuguese(filled.map((x) => x.text))) return { lang: 'pt', lines: [] };
+
+  anthropic = anthropic || new Anthropic.Anthropic();
+  const params = {
+    model: TRAD_MODEL,
+    max_tokens: 16000,
+    system: TRAD_SYSTEM,
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: TRAD_SCHEMA } },
+    messages: [{
+      role: 'user',
+      content: `Música: "${String(rec.trackName || '')}", de ${String(rec.artistName || '')}.\n\n` + filled.map((x, k) => (k + 1) + '. ' + x.text).join('\n')
+    }]
+  };
+  // nos modelos que têm, um modelo reserva traduz se o principal recusar a letra
+  const fallback = /^claude-(opus-5|sonnet-5-5|fable-5)/.test(TRAD_MODEL);
+  const msg = fallback
+    ? await anthropic.beta.messages.create({ ...params, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' })
+    : await anthropic.messages.create(params);
+  if (msg.stop_reason === 'refusal') throw new Error('recusou');
+  if (msg.stop_reason === 'max_tokens') throw new Error('letra grande demais');
+  const block = msg.content.find((b) => b.type === 'text');
+  const out = JSON.parse(block ? block.text : '{}');
+  const lang = String(out.lang || '').toLowerCase().slice(0, 5);
+  if (lang === 'pt') return { lang, lines: [] };
+  const lines = verses.map(() => '');
+  for (const x of out.lines || []) {
+    const f = filled[Number(x.n) - 1];
+    if (f && typeof x.t === 'string') lines[f.i] = x.t.trim().slice(0, 300);
+  }
+  return { lang, lines };
+}
+
+app.get('/api/traduzir-letra', async (req, res) => {
+  const id = String(req.query.id || '');
+  if (!/^\d{1,12}$/.test(id)) return res.status(400).json({ error: 'id inválido' });
+  const hit = traducoes.get(id);
+  if (hit) { res.set('Cache-Control', 'public, max-age=86400'); return res.json(hit); }
+  if (!tradOn()) return res.json({ off: true });
+  if (!tradIndo.has(id)) {
+    // limites só para tradução nova (a que custa)
+    const now = Date.now(), dia = new Date().toISOString().slice(0, 10);
+    if (tradHoje.dia !== dia) tradHoje = { dia, n: 0 };
+    if (tradHoje.n >= TRAD_POR_DIA) return res.status(429).json({ error: 'Limite de traduções de hoje atingido.' });
+    const e = tradPorIp.get(req.ip);
+    if (!e || now - e.start > 3600_000) tradPorIp.set(req.ip, { start: now, n: 1 });
+    else if (++e.n > TRAD_POR_IP) return res.status(429).json({ error: 'Muitas traduções em pouco tempo.' });
+    if (tradPorIp.size > 5000) tradPorIp.clear();
+    tradHoje.n++;
+    tradIndo.set(id, traduzirLetra(id).finally(() => tradIndo.delete(id)));
+  }
+  try {
+    const body = await tradIndo.get(id);
+    if (traducoes.size > 20000) traducoes.clear();
+    traducoes.set(id, body);
+    saveTraducoes();
+    res.set('Cache-Control', 'public, max-age=86400');
+    res.json(body);
+  } catch (e) {
+    if (e instanceof Anthropic.AuthenticationError) console.error('[traduzir-letra] ANTHROPIC_API_KEY inválida');
+    else if (e instanceof Anthropic.RateLimitError) console.error('[traduzir-letra] limite da API da Anthropic');
+    else if (e instanceof Anthropic.APIError) console.error('[traduzir-letra] API', e.status, e.message);
+    else console.error('[traduzir-letra]', e.message || e);
+    res.status(502).json({ error: 'não deu para traduzir' });
+  }
+});
+
 // Modo live: chave atual do chat da Kick (Pusher). A Kick troca essa chave sem aviso, então
 // ela é pedida para a própria Kick. O navegador tenta pedir direto; esta rota é o plano B
 // caso a Kick não deixe o navegador fazer o pedido. Guarda a resposta por 10 min.

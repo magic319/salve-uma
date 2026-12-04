@@ -422,7 +422,12 @@
   const lyr = new Map();
   let lyrKey = '';
   async function loadLyrics(i) {
-    if (lyr.has(i)) return renderLyrics();
+    if (lyr.has(i)) {
+      renderLyrics();
+      if (trOn()) loadTr(i);
+      if (i === cur && i + 1 < album.tracks.length) loadLyrics(i + 1);
+      return;
+    }
     lyr.set(i, null);
     renderLyrics();
     const t = album.tracks[i], artist = t.artist || album.artist;
@@ -439,12 +444,57 @@
       const m = row.match(/^\[(\d+):(\d+(?:\.\d+)?)\](.*)$/);
       if (m) lines.push({ t: (Number(m[1]) * 60 + Number(m[2])) * 1000, text: m[3].trim() });
     });
-    lyr.set(i, { lines, instrumental: !!(r && r.instrumental) });
+    lyr.set(i, { lines, instrumental: !!(r && r.instrumental), id: r && r.syncedLyrics ? r.id : null, tr: undefined });
     lyrKey = '';
     renderLyrics();
+    if (trOn()) loadTr(i);
+    // já deixa a letra (e a tradução) da próxima faixa pronta
+    if (i === cur && i + 1 < album.tracks.length) loadLyrics(i + 1);
   }
-  // legenda: o verso atual (grande) e o próximo
+  // tradução da letra (feita no servidor, pelo Claude; cada letra é traduzida uma vez só)
+  // L.tr: undefined = ainda não pediu, null = pedindo, false = não tem (já é em português, sem chave…), [] = os versos traduzidos
+  const trOn = () => setting('aa-traduzir', true);
+  let trServer = true;
+  async function loadTr(i) {
+    const L = lyr.get(i);
+    if (!trServer || !L || !L.id || !L.lines.length || L.tr !== undefined) return;
+    L.tr = null;
+    L.trErr = false;
+    trStatus();
+    try {
+      const r = await fetch('/api/traduzir-letra?id=' + encodeURIComponent(L.id));
+      if (!r.ok) throw new Error(String(r.status));
+      const j = await r.json();
+      if (j.off) { trServer = false; const o = $('aa-tr-opt'); if (o) o.hidden = true; }
+      L.trPt = j.lang === 'pt';
+      L.tr = Array.isArray(j.lines) && j.lines.length === L.lines.length && j.lines.some((x) => x) ? j.lines : false;
+    } catch {
+      // deu erro: tenta de novo daqui a pouco (até 3 vezes)
+      L.tr = undefined;
+      L.trErr = true;
+      L.trTries = (L.trTries || 0) + 1;
+      if (L.trTries < 3) setTimeout(() => { if (lyr.get(i) === L && trOn()) loadTr(i); }, 8000 * L.trTries);
+    }
+    trStatus();
+    if (i === cur) { lyrKey = ''; renderLyrics(); }
+  }
+  // ao lado da opção: traduzindo…, já é em português, não deu
+  function trStatus() {
+    const n = $('aa-tr-st');
+    if (!n) return;
+    const L = lyr.get(cur);
+    let t = '';
+    if (trOn() && L && L.lines.length) {
+      if (L.tr === null) t = 'traduzindo…';
+      else if (L.trPt) t = 'já é em português';
+      else if (L.tr === undefined && L.trErr) t = 'não deu, tentando de novo';
+      else if (L.tr === false) t = 'sem tradução';
+    }
+    if (n.textContent !== t) n.textContent = t;
+  }
+  // legenda: o verso atual (grande) e, embaixo, a tradução dele (ou o próximo verso, sem tradução)
   function renderLyrics() {
+    trStatus();
     const box = $('aa-lyrics'), L = lyr.get(cur);
     const real = spMap && spMap[cur] ? spMap[cur].duration : (album.tracks[cur] ? album.tracks[cur].dur * 1000 : 0);
     const preview = P.dur && real - P.dur > 5000; // tocando só a prévia: o tempo não é o da faixa
@@ -454,11 +504,17 @@
     const pos = posNow() + 250;
     let k = -1;
     for (let j = 0; j < L.lines.length && L.lines[j].t <= pos; j++) k = j;
-    const key = cur + ':' + k;
+    const tr = trOn() && Array.isArray(L.tr) ? L.tr : null;
+    const key = cur + ':' + k + (tr ? ':t' : '');
     if (key === lyrKey) return;
     lyrKey = key;
     const line = (j, cls) => { const x = j >= 0 && L.lines[j]; return el('p', { class: 'aa-ly ' + cls + (x && !x.text ? ' wait' : ''), text: !x ? '' : x.text || '♪ ♪ ♪' }); };
-    box.replaceChildren(k < 0 ? el('p', { class: 'aa-ly cur wait', text: '♪ ♪ ♪' }) : line(k, 'cur'), line(k + 1, 'next'));
+    const first = k < 0 ? el('p', { class: 'aa-ly cur wait', text: '♪ ♪ ♪' }) : line(k, 'cur');
+    // sem tradução, ou num trecho sem canto: o próximo verso, como antes
+    if (!tr || k < 0 || !L.lines[k].text) return box.replaceChildren(first, line(k + 1, 'next'));
+    // tradução igual ao original (um nome, um "yeah") não aparece de novo
+    const t = k >= 0 && L.lines[k].text && tr[k] && Kit.norm(tr[k]) !== Kit.norm(L.lines[k].text) ? tr[k] : '';
+    box.replaceChildren(first, el('p', { class: 'aa-ly tr', text: t }));
   }
 
   // ---------- player do site (o do Spotify toca por trás) ----------
@@ -508,6 +564,9 @@
     const auto = el('input', { type: 'checkbox', id: 'aa-auto' });
     auto.checked = autoNext();
     auto.addEventListener('change', () => save('conteudinho:aa-auto', auto.checked));
+    const trBox = el('input', { type: 'checkbox', id: 'aa-traduzir' });
+    trBox.checked = trOn();
+    trBox.addEventListener('change', () => { save('conteudinho:aa-traduzir', trBox.checked); if (trBox.checked) loadTr(cur); lyrKey = ''; renderLyrics(); });
     prev.addEventListener('click', () => goTo(cur - 1));
     next.addEventListener('click', () => goTo(cur + 1));
     play.addEventListener('click', togglePlay);
@@ -517,7 +576,10 @@
       el('div', { class: 'aa-pl-now' }, [el('small', { id: 'aa-pl-src', text: 'Tocando pelo Spotify' }), el('strong', { id: 'aa-pl-title' })]),
       el('div', { class: 'aa-pl-time' }, [el('span', { id: 'aa-pl-pos', text: '0:00' }), seek, el('span', { id: 'aa-pl-dur', text: '0:00' })]),
       el('div', { class: 'aa-pl-btns' }, [prev, play, next]),
-      el('label', { class: 'aa-pl-auto' }, [auto, document.createTextNode(' Ao encerrar a votação, tocar a próxima')])
+      el('div', { class: 'aa-pl-opts' }, [
+        el('label', { class: 'aa-pl-auto' }, [auto, document.createTextNode(' Ao encerrar a votação, tocar a próxima')]),
+        el('label', { class: 'aa-pl-auto', id: 'aa-tr-opt', hidden: !trServer }, [trBox, document.createTextNode(' Legenda traduzida'), el('em', { class: 'aa-tr-st', id: 'aa-tr-st' })])
+      ])
     ]);
     const parts = [pl];
     {
@@ -899,7 +961,7 @@
     liveBar($('livebar'), onChat, () => { if (!$('setup').hidden) renderHist(); }, { semAtraso: true });
     Live.simulator(simMsg);
     renderHist();
-    window.__aa = { state: () => ({ album, cur, sel, open: votingOpen(), ended, closed, begun, votes, mine, switches, P, spMap, spFallback, ctrl: spCtrl }), chat: onChat, open: openAlbum, follow: onSpotify, parse: parseNota };
+    window.__aa = { state: () => ({ album, cur, sel, open: votingOpen(), ended, closed, begun, votes, mine, switches, P, spMap, spFallback, ctrl: spCtrl, lyr: [...lyr].map(([i, L]) => ({ i, id: L && L.id, n: L && L.lines.length, tr: L && (Array.isArray(L.tr) ? L.tr.length : String(L.tr)) })) }), chat: onChat, open: openAlbum, follow: onSpotify, parse: parseNota };
   }
   init();
 })();
