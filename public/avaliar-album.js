@@ -168,6 +168,44 @@
     renderPrepTr();
   }
 
+  // ---------- playlist do Spotify no lugar do álbum ----------
+  // A playlist vira um "álbum": cada faixa leva o artista dela (para a letra, a tradução e o clipe)
+  // e toca direto pelo Spotify. Só playlist pública: o player embutido não abre as privadas.
+  const isPl = () => !!album && album.kind === 'playlist';
+  const plIdOf = (s) => (String(s).match(/playlist[/:]([A-Za-z0-9]{22})/) || [])[1] || null;
+  async function openPlaylist(id) {
+    const info = $('aa-pl-info');
+    info.classList.remove('error');
+    info.textContent = 'Abrindo a playlist…';
+    let p = null;
+    try {
+      const r = await fetch('/api/spotify-playlist?id=' + encodeURIComponent(id));
+      p = await r.json();
+      if (!r.ok) throw new Error(p.error || String(r.status));
+      if (!p.tracks || !p.tracks.length) throw new Error('vazia');
+    } catch (e) {
+      const m = String(e.message);
+      info.textContent = m === 'nao-achou' ? 'Não achei essa playlist. Ela precisa ser pública (no Spotify: ··· → Tornar pública).'
+        : m === 'vazia' ? 'Essa playlist não tem faixas que dê para tocar.' : 'Não deu para abrir a playlist agora. Tente de novo.';
+      info.classList.add('error');
+      return false;
+    }
+    info.textContent = '';
+    album = {
+      kind: 'playlist', id: 'pl:' + id, spId: id, title: p.name, artist: !p.owner ? 'Playlist' : p.owner === 'Spotify' ? 'Playlist do Spotify' : 'Playlist de ' + p.owner,
+      cover: p.cover, coverSmall: p.cover, year: '', label: '', genres: [], type: 'Playlist', link: 'https://open.spotify.com/playlist/' + id, upc: '', cheia: !!p.cheia,
+      // artist: o principal (busca da letra e do clipe); artists: todos, para mostrar na tela
+      tracks: p.tracks.map((t) => ({ id: t.uri, uri: t.uri, title: t.title, dur: Math.round(t.duration / 1000), preview: t.preview || null, disk: 1, artist: String(t.artist).split(', ')[0], artists: t.artist }))
+    };
+    applyTheme(album.coverSmall);
+    resetLyrics();
+    renderPrep();
+    view('prep');
+    if (trOn()) { prepAll(); prepTrack(0).then(renderPrepTr); }
+    renderPrepTr();
+    return true;
+  }
+
   // ---------- preparação: como ouvir ----------
   function renderPrep() {
     const tot = album.tracks.reduce((s, t) => s + t.dur, 0);
@@ -178,9 +216,19 @@
         el('p', { class: 'eyebrow', text: album.type + (album.year ? ' · ' + album.year : '') }),
         el('h2', { class: 'final-title', text: album.title }),
         el('p', { class: 'lede', text: album.artist }),
-        el('p', { class: 'note', text: album.tracks.length + ' faixas · ' + Math.round(tot / 60) + ' min' + (discos > 1 ? ' · ' + discos + ' discos' : '') + (album.label ? ' · ' + album.label : '') + (album.genres.length ? ' · ' + album.genres.join(', ') : '') })
+        el('p', { class: 'note', text: album.tracks.length + ' faixas · ' + Math.round(tot / 60) + ' min' + (discos > 1 ? ' · ' + discos + ' discos' : '') + (album.label ? ' · ' + album.label : '') + (album.genres.length ? ' · ' + album.genres.join(', ') : '') + (album.cheia ? ' · só as 100 primeiras faixas (limite do Spotify)' : '') })
       ])
     );
+    // playlist: já sabemos o link do Spotify, não precisa colar nem procurar
+    $('aa-sp-box').classList.toggle('pl', isPl());
+    if (isPl()) {
+      spotifyId = album.spId;
+      $('aa-sp-link').value = album.link;
+      $('aa-sp-info').classList.remove('error');
+      $('aa-sp-info').textContent = '✓ Vai tocar pela sua playlist no Spotify.';
+      $('aa-start-err').textContent = '';
+      return;
+    }
     const saved = load(SP_KEY, {})[album.id];
     $('aa-sp-link').value = saved ? 'https://open.spotify.com/album/' + saved : '';
     $('aa-sp-search').href = 'https://open.spotify.com/search/' + encodeURIComponent(album.artist + ' ' + album.title) + '/albums';
@@ -257,7 +305,8 @@
   async function resume() {
     const s = loadSess();
     if (!s) return renderResume();
-    await openAlbum(s.albumId);
+    if (String(s.albumId).startsWith('pl:')) await openPlaylist(String(s.albumId).slice(3));
+    else await openAlbum(s.albumId);
     if (!album || album.id !== s.albumId) return;
     restoring = s;
     if (s.spotifyId) { spotifyId = s.spotifyId; $('aa-sp-link').value = 'https://open.spotify.com/album/' + s.spotifyId; }
@@ -460,6 +509,7 @@
     $('aa-ring').className = 'aa-ring ' + tone(c);
     $('aa-ring').style.setProperty('--p', c == null ? 0 : c * 10);
     $('aa-num').textContent = capa ? '◎' : String(sel + 1).padStart(2, '0');
+    if (isPl()) { const who = capa ? album.artist : t.artists || t.artist; if ($('aa-artist').textContent !== who) $('aa-artist').textContent = who; } // playlist: o artista muda a cada faixa
     const tracks = album.tracks.map((_, i) => i);
     const rated = tracks.filter((i) => votes[i].size || mine[i] != null).length;
     const albChat = avg(tracks.map(chatAvg).filter((x) => x != null)), albMe = avg(tracks.map((i) => mine[i]).filter((x) => x != null));
@@ -505,14 +555,15 @@
           el('span', { class: 'aa-tl-n', text: num }),
           el('span', { class: 'aa-tl-t', text: title }),
           el('span', { class: 'aa-tl-s ch', title: 'Nota do chat' }),
+          el('span', { class: 'aa-tl-s ch me', title: 'Nota do streamer' }),
           el('span', { class: 'aa-tl-s', title: 'Nota conjunta (chat + streamer)' })
         ]);
         li.addEventListener('click', fn);
         return li;
       };
       listRows = album.tracks.map((t, i) => row(String(i + 1).padStart(2, '0'), t.title, '', () => { if (i === cur) return select(i); sel = i; goTo(i, false, true); })); // clicar numa faixa sai da capa (e carrega parada: o streamer dá o play)
-      listRows.push(row('◎', 'Capa do álbum', 'capa', () => select(CAPA)));
-      const head = el('li', { class: 'hd', 'aria-hidden': 'true' }, [el('span'), el('span'), el('span', { class: 'aa-tl-s ch', text: 'chat' }), el('span', { class: 'aa-tl-s', text: 'conj.' })]);
+      listRows.push(row('◎', isPl() ? 'Capa da playlist' : 'Capa do álbum', 'capa', () => select(CAPA)));
+      const head = el('li', { class: 'hd', 'aria-hidden': 'true' }, [el('span'), el('span'), el('span', { class: 'aa-tl-s ch', text: 'chat' }), el('span', { class: 'aa-tl-s ch me', id: 'aa-tl-me' }), el('span', { class: 'aa-tl-s', text: 'conj.' })]);
       box.classList.toggle('many', n > 20);
       box.classList.toggle('lots', n > 30);
       box.replaceChildren(head, ...listRows);
@@ -520,11 +571,15 @@
       $('aa-segs').replaceChildren(...listSegs);
       $('aa-set-n').textContent = n + (n === 1 ? ' faixa' : ' faixas');
     }
+    // cabeçalho da coluna do streamer: o nome do canal (pode conectar o chat depois de começar)
+    const who = channel() || 'streamer', hm = $('aa-tl-me');
+    if (hm && hm.textContent !== who) { hm.textContent = who; hm.title = 'Nota de ' + who; }
     listRows.forEach((li, i) => {
       const c = chatAvg(i), j = joint(i), cls = (i === CAPA ? 'capa' : '') + (i === sel ? ' now' : '') + (i === cur ? ' playing' : '');
       if (li.className !== cls.trim()) li.className = cls.trim();
       setTxt(li.children[2], c == null ? '–' : fmt(c), 'aa-tl-s ch ' + tone(c));
-      setTxt(li.children[3], j == null ? '–' : fmt(j), 'aa-tl-s ' + tone(j));
+      setTxt(li.children[3], mine[i] == null ? '–' : fmt(mine[i]), 'aa-tl-s ch me ' + tone(mine[i]));
+      setTxt(li.children[4], j == null ? '–' : fmt(j), 'aa-tl-s ' + tone(j));
     });
     // topo do palco: um segmento por faixa, na cor da nota conjunta
     listSegs.forEach((s, i) => { const cls = tone(joint(i)) + (i === sel ? ' now' : '') + (i === cur ? ' playing' : ''); if (s.className !== cls) s.className = cls; });
@@ -624,7 +679,7 @@
   async function trFetch(i, L) {
     try {
       // nome, ano e gênero do álbum ajudam a entender gíria e duplo sentido
-      const q = new URLSearchParams({ id: L.id, album: album.title || '', ano: album.year || '', genero: (album.genres || []).join(', '), v: 'g3' }); // v: o glossário mudou, não usa tradução velha guardada no navegador
+      const q = new URLSearchParams({ id: L.id, album: isPl() ? '' : album.title || '', ano: album.year || '', genero: (album.genres || []).join(', '), v: 'g3' }); // playlist: o nome dela não diz nada sobre a música // v: o glossário mudou, não usa tradução velha guardada no navegador
       const r = await fetch('/api/traduzir-letra?' + q);
       if (!r.ok) throw new Error(String(r.status));
       const j = await r.json();
@@ -748,6 +803,7 @@
   }
   // faixas do Spotify ↔ faixas do Deezer: pelo nome, senão pela posição e duração
   async function loadSpotifyTracks() {
+    if (isPl()) return album.tracks.map((t) => ({ uri: t.uri, title: t.title, duration: t.dur * 1000, playable: true })); // a playlist já veio com as faixas do Spotify
     try {
       const r = await fetch('/api/spotify-album?id=' + encodeURIComponent(spotifyId));
       if (!r.ok) throw new Error('spotify');
@@ -1285,10 +1341,12 @@
       el('span', { class: 'aa-res-s me ' + tone(r.mine), title: 'Nota do streamer', text: fmt(r.mine) }),
       el('span', { class: 'aa-res-s ' + tone(r.j), title: 'Nota conjunta', text: fmt(r.j) })
     ])));
-    // entra no ranking do canal (o mesmo álbum avaliado de novo substitui o anterior)
-    const rank = loadRank().filter((h) => h.id !== album.id);
-    rank.unshift({ id: album.id, title: album.title, artist: album.artist, cover: album.coverSmall, year: album.year, chat, me, capaChat, capaMine, at: Date.now(), best: byJoint[0] ? byJoint[0].t.title : null });
-    save(rankKey(), rank.slice(0, 300));
+    // entra no ranking do canal (o mesmo álbum avaliado de novo substitui o anterior); playlist não entra no ranking de álbuns
+    if (!isPl()) {
+      const rank = loadRank().filter((h) => h.id !== album.id);
+      rank.unshift({ id: album.id, title: album.title, artist: album.artist, cover: album.coverSmall, year: album.year, chat, me, capaChat, capaMine, at: Date.now(), best: byJoint[0] ? byJoint[0].t.title : null });
+      save(rankKey(), rank.slice(0, 300));
+    }
     renderFinalRank();
     Kit.sfx('revela');
     view('final');
@@ -1391,7 +1449,8 @@
     const placeBy = (b) => sortRank(all, b).findIndex((h) => h.id === album.id) + 1;
     $('f-rank-t').textContent = channel() ? 'Ranking da live · ' + channel() : 'Ranking de álbuns';
     const pos = $('f-rank-pos'), byName = by === 'chat' ? 'pela nota do chat' : 'pela nota do streamer';
-    if (n < 2) pos.replaceChildren(el('b', { class: 'aa-place-n top' }, [document.createTextNode('1'), el('sup', { text: 'º' })]), el('div', {}, [el('strong', { text: 'Primeiro álbum do ranking!' }), el('span', { text: 'os próximos que vocês avaliarem entram aqui' })]));
+    if (!me) pos.replaceChildren(el('b', { class: 'aa-place-n', text: '♪' }), el('div', {}, [el('strong', { text: 'Playlist' }), el('span', { text: 'playlist não entra no ranking de álbuns' + (n ? ' · os ' + Math.min(n, 8) + ' primeiros do ranking:' : '') })]));
+    else if (n < 2) pos.replaceChildren(el('b', { class: 'aa-place-n top' }, [document.createTextNode('1'), el('sup', { text: 'º' })]), el('div', {}, [el('strong', { text: 'Primeiro álbum do ranking!' }), el('span', { text: 'os próximos que vocês avaliarem entram aqui' })]));
     else if (me[by] == null) pos.replaceChildren(el('b', { class: 'aa-place-n', text: '–' }), el('div', {}, [el('strong', { text: by === 'chat' ? 'O chat não deu nota' : 'Sem nota do streamer' }), el('span', { text: 'fica no fim do ranking ' + byName })]));
     else {
       const p = placeBy(by);
@@ -1423,6 +1482,12 @@
 
   function init() {
     $('aa-search').addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(searchTimer); search($('aa-q').value); });
+    $('aa-pl-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = plIdOf($('aa-pl-link').value), info = $('aa-pl-info');
+      if (!id) { info.textContent = 'Esse não parece um link de playlist do Spotify (no Spotify: ··· → Compartilhar → Copiar link da playlist).'; info.classList.add('error'); return; }
+      openPlaylist(id);
+    });
     $('aa-q').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => search($('aa-q').value), 450); });
     $('aa-back').addEventListener('click', () => { clearTheme(); renderHist(); renderResume(); view('setup'); });
     $('aa-sp-link').addEventListener('input', checkSpotify);

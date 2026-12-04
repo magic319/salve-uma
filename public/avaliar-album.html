@@ -36,6 +36,12 @@
         <button type="submit" class="btn">Buscar</button>
       </form>
       <p class="note" id="aa-search-info" role="status"></p>
+      <!-- ou uma playlist do Spotify no lugar do álbum -->
+      <form class="live-form aa-search aa-pl-form" id="aa-pl-form">
+        <input class="live-input" id="aa-pl-link" placeholder="Ou cole o link de uma playlist do Spotify" autocomplete="off" spellcheck="false" aria-label="Link de uma playlist do Spotify">
+        <button type="submit" class="btn btn-ghost">Avaliar a playlist</button>
+      </form>
+      <p class="note" id="aa-pl-info" role="status"></p>
       <div class="aa-results" id="aa-results"></div>
       <div id="aa-hist-box" hidden>
         <h2 class="c-ask" id="aa-rank-title">Ranking de álbuns</h2>
@@ -48,7 +54,7 @@
       <button type="button" class="link-btn aa-back" id="aa-back">← Buscar outro álbum</button>
       <div class="aa-head" id="aa-head"></div>
       <div class="aa-box" id="aa-sp-box">
-        <p class="note">Cole o link do álbum no Spotify (no Spotify: <strong>Compartilhar → Copiar link do álbum</strong>). Toca pelo Spotify: quem estiver logado no Spotify Premium neste navegador ouve as faixas inteiras. Você comanda tudo pelo player do site.</p>
+        <p class="note aa-sp-how">Cole o link do álbum no Spotify (no Spotify: <strong>Compartilhar → Copiar link do álbum</strong>). Toca pelo Spotify: quem estiver logado no Spotify Premium neste navegador ouve as faixas inteiras. Você comanda tudo pelo player do site.</p>
         <div class="live-form">
           <input class="live-input" id="aa-sp-link" placeholder="https://open.spotify.com/album/…" autocomplete="off" spellcheck="false" aria-label="Link do álbum no Spotify">
           <a class="btn btn-ghost" id="aa-sp-search" target="_blank" rel="noopener">Procurar no Spotify ↗</a>

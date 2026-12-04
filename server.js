@@ -274,11 +274,7 @@ app.get('/api/spotify-album', async (req, res) => {
   const hit = spotifyAlbums.get(id);
   if (hit && hit.until > Date.now()) return res.json(hit.body);
   try {
-    const r = await fetch('https://open.spotify.com/embed/album/' + id, { headers: { 'User-Agent': 'Mozilla/5.0', 'Accept-Language': 'pt-BR' }, signal: AbortSignal.timeout(8000) });
-    if (!r.ok) return res.status(502).json({ error: 'spotify ' + r.status });
-    const m = (await r.text()).match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
-    const entity = m && JSON.parse(m[1]).props.pageProps.state.data.entity;
-    if (!entity || !Array.isArray(entity.trackList)) return res.status(502).json({ error: 'formato' });
+    const entity = await spotifyEmbed('album', id);
     const body = {
       name: String(entity.name || entity.title || ''),
       tracks: entity.trackList.map((t) => ({ uri: String(t.uri || ''), title: String(t.title || ''), duration: Number(t.duration) || 0, playable: t.isPlayable !== false }))
@@ -288,8 +284,51 @@ app.get('/api/spotify-album', async (req, res) => {
     spotifyAlbums.set(id, { body, until: Date.now() + 12 * 3600_000 });
     res.set('Cache-Control', 'public, max-age=3600');
     res.json(body);
-  } catch {
-    res.status(502).json({ error: 'sem resposta do spotify' });
+  } catch (e) {
+    res.status(502).json({ error: e.status ? 'spotify ' + e.status : e.formato ? 'formato' : 'sem resposta do spotify' });
+  }
+});
+// os dados da página do player embutido do Spotify (álbum ou playlist), sem login
+async function spotifyEmbed(tipo, id) {
+  const r = await fetch('https://open.spotify.com/embed/' + tipo + '/' + id, { headers: { 'User-Agent': 'Mozilla/5.0', 'Accept-Language': 'pt-BR' }, signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw Object.assign(new Error('spotify ' + r.status), { status: r.status });
+  const m = (await r.text()).match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+  const entity = m && JSON.parse(m[1]).props.pageProps.state.data.entity;
+  if (!entity || !Array.isArray(entity.trackList)) throw Object.assign(new Error('formato'), { formato: true });
+  return entity;
+}
+
+// Avaliar álbum com uma playlist do Spotify no lugar do álbum: nome, dono, capa e as faixas (cada uma
+// com o artista dela). O player embutido mostra no máximo as 100 primeiras faixas. Guarda 30 min
+// (a pessoa pode estar mexendo na playlist).
+const spotifyPlaylists = new Map(); // id -> { body, until }
+app.get('/api/spotify-playlist', rateLimit, async (req, res) => {
+  const id = String(req.query.id || '');
+  if (!SPOTIFY_ID.test(id)) return res.status(400).json({ error: 'id inválido' });
+  const hit = spotifyPlaylists.get(id);
+  if (hit && hit.until > Date.now()) return res.json(hit.body);
+  try {
+    const e = await spotifyEmbed('playlist', id);
+    const capas = ((e.coverArt && e.coverArt.sources) || []).filter((s) => s && /^https:\/\/[a-z0-9.-]+\.(scdn\.co|spotifycdn\.com)\//.test(String(s.url)));
+    capas.sort((a, b) => (b.width || 0) - (a.width || 0));
+    const body = {
+      name: String(e.name || e.title || 'Playlist').slice(0, 200),
+      owner: String(e.subtitle || '').slice(0, 100),
+      cover: capas[0] ? String(capas[0].url) : '',
+      tracks: e.trackList
+        .filter((t) => /^spotify:track:[A-Za-z0-9]{22}$/.test(String(t.uri || '')) && t.isPlayable !== false)
+        .map((t) => ({
+          uri: String(t.uri), title: String(t.title || '').slice(0, 300), artist: String(t.subtitle || '').slice(0, 300), duration: Number(t.duration) || 0,
+          preview: t.audioPreview && /^https:\/\/p\.scdn\.co\//.test(String(t.audioPreview.url)) ? String(t.audioPreview.url) : ''
+        })),
+      cheia: e.trackList.length >= 100 // o player embutido corta em 100: a playlist pode ter mais
+    };
+    if (spotifyPlaylists.size > 2000) spotifyPlaylists.clear();
+    spotifyPlaylists.set(id, { body, until: Date.now() + 30 * 60_000 });
+    res.json(body);
+  } catch (e) {
+    // 404: link errado ou playlist privada (o player embutido só abre playlist pública)
+    res.status(e.status === 404 ? 404 : 502).json({ error: e.status === 404 ? 'nao-achou' : 'sem resposta do spotify' });
   }
 });
 

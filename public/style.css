@@ -852,6 +852,9 @@ kbd { border-width: 1px; border-bottom-width: 3px; }
 .s-mid { color: var(--aa-mid); }
 .s-lo { color: var(--aa-bad); }
 
+/* playlist no lugar do álbum: o link do Spotify já é o da playlist, some o passo de colar o link */
+.aa-pl-form { margin-top: 10px; }
+.aa-box.pl .aa-sp-how, .aa-box.pl > .live-form { display: none; }
 /* avaliação que ficou pela metade (a página recarregou): continuar de onde parou */
 .aa-resume { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 0 0 20px; padding: 14px 16px; border-radius: 14px; background: color-mix(in srgb, var(--live) 9%, var(--surface)); border: 1px solid color-mix(in srgb, var(--live) 40%, var(--line)); }
 .aa-resume img { width: 56px; height: 56px; border-radius: 8px; object-fit: cover; flex: none; }
@@ -992,7 +995,7 @@ body.aa-voting .aa-page > .eyebrow, body.aa-voting .aa-page > h1, body.aa-voting
 .aa-set-h { margin: 0; flex: none; display: flex; justify-content: space-between; align-items: baseline; gap: calc(var(--u) * .6); padding: calc(var(--u) * .85) calc(var(--u) * 1.1); border-bottom: 1px solid rgb(255 255 255 / .06); font: 900 calc(var(--u) * .9)/1.1 var(--font-display); font-stretch: 90%; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .aa-set-h span { font: 600 calc(var(--u) * .56)/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--st-faint); }
 .aa-tl { position: relative; list-style: none; margin: 0; padding: calc(var(--u) * .5); flex: 1; min-height: 0; overflow: hidden; display: grid; align-content: start; gap: calc(var(--u) * .1); font-size: calc(var(--u) * .8); scroll-behavior: smooth; }
-.aa-tl li { display: grid; grid-template-columns: calc(var(--u) * 1.6) minmax(0, 1fr) auto auto;gap: calc(var(--u) * .5); align-items: center; padding: calc(var(--u) * .32) calc(var(--u) * .5); border-radius: calc(var(--u) * .55); color: var(--st-muted); cursor: pointer; }
+.aa-tl li { display: grid; grid-template-columns: calc(var(--u) * 1.6) minmax(0, 1fr) auto auto auto;gap: calc(var(--u) * .5); align-items: center; padding: calc(var(--u) * .32) calc(var(--u) * .5); border-radius: calc(var(--u) * .55); color: var(--st-muted); cursor: pointer; }
 .aa-tl li:hover { background: rgb(255 255 255 / .06); }
 .aa-tl-n { font: 600 calc(var(--u) * .62)/1 var(--font-mono); color: var(--st-faint); }
 .aa-tl-t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1002,6 +1005,7 @@ body.aa-voting .aa-page > .eyebrow, body.aa-voting .aa-page > h1, body.aa-voting
 .aa-tl-s.ch { min-width: calc(var(--u) * 1.9); font-weight: 600; font-size: calc(var(--u) * .6); opacity: .7; }
 .aa-tl li.hd { cursor: default; padding-block: 0 calc(var(--u) * .1); }
 .aa-tl li.hd:hover { background: none; }
+.aa-tl li.hd .aa-tl-s.me { max-width: calc(var(--u) * 2.4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .aa-tl li.hd .aa-tl-s { font: 600 calc(var(--u) * .48)/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--st-faint); opacity: 1; }
 .aa-tl li.now { background: rgb(255 255 255 / .08); color: var(--st-ink); }
 .aa-tl li.now .aa-tl-n { color: var(--st-acc); }
