@@ -453,7 +453,7 @@
     if (!lyrWait.has(i)) lyrWait.set(i, fetchLyrics(i));
     return lyrWait.get(i).then(() => (trOn() ? loadTr(i) : null));
   }
-  // abriu o álbum: baixa a letra e a tradução de todas as faixas, 3 por vez, na ordem do álbum
+  // abriu o álbum: baixa a letra e a tradução de todas as faixas, 2 por vez, na ordem do álbum
   function prepAll() {
     const a = album;
     let next = 0;
@@ -464,7 +464,7 @@
         if (k === cur) { lyrKey = ''; renderLyrics(); }
       }
     };
-    for (let w = 0; w < 3; w++) worker();
+    for (let w = 0; w < 2; w++) worker(); // 2 por vez: o LRCLIB recusa quando chegam muitas buscas juntas
   }
   function loadLyrics(i) {
     renderLyrics();
@@ -474,7 +474,23 @@
     const a = album;
     lyr.set(i, null);
     const t = album.tracks[i], artist = t.artist || album.artist;
-    const get = (path) => fetch('https://lrclib.net/api/' + path).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    // o LRCLIB recusa quando chegam muitas buscas juntas (429): espera e tenta de novo, em vez de achar que não tem letra
+    let falhou = false;
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const get = async (path) => {
+      for (let k = 0; k < 5; k++) {
+        try {
+          const r = await fetch('https://lrclib.net/api/' + path);
+          if (r.ok) return await r.json();
+          if (r.status !== 429 && r.status < 500) return null; // 404: não tem mesmo
+          const ra = Number(r.headers.get('retry-after'));
+          await wait(ra > 0 ? Math.min(ra, 30) * 1000 : 1500 * 2 ** k);
+        } catch { await wait(1500 * 2 ** k); }
+        if (album !== a) return null;
+      }
+      falhou = true;
+      return null;
+    };
     let r = await get('get?' + new URLSearchParams({ artist_name: artist, track_name: t.title, album_name: a.title, duration: String(Math.round(t.dur)) }));
     if (!r || (!r.syncedLyrics && !r.instrumental)) {
       // pela busca: nome sem "(feat. …)", "- Remastered" etc., com duração parecida
@@ -490,6 +506,11 @@
     });
     lyr.set(i, { lines, instrumental: !!(r && r.instrumental), id: r && r.syncedLyrics ? r.id : null, tr: undefined });
     trStatus();
+    // não conseguiu perguntar ao LRCLIB (não é que não tem letra): tenta de novo daqui a pouco
+    if (falhou && !lines.length && !(r && r.instrumental)) {
+      lyrWait.delete(i);
+      setTimeout(() => { if (album === a && !lyrWait.has(i)) prepTrack(i).then(() => { if (i === cur) { lyrKey = ''; renderLyrics(); } }); }, 30000);
+    }
   }
   // tradução da letra (feita no servidor, pelo Claude; cada letra é traduzida uma vez só)
   // L.tr: undefined = ainda não pediu, null = pedindo, false = não tem (já é em português, sem chave…), [] = os versos traduzidos
