@@ -253,6 +253,7 @@
     resetLyrics();
     if (!trReady(0) && !(await waitTr())) return;
     CAPA = album.tracks.length;
+    setZoom(false);
     votes = [...album.tracks, 0].map(() => new Map());
     mine = [...album.tracks, 0].map(() => null);
     begun = album.tracks.map(() => false);
@@ -1135,7 +1136,14 @@
   }
 
   // ---------- resultado (também vai para a live: palco com animação de entrada) ----------
+  // capa grande no meio do palco, no lugar onde fica o clipe (para analisar a capa antes de votar)
+  function setZoom(on) {
+    $('aa-screen').classList.toggle('zoom', on);
+    const b = $('aa-zoom'), t = on ? 'Diminuir a capa' : 'Ampliar a capa';
+    b.title = t; b.setAttribute('aria-label', t);
+  }
   function finish() {
+    setZoom(false);
     stopPlayer();
     const rows = album.tracks.map((t, i) => ({ t, i, chat: chatAvg(i), n: votes[i].size, mine: mine[i], j: joint(i), spread: spread(i) }));
     const rated = rows.filter((r) => r.chat != null);
@@ -1359,6 +1367,10 @@
     $('aa-prev').addEventListener('click', () => goTo(cur - 1, false, true));
     $('aa-next').addEventListener('click', () => (cur === album.tracks.length - 1 ? finish() : goTo(cur + 1, false, true)));
     $('aa-end').addEventListener('click', finish);
+    // capa ampliada: o botão no canto da capa (aparece com o mouse em cima); clicar na capa ou Esc volta
+    $('aa-zoom').addEventListener('click', (e) => { e.stopPropagation(); setZoom(!$('aa-screen').classList.contains('zoom')); });
+    $('aa-cover').addEventListener('click', () => { if ($('aa-screen').classList.contains('zoom')) setZoom(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('aa-screen').classList.contains('zoom')) setZoom(false); });
     $('f-new').addEventListener('click', () => { clearTheme(); renderHist(); view('setup'); $('aa-q').focus(); });
     window.addEventListener('beforeunload', (e) => { if (!$('play').hidden && votes.some((m) => m.size)) { e.preventDefault(); e.returnValue = ''; } });
     liveBar($('livebar'), onChat, () => { if (!$('setup').hidden) renderHist(); }, { semAtraso: true });
