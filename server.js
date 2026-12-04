@@ -263,6 +263,96 @@ app.get('/api/preview', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// Avaliar álbum: lista de faixas de um álbum do Spotify (com o ID de cada faixa), para o player do
+// site mandar o player do Spotify tocar a faixa certa. Vem da página pública do player embutido do
+// Spotify (o navegador não pode ler essa página direto). Guarda 12 h por álbum.
+const SPOTIFY_ID = /^[A-Za-z0-9]{22}$/;
+const spotifyAlbums = new Map(); // id -> { body, until }
+app.get('/api/spotify-album', async (req, res) => {
+  const id = String(req.query.id || '');
+  if (!SPOTIFY_ID.test(id)) return res.status(400).json({ error: 'id inválido' });
+  const hit = spotifyAlbums.get(id);
+  if (hit && hit.until > Date.now()) return res.json(hit.body);
+  try {
+    const r = await fetch('https://open.spotify.com/embed/album/' + id, { headers: { 'User-Agent': 'Mozilla/5.0', 'Accept-Language': 'pt-BR' }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) return res.status(502).json({ error: 'spotify ' + r.status });
+    const m = (await r.text()).match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+    const entity = m && JSON.parse(m[1]).props.pageProps.state.data.entity;
+    if (!entity || !Array.isArray(entity.trackList)) return res.status(502).json({ error: 'formato' });
+    const body = {
+      name: String(entity.name || entity.title || ''),
+      tracks: entity.trackList.map((t) => ({ uri: String(t.uri || ''), title: String(t.title || ''), duration: Number(t.duration) || 0, playable: t.isPlayable !== false }))
+        .filter((t) => /^spotify:track:[A-Za-z0-9]{22}$/.test(t.uri))
+    };
+    if (spotifyAlbums.size > 2000) spotifyAlbums.clear();
+    spotifyAlbums.set(id, { body, until: Date.now() + 12 * 3600_000 });
+    res.set('Cache-Control', 'public, max-age=3600');
+    res.json(body);
+  } catch {
+    res.status(502).json({ error: 'sem resposta do spotify' });
+  }
+});
+
+// Avaliar álbum: acha o álbum no Spotify sozinho (busca oficial do Spotify, sem login de usuário).
+// Precisa de SPOTIFY_CLIENT_ID e SPOTIFY_CLIENT_SECRET (app em developer.spotify.com; no Railway, no
+// painel). Procura pelo código de barras (UPC) que o Deezer dá, que acha exatamente o mesmo álbum;
+// se não achar, procura pelo nome do álbum e do artista. Sem as chaves, o streamer cola o link.
+let spotifyAuth = null; // { token, until }
+async function spotifyToken() {
+  const id = process.env.SPOTIFY_CLIENT_ID, secret = process.env.SPOTIFY_CLIENT_SECRET;
+  if (!id || !secret) return null;
+  if (spotifyAuth && spotifyAuth.until > Date.now()) return spotifyAuth.token;
+  const r = await fetch('https://accounts.spotify.com/api/token', {
+    method: 'POST',
+    headers: { Authorization: 'Basic ' + Buffer.from(id + ':' + secret).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'grant_type=client_credentials',
+    signal: AbortSignal.timeout(8000)
+  });
+  if (!r.ok) throw new Error('spotify token ' + r.status);
+  const j = await r.json();
+  spotifyAuth = { token: j.access_token, until: Date.now() + (Number(j.expires_in || 3600) - 120) * 1000 };
+  return spotifyAuth.token;
+}
+const plain = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\(.*?\)|\[.*?\]/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+const spotifyFinds = new Map(); // chave -> { body, until }
+app.get('/api/spotify-find', rateLimit, async (req, res) => {
+  const upc = String(req.query.upc || '').replace(/\D/g, '').slice(0, 14);
+  const title = String(req.query.title || '').slice(0, 200), artist = String(req.query.artist || '').slice(0, 200);
+  if (!upc && !(title && artist)) return res.status(400).json({ error: 'faltam dados' });
+  const key = upc + '|' + plain(title) + '|' + plain(artist);
+  const hit = spotifyFinds.get(key);
+  if (hit && hit.until > Date.now()) return res.json(hit.body);
+  try {
+    let token = await spotifyToken();
+    if (!token) return res.json({ id: null, reason: 'sem-chave' });
+    const search = async (q) => {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const r = await fetch('https://api.spotify.com/v1/search?type=album&limit=10&market=BR&q=' + encodeURIComponent(q), { headers: { Authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(8000) });
+        if (r.status === 401 && !attempt) { spotifyAuth = null; token = await spotifyToken(); continue; }
+        if (!r.ok) throw new Error('spotify search ' + r.status);
+        return ((await r.json()).albums || {}).items || [];
+      }
+      return [];
+    };
+    let found = null, how = null;
+    if (upc) { const items = await search('upc:' + upc); if (items[0]) { found = items[0]; how = 'upc'; } }
+    if (!found && title && artist) {
+      // pelo nome: só aceita se o nome do álbum e o artista baterem
+      const t = plain(title), a = plain(artist);
+      const items = await search('album:' + title + ' artist:' + artist);
+      found = items.find((x) => plain(x.name) === t && (x.artists || []).some((y) => plain(y.name) === a))
+        || items.find((x) => (plain(x.name).includes(t) || t.includes(plain(x.name))) && (x.artists || []).some((y) => plain(y.name).includes(a) || a.includes(plain(y.name))));
+      if (found) how = 'nome';
+    }
+    const body = found ? { id: found.id, name: found.name, artist: (found.artists || []).map((x) => x.name).join(', '), how } : { id: null, reason: 'nao-achou' };
+    if (spotifyFinds.size > 5000) spotifyFinds.clear();
+    spotifyFinds.set(key, { body, until: Date.now() + 24 * 3600_000 });
+    res.json(body);
+  } catch (e) {
+    res.status(502).json({ id: null, reason: 'erro', error: String(e.message || e) });
+  }
+});
+
 // Modo live: chave atual do chat da Kick (Pusher). A Kick troca essa chave sem aviso, então
 // ela é pedida para a própria Kick. O navegador tenta pedir direto; esta rota é o plano B
 // caso a Kick não deixe o navegador fazer o pedido. Guarda a resposta por 10 min.

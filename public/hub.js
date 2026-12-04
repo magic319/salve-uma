@@ -18,7 +18,8 @@
     { key: 'musica', name: 'Música', icon: '🎵', games: [
       { name: 'Salve Uma', desc: 'Um ano por rodada: salve uma música, as outras vão embora. O chat vota pelo número.', href: '/salve-uma', live: false, chat: true },
       { name: 'Qual é a música?', desc: 'Toca um trechinho e o chat tenta acertar a música.', href: '/qual-e-a-musica', live: true },
-      { name: 'Que ano é?', desc: 'Toca a música e o chat chuta o ano. Ganha quem chegar mais perto.', href: '/que-ano-e', live: true }
+      { name: 'Que ano é?', desc: 'Toca a música e o chat chuta o ano. Ganha quem chegar mais perto.', href: '/que-ano-e', live: true },
+      { name: 'Avaliar álbum', desc: 'Escolha um álbum e ouçam juntos, faixa a faixa. Você e o chat dão a nota de 0 a 10 e no fim sai a nota do álbum.', href: '/avaliar-album', chat: true }
     ] },
     { key: 'geral', name: 'Geral', icon: '💬', games: [
       { name: 'Você conhece seu chat?', desc: 'Dilemas de "você prefere". Você tenta adivinhar o que o chat vai escolher.', href: '/voce-conhece-seu-chat', live: true },

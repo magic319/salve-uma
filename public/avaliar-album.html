@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Avaliar álbum · Conteudinho</title>
+  <meta name="description" content="Escolha um álbum e avalie faixa a faixa junto com o chat: cada um dá a nota de 0 a 10 e no fim sai a nota do álbum.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="/conteudinho.svg" type="image/svg+xml">
+</head>
+<body class="hub">
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="logo" href="/" aria-label="Conteudinho, início">
+        <img class="logo-mark" src="/conteudinho.svg" alt="" width="40" height="40">
+        <span class="logo-word">Conteu<em>dinho</em></span>
+      </a>
+      <nav class="topnav"><a class="link-btn" href="/">← Jogos</a><a class="support-btn" href="https://livepix.gg/conteudinho" target="_blank" rel="noopener">💛 Apoie o projeto</a></nav>
+    </div>
+  </header>
+
+  <main class="wrap game-page aa-page">
+    <p class="eyebrow">Música</p>
+    <h1>Avaliar álbum</h1>
+    <div id="livebar"></div>
+
+    <section id="setup" class="setup">
+      <p class="lede">Escolha um álbum e ouçam juntos, faixa a faixa. Em cada faixa o chat manda a nota de <strong>0 a 10</strong> (vale a última de cada pessoa) e você dá a sua. No fim sai a nota do álbum, a melhor e a pior faixa e onde você e o chat discordaram.</p>
+      <form class="live-form aa-search" id="aa-search">
+        <input class="live-input" id="aa-q" placeholder="Nome do álbum ou do artista" autocomplete="off" spellcheck="false" aria-label="Buscar álbum">
+        <button type="submit" class="btn">Buscar</button>
+      </form>
+      <p class="note" id="aa-search-info" role="status"></p>
+      <div class="aa-results" id="aa-results"></div>
+      <div id="aa-hist-box" hidden>
+        <h2 class="c-ask">Álbuns que vocês já avaliaram</h2>
+        <ol class="aa-hist" id="aa-hist"></ol>
+      </div>
+    </section>
+
+    <section id="prep" hidden>
+      <button type="button" class="link-btn aa-back" id="aa-back">← Buscar outro álbum</button>
+      <div class="aa-head" id="aa-head"></div>
+      <div class="aa-box" id="aa-sp-box">
+        <p class="note">Cole o link do álbum no Spotify (no Spotify: <strong>Compartilhar → Copiar link do álbum</strong>). Toca pelo Spotify: quem estiver logado no Spotify Premium neste navegador ouve as faixas inteiras. Você comanda tudo pelo player do site.</p>
+        <div class="live-form">
+          <input class="live-input" id="aa-sp-link" placeholder="https://open.spotify.com/album/…" autocomplete="off" spellcheck="false" aria-label="Link do álbum no Spotify">
+          <a class="btn btn-ghost" id="aa-sp-search" target="_blank" rel="noopener">Procurar no Spotify ↗</a>
+        </div>
+        <p class="note" id="aa-sp-info" role="status"></p>
+        <p class="note aa-obs">Na live: abra esta página no navegador e capture a janela no OBS. A fonte de navegador do OBS não toca o Spotify.</p>
+      </div>
+      <p class="note error" id="aa-start-err" role="alert"></p>
+      <button type="button" class="btn btn-live btn-big" id="aa-start">Começar a avaliação</button>
+    </section>
+
+    <section id="play" hidden>
+      <div class="aa-stage">
+        <div class="aa-left">
+          <img class="aa-cover" id="aa-cover" alt="">
+          <div class="aa-meta"><strong id="aa-title"></strong><span id="aa-artist"></span></div>
+          <div class="aa-capa" id="aa-capa">
+            <div class="aa-capa-s"><small>Capa · chat</small><b id="aa-capa-chat">–</b></div>
+            <div class="aa-capa-s"><small>Capa · você</small><b id="aa-capa-mine">–</b></div>
+            <button type="button" class="btn btn-ghost" id="aa-capa-btn">🗳 Votar na capa</button>
+          </div>
+          <div class="aa-player" id="aa-player"></div>
+          <p class="note" id="aa-player-note"></p>
+        </div>
+        <div class="aa-right">
+          <p class="eyebrow" id="aa-pos"></p>
+          <h2 class="aa-track" id="aa-track"></h2>
+          <div class="aa-call" id="aa-call" role="status"></div>
+          <div class="aa-scores">
+            <div class="aa-score"><small>Nota do chat</small><b id="aa-chat">–</b><span id="aa-count">nenhuma nota ainda</span></div>
+            <div class="aa-score"><label for="aa-mine"><small>Sua nota</small></label>
+              <input class="aa-mine-in" id="aa-mine" inputmode="decimal" autocomplete="off" placeholder="–" maxlength="5">
+              <input type="range" id="aa-range" min="0" max="10" step="0.1" value="5" aria-label="Sua nota para a faixa (arrastar)">
+              <span id="aa-mine-hint">clique no número e digite, ou arraste</span>
+            </div>
+          </div>
+          <div class="aa-bars" id="aa-bars" aria-hidden="true"></div>
+          <button type="button" class="btn btn-ghost" id="aa-capa-back" hidden>← Voltar para a faixa</button>
+          <div class="aa-nav" id="aa-nav">
+            <button type="button" class="btn btn-ghost" id="aa-prev">← Anterior</button>
+            <button type="button" class="btn btn-live" id="aa-next">Próxima faixa →</button>
+          </div>
+          <button type="button" class="link-btn" id="aa-end">Encerrar e ver o resultado</button>
+        </div>
+      </div>
+      <div class="aa-cols" aria-hidden="true"><span></span><span></span><span>Chat</span><span>Você</span></div>
+      <ol class="aa-list" id="aa-list"></ol>
+    </section>
+
+    <section id="final" hidden>
+      <div class="aa-final-head">
+        <img class="aa-cover" id="f-cover" alt="">
+        <div>
+          <p class="eyebrow">Resultado</p>
+          <h2 class="final-title" id="f-title"></h2>
+          <p class="lede" id="f-artist"></p>
+          <div class="aa-scores" id="f-scores"></div>
+        </div>
+      </div>
+      <div class="aa-high" id="f-high"></div>
+      <div class="aa-cols" aria-hidden="true"><span></span><span></span><span>Chat</span><span>Você</span></div>
+      <ol class="aa-list" id="f-list"></ol>
+      <div class="sum-actions">
+        <button type="button" class="btn btn-live" id="f-new">Avaliar outro álbum</button>
+        <a class="btn btn-ghost" href="/">Outros jogos</a>
+      </div>
+    </section>
+  </main>
+
+  <script src="/live.js"></script>
+  <script src="/kit.js"></script>
+  <script src="/avaliar-album.js"></script>
+</body>
+</html>
