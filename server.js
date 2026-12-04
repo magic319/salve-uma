@@ -363,9 +363,9 @@ const TRAD_MODEL = process.env.TRADUCAO_MODELO || 'claude-haiku-5-5';
 const TRAD_POR_DIA = Number(process.env.TRADUCAO_LIMITE_DIA) || (/haiku/.test(TRAD_MODEL) ? 1500 : 300);
 const TRAD_POR_IP = 120; // traduções novas por pessoa por hora (cabe mais de um álbum inteiro)
 const tradFile = process.env.TRADUCAO_ARQUIVO || path.join(__dirname, 'data', 'traducoes.json');
-const traducoes = new Map(); // "g2:" + id do LRCLIB -> { lang, lines }
+const traducoes = new Map(); // "g3:" + id do LRCLIB -> { lang, lines }
 // a versão do prompt no começo da chave: quando o glossário melhora, as letras são traduzidas de novo (na próxima vez que abrirem)
-const TRAD_V = 'g2:';
+const TRAD_V = 'g3:';
 try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(tradFile, 'utf8')))) if (k.startsWith(TRAD_V)) traducoes.set(k, v); } catch { /* ainda não tem */ }
 let tradSaveTimer = null;
 function saveTraducoes() {
