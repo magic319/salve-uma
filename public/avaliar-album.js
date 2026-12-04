@@ -405,7 +405,7 @@
     $('aa-ctl').replaceChildren(...ctl);
     }
     $('aa-capa-btn').hidden = capa;
-    const capaTxt = votes[CAPA].size || mine[CAPA] != null ? '🖼 Reabrir votação da capa' : '🖼 Votar na capa';
+    const capaTxt = votes[CAPA].size || mine[CAPA] != null ? 'Reabrir votação da capa' : 'Votar na capa';
     if ($('aa-capa-btn').textContent !== capaTxt) $('aa-capa-btn').textContent = capaTxt;
     const mi = $('aa-mine');
     if (document.activeElement !== mi) mi.value = me == null ? '' : fmt(me);

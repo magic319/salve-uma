@@ -1136,7 +1136,11 @@ body.aa-voting .aa-page > .eyebrow, body.aa-voting .aa-page > h1, body.aa-voting
 .aa-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .aa-ctl-st { font-weight: 700; font-size: .88rem; color: var(--muted); }
 .aa-ctl-st.on { color: var(--live); }
-.aa-dock-vote #aa-capa-btn { justify-self: start; }
+/* votação: o status numa linha só dele e os botões lado a lado embaixo, alinhados */
+.aa-dock-vote { grid-template-columns: auto auto minmax(0, 1fr); align-items: center; column-gap: 8px; }
+.aa-dock-vote > .aa-dock-t, .aa-dock-vote .aa-ctl-st { grid-column: 1 / -1; }
+.aa-dock-vote .aa-ctl { display: contents; }
+.aa-dock-vote .btn { justify-self: start; white-space: nowrap; }
 .aa-dock-vote #aa-capa-btn[hidden] { display: none; }
 .aa-nav { display: flex; gap: 8px; }
 .aa-dock-nav { justify-items: start; }
