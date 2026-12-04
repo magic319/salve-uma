@@ -160,8 +160,12 @@
     } catch { $('aa-search-info').textContent = 'Não deu para abrir esse álbum. Tente outro.'; return; }
     $('aa-search-info').textContent = '';
     applyTheme(album.coverSmall);
+    resetLyrics();
     renderPrep();
     view('prep');
+    // a tradução demora uns segundos: o álbum inteiro já vai sendo traduzido enquanto o streamer se ajeita
+    if (trOn()) { prepAll(); prepTrack(0).then(renderPrepTr); }
+    renderPrepTr();
   }
 
   // ---------- preparação: como ouvir ----------
@@ -246,19 +250,23 @@
       $('aa-start').disabled = false; $('aa-start').textContent = 'Começar a avaliação';
       spFallback = !spMap || !spMap.some((x) => x);
     }
+    resetLyrics();
+    if (!trReady(0) && !(await waitTr())) return;
     CAPA = album.tracks.length;
     votes = [...album.tracks, 0].map(() => new Map());
     mine = [...album.tracks, 0].map(() => null);
     begun = album.tracks.map(() => false);
     closed = album.tracks.map(() => false);
     switches = [];
-    cur = -1; sel = -1;
+    cur = -1; sel = -1; lastCtl = '';
     $('aa-cover').src = album.cover;
     $('aa-cover').alt = 'Capa de ' + album.title;
+    $('aa-mini').src = album.coverSmall || album.cover;
     $('aa-bg').style.backgroundImage = 'url("' + album.cover + '")';
+    $('aa-disc-l').style.backgroundImage = $('aa-halo').style.backgroundImage = 'url("' + album.cover + '")';
     $('aa-artist').textContent = album.artist;
     feed.length = 0; renderFeed();
-    lyr.clear();
+    lyrKey = '';
     view('play');
     setupPlayer();
     goTo(0, false, true); // começa pausado: o streamer escolhe quando dar o play
@@ -272,6 +280,7 @@
     if (sel !== CAPA) { sel = i; setVoting(auto ? i : -1); } // votando na capa: a capa continua na tela
     if (!auto) loadTrack(i, !paused);
     loadLyrics(i);
+    loadClip(i); loadClip(i + 1);
     renderCurrent();
     renderList();
   }
@@ -352,25 +361,29 @@
   // medidor do rodapé do palco: rótulo, nota grande, barra de 0 a 10 e um detalhe
   function meter(box, label, v, sub) {
     box.replaceChildren(
-      el('p', { class: 'aa-kicker', text: label }),
+      el('p', { class: 'aa-lab', text: label }),
       el('div', { class: 'aa-meter-row' }, [el('b', { class: tone(v), text: fmt(v) }), el('i', {}, [el('u', { style: 'width:' + (v == null ? 0 : v * 10) + '%' })])]),
       el('small', { text: sub || '' })
     );
   }
+  let lastCtl = '';
   function renderCurrent() {
     const capa = sel === CAPA, t = album.tracks[sel], n = votes[sel].size, c = chatAvg(sel), open = votingOpen();
     const over = !capa && ended && sel === cur && open; // a música acabou e a votação continua
     // palco: o que está em votação
     $('aa-pos').textContent = album.title + (album.year ? ' (' + album.year + ')' : '') + ' · ' + (capa ? 'a capa' : 'faixa ' + (sel + 1) + ' de ' + album.tracks.length);
     $('aa-track').textContent = capa ? album.title : t.title;
-    $('aa-vote-q').textContent = capa ? 'Que nota essa capa?' : 'Que nota essa faixa?';
+    $('aa-vote-q').textContent = capa ? 'Nota do chat · capa' : 'Nota do chat';
     const st = $('aa-vote-st');
     st.className = 'aa-vote-st ' + (over ? 'over' : open ? 'open' : 'shut');
     st.textContent = over ? 'A música acabou · últimos votos!' : open ? 'Votação aberta' : !capa && closed[sel] ? 'Votação encerrada' : 'Abre quando a música começar';
     $('aa-vote-how').hidden = !open;
     $('aa-chat').textContent = fmt(c);
     $('aa-chat').className = tone(c);
-    $('aa-count').textContent = String(n);
+    $('aa-count').textContent = n + (n === 1 ? ' voto' : ' votos');
+    $('aa-ring').className = 'aa-ring ' + tone(c);
+    $('aa-ring').style.setProperty('--p', c == null ? 0 : c * 10);
+    $('aa-num').textContent = capa ? '◎' : String(sel + 1).padStart(2, '0');
     const tracks = album.tracks.map((_, i) => i);
     const rated = tracks.filter((i) => votes[i].size || mine[i] != null).length;
     const albChat = avg(tracks.map(chatAvg).filter((x) => x != null)), albMe = avg(tracks.map((i) => mine[i]).filter((x) => x != null));
@@ -378,9 +391,11 @@
     $('aa-ctx2').textContent = albChat != null || albMe != null ? 'Média do álbum até agora · chat ' + fmt(albChat) + ' · ' + (channel() || 'streamer') + ' ' + fmt(albMe) : album.tracks.length + ' faixas pela frente';
     const me = mine[sel], both = [c, me].filter((x) => x != null);
     meter($('aa-m-me'), channel() || 'Streamer', me, me == null ? 'ainda sem nota' : 'nota do streamer');
-    meter($('aa-m-chat'), 'Plateia', c, n + (n === 1 ? ' voto' : ' votos'));
-    meter($('aa-m-fin'), 'Final', avg(both), both.length === 2 ? 'média do streamer e do chat' : '');
-    // controles
+    meter($('aa-m-fin'), 'Final', avg(both), both.length === 2 ? 'média com o chat' : 'falta uma das notas');
+    // controles: só refaz os botões quando muda o estado (refazer a cada mensagem do chat atrapalha o clique)
+    const ctlKey = [capa, over, open, closed[sel], autoNext(), cur, sel].join('|');
+    if (ctlKey !== lastCtl) {
+    lastCtl = ctlKey;
     const ctl = [];
     if (capa) ctl.push(el('span', { class: 'aa-ctl-st', text: 'Votação da capa aberta.' }), btn('✓ Encerrar votação da capa', 'btn btn-live btn-sm', () => select(cur), 'aa-capa-back'));
     else if (over) ctl.push(el('span', { class: 'aa-ctl-st on', text: '🎵 A música acabou. A votação segue aberta.' }), btn(closeLabel(), 'btn btn-live btn-sm aa-close', closeVoting));
@@ -388,8 +403,10 @@
     else if (closed[sel]) ctl.push(el('span', { class: 'aa-ctl-st', text: '✓ Encerrada' }), btn('Reabrir', 'btn btn-ghost btn-sm', () => { closed[sel] = false; setVoting(sel); }));
     else ctl.push(el('span', { class: 'aa-ctl-st', text: '⏳ Abre quando a música começar' }), btn('Liberar agora', 'btn btn-ghost btn-sm', () => { begun[sel] = true; setVoting(sel); }));
     $('aa-ctl').replaceChildren(...ctl);
+    }
     $('aa-capa-btn').hidden = capa;
-    $('aa-capa-btn').textContent = votes[CAPA].size || mine[CAPA] != null ? '🖼 Reabrir votação da capa' : '🖼 Votar na capa';
+    const capaTxt = votes[CAPA].size || mine[CAPA] != null ? '🖼 Reabrir votação da capa' : '🖼 Votar na capa';
+    if ($('aa-capa-btn').textContent !== capaTxt) $('aa-capa-btn').textContent = capaTxt;
     const mi = $('aa-mine');
     if (document.activeElement !== mi) mi.value = me == null ? '' : fmt(me);
     mi.className = 'aa-mine-in ' + tone(me);
@@ -407,7 +424,7 @@
         el('span', { class: 'aa-tl-t', text: t.title }),
         el('span', { class: 'aa-tl-s ' + tone(c), text: c == null ? '–' : fmt(c) })
       ]);
-      li.addEventListener('click', () => { if (i === cur) return select(i); sel = i; goTo(i); }); // clicar numa faixa sai da capa
+      li.addEventListener('click', () => { if (i === cur) return select(i); sel = i; goTo(i, false, true); }); // clicar numa faixa sai da capa (e carrega parada: o streamer dá o play)
       return li;
     });
     const cc = chatAvg(CAPA), capaLi = el('li', { class: 'capa' + (sel === CAPA ? ' now' : '') }, [el('span', { class: 'aa-tl-n', text: '◎' }), el('span', { class: 'aa-tl-t', text: 'Capa do álbum' }), el('span', { class: 'aa-tl-s ' + tone(cc), text: cc == null ? '–' : fmt(cc) })]);
@@ -416,53 +433,83 @@
     box.classList.toggle('many', album.tracks.length > 20);
     box.classList.toggle('lots', album.tracks.length > 30);
     box.replaceChildren(...items, capaLi);
+    const now = box.querySelector('.now');
+    if (now) box.scrollTop = Math.max(0, now.offsetTop - (box.clientHeight - now.offsetHeight) / 2);
+    $('aa-set-n').textContent = album.tracks.length + (album.tracks.length === 1 ? ' faixa' : ' faixas');
+    // topo do palco: um segmento por faixa, na cor da nota do chat
+    $('aa-segs').replaceChildren(...album.tracks.map((_, i) => el('li', { class: tone(chatAvg(i)) + (i === sel ? ' now' : '') + (i === cur ? ' playing' : '') })));
   }
 
   // ---------- letra sincronizada (LRCLIB: grátis, sem chave, com o tempo de cada verso) ----------
   const lyr = new Map();
-  let lyrKey = '';
-  async function loadLyrics(i) {
-    if (lyr.has(i)) {
-      renderLyrics();
-      if (trOn()) loadTr(i);
-      if (i === cur && i + 1 < album.tracks.length) loadLyrics(i + 1);
-      return;
-    }
-    lyr.set(i, null);
+  const lyrWait = new Map(); // faixa -> promessa da letra
+  let lyrKey = '', lyrAlbum = null;
+  const AHEAD = 2; // traduz com folga: a faixa da vez e as 2 seguintes
+  // a letra (e a tradução) é guardada por álbum: trocar de álbum começa do zero
+  function resetLyrics() { if (lyrAlbum !== album) { lyr.clear(); lyrWait.clear(); lyrAlbum = album; lyrKey = ''; } }
+  // letra e tradução de uma faixa; resolve quando as duas chegaram (ou quando não tem)
+  function prepTrack(i) {
+    if (!album || i < 0 || i >= album.tracks.length) return Promise.resolve();
+    if (!lyrWait.has(i)) lyrWait.set(i, fetchLyrics(i));
+    return lyrWait.get(i).then(() => (trOn() ? loadTr(i) : null));
+  }
+  // abriu o álbum: baixa a letra e a tradução de todas as faixas, 3 por vez, na ordem do álbum
+  function prepAll() {
+    const a = album;
+    let next = 0;
+    const worker = async () => {
+      while (album === a && lyrAlbum === a && next < a.tracks.length) {
+        const k = next++;
+        await prepTrack(k);
+        if (k === cur) { lyrKey = ''; renderLyrics(); }
+      }
+    };
+    for (let w = 0; w < 3; w++) worker();
+  }
+  function loadLyrics(i) {
     renderLyrics();
+    for (let k = i; k <= i + AHEAD; k++) prepTrack(k).then(() => { if (k === cur) { lyrKey = ''; renderLyrics(); } });
+  }
+  async function fetchLyrics(i) {
+    const a = album;
+    lyr.set(i, null);
     const t = album.tracks[i], artist = t.artist || album.artist;
     const get = (path) => fetch('https://lrclib.net/api/' + path).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    let r = await get('get?' + new URLSearchParams({ artist_name: artist, track_name: t.title, album_name: album.title, duration: String(Math.round(t.dur)) }));
+    let r = await get('get?' + new URLSearchParams({ artist_name: artist, track_name: t.title, album_name: a.title, duration: String(Math.round(t.dur)) }));
     if (!r || (!r.syncedLyrics && !r.instrumental)) {
       // pela busca: nome sem "(feat. …)", "- Remastered" etc., com duração parecida
       const clean = t.title.replace(/\s*[([][^)\]]*[)\]]/g, '').replace(/\s+-\s+.*$/, '').trim() || t.title;
-      const list = await get('search?' + new URLSearchParams({ track_name: clean, artist_name: album.artist }));
-      if (Array.isArray(list)) r = list.filter((x) => (x.syncedLyrics || x.instrumental) && Math.abs((x.duration || 0) - t.dur) <= 6).sort((a, b) => Math.abs(a.duration - t.dur) - Math.abs(b.duration - t.dur))[0] || r;
+      const list = await get('search?' + new URLSearchParams({ track_name: clean, artist_name: a.artist }));
+      if (Array.isArray(list)) r = list.filter((x) => (x.syncedLyrics || x.instrumental) && Math.abs((x.duration || 0) - t.dur) <= 6).sort((x, y) => Math.abs(x.duration - t.dur) - Math.abs(y.duration - t.dur))[0] || r;
     }
+    if (album !== a) return; // trocou de álbum no meio
     const lines = [];
     String((r && r.syncedLyrics) || '').split('\n').forEach((row) => {
       const m = row.match(/^\[(\d+):(\d+(?:\.\d+)?)\](.*)$/);
       if (m) lines.push({ t: (Number(m[1]) * 60 + Number(m[2])) * 1000, text: m[3].trim() });
     });
     lyr.set(i, { lines, instrumental: !!(r && r.instrumental), id: r && r.syncedLyrics ? r.id : null, tr: undefined });
-    lyrKey = '';
-    renderLyrics();
-    if (trOn()) loadTr(i);
-    // já deixa a letra (e a tradução) da próxima faixa pronta
-    if (i === cur && i + 1 < album.tracks.length) loadLyrics(i + 1);
+    trStatus();
   }
   // tradução da letra (feita no servidor, pelo Claude; cada letra é traduzida uma vez só)
   // L.tr: undefined = ainda não pediu, null = pedindo, false = não tem (já é em português, sem chave…), [] = os versos traduzidos
   const trOn = () => setting('aa-traduzir', true);
   let trServer = true;
-  async function loadTr(i) {
+  function loadTr(i) {
     const L = lyr.get(i);
-    if (!trServer || !L || !L.id || !L.lines.length || L.tr !== undefined) return;
+    if (L && L.tr === null) return L.trP; // já está traduzindo
+    if (!trServer || !L || !L.id || !L.lines.length || L.tr !== undefined) return Promise.resolve();
     L.tr = null;
     L.trErr = false;
     trStatus();
+    L.trP = trFetch(i, L);
+    return L.trP;
+  }
+  async function trFetch(i, L) {
     try {
-      const r = await fetch('/api/traduzir-letra?id=' + encodeURIComponent(L.id));
+      // nome, ano e gênero do álbum ajudam a entender gíria e duplo sentido
+      const q = new URLSearchParams({ id: L.id, album: album.title || '', ano: album.year || '', genero: (album.genres || []).join(', ') });
+      const r = await fetch('/api/traduzir-letra?' + q);
       if (!r.ok) throw new Error(String(r.status));
       const j = await r.json();
       if (j.off) { trServer = false; const o = $('aa-tr-opt'); if (o) o.hidden = true; }
@@ -478,8 +525,51 @@
     trStatus();
     if (i === cur) { lyrKey = ''; renderLyrics(); }
   }
+  // a tradução da faixa i já está pronta (ou não vai ter: sem letra, já em português, desligada, deu erro 3 vezes)
+  function trReady(i) {
+    if (!trOn() || !trServer) return true;
+    const L = lyr.get(i);
+    if (!L) return false; // a letra ainda não chegou
+    if (!L.id || !L.lines.length) return true;
+    if (Array.isArray(L.tr) || L.tr === false) return true;
+    return L.tr === undefined && L.trErr && (L.trTries || 0) >= 3;
+  }
+  // na preparação: como está a legenda da 1ª faixa
+  function renderPrepTr() {
+    const n = $('aa-tr-prep');
+    if (!n || !album) return;
+    const L = lyr.get(0);
+    let t = '';
+    if (trOn() && trServer && lyrAlbum === album) {
+      const n = album.tracks.length, ok = album.tracks.filter((_, i) => trReady(i)).length;
+      const conta = ok < n ? ' · ' + ok + ' de ' + n + ' faixas prontas' : ' · todas as ' + n + ' faixas prontas';
+      t = (!trReady(0) ? '⏳ Preparando a legenda traduzida da 1ª faixa…' : L && Array.isArray(L.tr) ? '✓ Legenda traduzida da 1ª faixa pronta.' : '✓ Legendas sendo preparadas.') + conta;
+    }
+    if (n.textContent !== t) n.textContent = t;
+  }
+  // antes de começar: espera a tradução da 1ª faixa (até 90 s, ou até o streamer não querer esperar)
+  function waitTr() {
+    const a = album, btn = $('aa-start'), skip = $('aa-tr-skip'), t0 = Date.now();
+    prepTrack(0);
+    return new Promise((resolve) => {
+      let iv = null;
+      const done = (go) => { clearInterval(iv); btn.disabled = false; btn.textContent = 'Começar a avaliação'; skip.hidden = true; skip.onclick = null; resolve(go); };
+      skip.hidden = false;
+      skip.onclick = () => done(true);
+      btn.disabled = true;
+      const tick = () => {
+        if (album !== a || $('prep').hidden) return done(false); // saiu da preparação
+        const sec = Math.round((Date.now() - t0) / 1000);
+        btn.textContent = 'Traduzindo a letra da 1ª faixa… ' + sec + ' s';
+        if (trReady(0) || sec >= 90) done(true);
+      };
+      iv = setInterval(tick, 250);
+      tick();
+    });
+  }
   // ao lado da opção: traduzindo…, já é em português, não deu
   function trStatus() {
+    renderPrepTr();
     const n = $('aa-tr-st');
     if (!n) return;
     const L = lyr.get(cur);
@@ -498,7 +588,9 @@
     const box = $('aa-lyrics'), L = lyr.get(cur);
     const real = spMap && spMap[cur] ? spMap[cur].duration : (album.tracks[cur] ? album.tracks[cur].dur * 1000 : 0);
     const preview = P.dur && real - P.dur > 5000; // tocando só a prévia: o tempo não é o da faixa
-    if (!L || preview || (!L.lines.length && !L.instrumental)) { if (!box.hidden) { box.hidden = true; lyrKey = ''; } return; }
+    // som do clipe: a letra é marcada no tempo do álbum; se o clipe tem intro ou outra edição, ela sairia fora do tempo
+    const offClip = driving && (!P.dur || Math.abs(P.dur - real) > 3000);
+    if (!L || preview || offClip || (!L.lines.length && !L.instrumental)) { if (!box.hidden) { box.hidden = true; lyrKey = ''; } return; }
     box.hidden = false;
     if (!L.lines.length) { if (lyrKey !== 'inst') { lyrKey = 'inst'; box.replaceChildren(el('p', { class: 'aa-ly cur', text: '♪ Instrumental' })); } return; }
     const pos = posNow() + 250;
@@ -525,6 +617,8 @@
   let spApi = null, spCtrl = null, spMap = null, spFallback = false, lastDur = 0, uiTimer = null;
   // shouldPlay: pedimos para tocar e a música ainda não andou; ended: esta faixa já acabou
   let shouldPlay = false, ended = false, expectDur = 0, loadAt = 0, watchdog = null;
+  // hold: a faixa foi carregada parada; se o Spotify começar a tocar sozinho (ele segue tocando ao trocar), pausa
+  let hold = false;
   // fresh: o Spotify já está mandando notícias da faixa nova (depois de trocar, ainda chegam avisos da anterior)
   let fresh = true;
   const spWait = [];
@@ -566,11 +660,23 @@
     const auto = el('input', { type: 'checkbox', id: 'aa-auto' });
     auto.checked = autoNext();
     auto.addEventListener('change', () => save('conteudinho:aa-auto', auto.checked));
+    const clipBox = el('input', { type: 'checkbox', id: 'aa-clipe' });
+    clipBox.checked = clipOn();
+    clipBox.addEventListener('change', () => { save('conteudinho:aa-clipe', clipBox.checked); if (clipBox.checked) { loadClip(cur); loadClip(cur + 1); } renderClipStatus(); });
+    const somBox = el('input', { type: 'checkbox', id: 'aa-clip-som' });
+    somBox.checked = somOn();
+    somBox.addEventListener('change', () => { save('conteudinho:aa-clip-som', somBox.checked); renderPlayer(); });
+    const vol = el('input', { type: 'range', min: '0', max: '100', step: '5', class: 'aa-clip-vol', id: 'aa-clip-vol', 'aria-label': 'Volume do clipe', title: 'Volume do clipe' });
+    vol.value = String(clipVol());
+    const paintVol = () => vol.style.setProperty('--fill', vol.value + '%');
+    vol.addEventListener('input', () => { save('conteudinho:aa-clip-vol', Number(vol.value)); paintVol(); });
+    paintVol();
     const trBox = el('input', { type: 'checkbox', id: 'aa-traduzir' });
     trBox.checked = trOn();
-    trBox.addEventListener('change', () => { save('conteudinho:aa-traduzir', trBox.checked); if (trBox.checked) loadTr(cur); lyrKey = ''; renderLyrics(); });
-    prev.addEventListener('click', () => goTo(cur - 1));
-    next.addEventListener('click', () => goTo(cur + 1));
+    trBox.addEventListener('change', () => { save('conteudinho:aa-traduzir', trBox.checked); if (trBox.checked) loadLyrics(cur); lyrKey = ''; renderLyrics(); });
+    // pular de faixa carrega parada: o streamer dá o play quando quiser
+    prev.addEventListener('click', () => goTo(cur - 1, false, true));
+    next.addEventListener('click', () => goTo(cur + 1, false, true));
     play.addEventListener('click', togglePlay);
     seek.addEventListener('click', (e) => { const r = seek.getBoundingClientRect(); seekTo(((e.clientX - r.left) / r.width) * P.dur); });
     seek.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); seekTo(posNow() + (e.key === 'ArrowRight' ? 10000 : -10000)); } });
@@ -580,7 +686,9 @@
       el('div', { class: 'aa-pl-btns' }, [prev, play, next]),
       el('div', { class: 'aa-pl-opts' }, [
         el('label', { class: 'aa-pl-auto' }, [auto, document.createTextNode(' Ao encerrar a votação, tocar a próxima')]),
-        el('label', { class: 'aa-pl-auto', id: 'aa-tr-opt', hidden: !trServer }, [trBox, document.createTextNode(' Legenda traduzida'), el('em', { class: 'aa-tr-st', id: 'aa-tr-st' })])
+        el('label', { class: 'aa-pl-auto', id: 'aa-tr-opt', hidden: !trServer }, [trBox, document.createTextNode(' Legenda traduzida'), el('em', { class: 'aa-tr-st', id: 'aa-tr-st' })]),
+        el('span', { class: 'aa-pl-auto aa-clip-opt' }, [el('label', {}, [clipBox, document.createTextNode(' Clipe do YouTube')]), el('em', { class: 'aa-tr-st aa-clip-st', id: 'aa-clip-st' }), btn('trocar', 'link-btn aa-clip-edit', openClipDlg)]),
+        el('span', { class: 'aa-pl-auto aa-clip-opt' }, [el('label', {}, [somBox, document.createTextNode(' Som do clipe')]), vol])
       ])
     ]);
     const parts = [pl];
@@ -593,7 +701,7 @@
         const first = spMap && (spMap[cur] || spMap.find((x) => x));
         api.createController(holder, { uri: first ? first.uri : 'spotify:album:' + spotifyId, width: '100%', height: 80 }, (ctrl) => {
           spCtrl = ctrl;
-          ctrl.addListener('ready', () => { P.ready = true; fresh = true; if (shouldPlay && !P.moving) ctrl.play(); });
+          ctrl.addListener('ready', () => { P.ready = true; fresh = true; if (shouldPlay && !P.moving && !driving) ctrl.play(); });
           ctrl.addListener('playback_update', (e) => onSpotify(e && e.data));
         });
       });
@@ -626,13 +734,16 @@
     const on = (P.playing && P.moving) || shouldPlay;
     play.textContent = on ? '⏸' : '▶';
     play.setAttribute('aria-label', on ? 'Pausar' : 'Tocar');
-    $('aa-pl-src').textContent = shouldPlay && !P.moving ? 'Carregando no Spotify…' : 'Tocando pelo Spotify';
+    $('aa-pl-src').textContent = driving ? (shouldPlay && !P.moving ? 'Carregando o clipe…' : 'Tocando pelo clipe do YouTube') : shouldPlay && !P.moving ? 'Carregando no Spotify…' : 'Tocando pelo Spotify';
     // segurança: o Spotify parou de avisar e o tempo já passou do fim da faixa
     if (P.playing && P.moving && P.dur && !ended && P.pos + (performance.now() - P.at) > P.dur + 2500) trackEnded();
     document.querySelector('.aa-pl-btn.prev').disabled = cur <= 0;
     document.querySelector('.aa-pl-btn.next').disabled = cur >= album.tracks.length - 1;
     $('aa-pl-title').textContent = album.tracks[cur] ? album.tracks[cur].title : '';
     document.querySelector('.aa-pl').classList.toggle('playing', P.playing && P.moving);
+    $('aa-screen').classList.toggle('spin', P.playing && P.moving);
+    syncClip();
+    renderClipStatus();
     renderLyrics();
   }
   // toca a faixa i no player do Spotify (por trás)
@@ -640,17 +751,28 @@
     ended = false;
     clearTimeout(watchdog);
     callPlay(false);
+    driving = ytDrives(i);
+    if (driving) {
+      // som do clipe: o Spotify fica parado e o clipe toca do começo
+      shouldPlay = autoplay !== false; ytWant = performance.now(); ytVid = '';
+      if (spCtrl) spCtrl.pause();
+      if (!$('aa-player-note').classList.contains('aa-warn')) note('');
+      setP({ pos: 0, dur: 0, playing: false, moving: false });
+      return;
+    }
     setP({ pos: 0, dur: 0, playing: false, moving: false });
     if (spFallback) return;
     const sp = spMap && spMap[i];
     if (!sp) { shouldPlay = false; note('Essa faixa não está nesse álbum do Spotify.'); if (spCtrl) spCtrl.pause(); return; }
     if (!$('aa-player-note').classList.contains('aa-warn')) note('');
     shouldPlay = autoplay !== false;
+    hold = !shouldPlay;
     expectDur = sp.duration;
     loadAt = performance.now();
     fresh = !spCtrl;
     setP({ dur: sp.duration });
     if (!spCtrl) return; // o player ainda está abrindo: toca quando ficar pronto
+    if (hold) spCtrl.pause();
     spCtrl.loadUri(sp.uri);
     if (shouldPlay) armWatchdog(i);
   }
@@ -658,9 +780,9 @@
   function armWatchdog(i) {
     clearTimeout(watchdog);
     watchdog = setTimeout(() => {
-      if (cur !== i || P.moving || !shouldPlay || !spCtrl) return;
+      if (cur !== i || P.moving || !shouldPlay || !spCtrl || driving) return;
       spCtrl.play();
-      watchdog = setTimeout(() => { if (cur === i && !P.moving && shouldPlay) { shouldPlay = false; callPlay(true); renderPlayer(); } }, 4000);
+      watchdog = setTimeout(() => { if (cur === i && !P.moving && shouldPlay && !driving) { shouldPlay = false; callPlay(true); renderPlayer(); } }, 4000);
     }, 4000);
   }
   // ▶ piscando: o navegador só deixa o som começar depois de um clique
@@ -671,6 +793,17 @@
     else if (!$('aa-player-note').classList.contains('aa-warn') && /Clique no ▶/.test($('aa-player-note').textContent)) note('');
   }
   function togglePlay() {
+    hold = false;
+    if (driving) {
+      callPlay(false);
+      if (!yt || !ytReady) { shouldPlay = !shouldPlay; ytWant = performance.now(); return renderPlayer(); }
+      if (ytState === 1 || ytState === 3 || shouldPlay) { shouldPlay = false; yt.pauseVideo(); return renderPlayer(); } // carregando (depois de pular) também conta como tocando
+      shouldPlay = true; ytWant = performance.now(); ended = false;
+      if (yt.isMuted()) yt.unMute();
+      if (ytState === 0) yt.seekTo(0, true);
+      yt.playVideo();
+      return;
+    }
     if (!spCtrl) return;
     callPlay(false);
     if (P.playing && P.moving) { shouldPlay = false; spCtrl.pause(); return; }
@@ -683,7 +816,8 @@
   function seekTo(ms) {
     if (!P.dur) return;
     ms = Math.max(0, Math.min(P.dur - 500, ms));
-    if (spCtrl) spCtrl.seek(ms / 1000);
+    if (driving) { if (yt && ytReady) { if ((P.playing && P.moving) || shouldPlay) { shouldPlay = true; ytWant = performance.now(); } yt.seekTo(ms / 1000, true); } }
+    else if (spCtrl) spCtrl.seek(ms / 1000);
     ended = false;
     setP({ pos: ms });
   }
@@ -703,7 +837,8 @@
     renderCurrent();
   }
   function onSpotify(d) {
-    if (!d) return;
+    if (!d || driving) return; // som do clipe: o Spotify está parado de propósito
+    if (hold && !d.isPaused && spCtrl) { spCtrl.pause(); return; } // carregada parada: espera o play do streamer
     const pos = d.position || 0;
     if (!fresh) { if (pos < 3000) fresh = true; else return; } // ainda é a faixa anterior (ex.: o aviso de fim repetido)
     // aviso atrasado da faixa anterior (duração de outra faixa, logo depois da troca): ignora
@@ -750,10 +885,203 @@
   function stopPlayer() {
     clearInterval(uiTimer);
     if (spCtrl) { try { spCtrl.destroy(); } catch { /* já saiu */ } spCtrl = null; }
-    lastDur = 0; shouldPlay = false; ended = false;
+    lastDur = 0; shouldPlay = false; ended = false; driving = false; hold = false;
     clearTimeout(watchdog);
     Object.assign(P, { playing: false, moving: false, pos: 0, dur: 0, ready: false });
     $('aa-player').replaceChildren();
+    destroyYt();
+  }
+
+  // ---------- clipe do YouTube: mudo, no meio do palco, acompanhando o Spotify ----------
+  // O som continua vindo do Spotify. O clipe é achado sozinho (servidor, API do YouTube) e o streamer pode
+  // colar outro link ou desligar o clipe da faixa (fica guardado neste navegador).
+  // A versão do clipe pode ser diferente da do álbum, então ele acompanha o tempo da música de perto, sem exigir precisão.
+  const CLIP_KEY = 'conteudinho:aa-clipes';
+  const clipOn = () => setting('aa-clipe', true);
+  const clips = new Map(); // faixa -> { st: 'busca' | 'ok' | 'none' | 'off' | 'erro', id, title, src: 'auto' | 'link', bad }
+  let clipAlbum = null;
+  let yt = null, ytReady = false, ytVid = '', ytState = -1, ytLoad = null, ytSeek = 0, clipRO = null;
+  // O YouTube escolhe a qualidade pelo tamanho do player (não dá mais para forçar). Então o player tem
+  // sempre 1920x1080 e é encolhido no CSS para caber: assim ele manda até 1080p, se a internet aguentar.
+  const YT_W = 1920, YT_H = 1080;
+  // Som do clipe: nas faixas com clipe, o som vem do YouTube e o Spotify fica parado (imagem e som sempre juntos)
+  const somOn = () => setting('aa-clip-som', true);
+  const clipVol = () => Math.max(0, Math.min(100, Number(setting('aa-clip-vol', 80)) || 0));
+  const ytDrives = (i = cur) => { const c = clipAlbum === album && clips.get(i); return !!c && somOn() && clipOn() && c.st === 'ok' && !c.bad; };
+  let driving = false, ytWant = 0;
+  const clipKey = (i) => { const t = album.tracks[i]; return Kit.norm(t.artist || album.artist) + '|' + Kit.norm(t.title); };
+  const ytId = (s) => {
+    s = String(s || '').trim();
+    const m = s.match(/(?:youtu\.be\/|[?&]v=|\/(?:embed|shorts|live)\/)([A-Za-z0-9_-]{11})/);
+    return m ? m[1] : /^[A-Za-z0-9_-]{11}$/.test(s) ? s : '';
+  };
+  // o clipe da faixa i: o link do streamer, se tiver; se não, a busca automática (a faixa da vez e a próxima)
+  function loadClip(i) {
+    if (!album || i < 0 || i >= album.tracks.length || !clipOn()) return;
+    if (clipAlbum !== album) { clips.clear(); clipAlbum = album; }
+    if (clips.has(i)) return;
+    const t = album.tracks[i], ov = load(CLIP_KEY, {})[clipKey(i)];
+    if (ov) { clips.set(i, ov.off ? { st: 'off' } : { st: 'ok', id: ov.id, title: 'link colado', src: 'link' }); renderClipStatus(); return; }
+    const c = { st: 'busca' };
+    clips.set(i, c);
+    renderClipStatus();
+    fetch('/api/clipe?' + new URLSearchParams({ artista: t.artist || album.artist, faixa: t.title, dur: String(Math.round(t.dur || 0)) }))
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((j) => { if (j.id) Object.assign(c, { st: 'ok', id: j.id, title: j.title || '', src: 'auto' }); else c.st = j.off ? 'manual' : 'none'; })
+      .catch(() => { c.st = 'erro'; setTimeout(() => { if (clips.get(i) === c) clips.delete(i); }, 60000); }) // tenta de novo daqui a pouco
+      .finally(renderClipStatus);
+  }
+  const clipCur = () => { const c = clipAlbum === album && clips.get(cur); return clipOn() && sel !== CAPA && c && c.st === 'ok' && !c.bad ? c : null; };
+  function ytApi() {
+    if (ytLoad) return ytLoad;
+    ytLoad = new Promise((resolve) => {
+      if (window.YT && window.YT.Player) return resolve(window.YT);
+      const prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => { if (prev) prev(); resolve(window.YT); };
+      document.head.append(el('script', { src: 'https://www.youtube.com/iframe_api' }));
+    });
+    return ytLoad;
+  }
+  function ensureYt() {
+    if (yt || !$('aa-clip-v')) return;
+    yt = 'abrindo';
+    if (!clipRO && window.ResizeObserver) {
+      clipRO = new ResizeObserver(([e]) => fitClip(e.target, e.contentRect.width, e.contentRect.height));
+      clipRO.observe($('aa-clip'));
+    }
+    ytApi().then((Y) => {
+      if ($('play').hidden) { yt = null; return; }
+      yt = new Y.Player('aa-clip-v', {
+        width: String(YT_W), height: String(YT_H),
+        // player normal (não o nocookie): assim quem tem YouTube Premium logado neste navegador fica sem anúncio
+        playerVars: { autoplay: 0, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, modestbranding: 1, rel: 0, playsinline: 1, mute: 1, vq: 'hd1080' },
+        events: {
+          onReady: () => { ytReady = true; yt.mute(); },
+          onStateChange: (e) => { ytState = e.data; if (e.data === 1) { try { yt.setPlaybackQuality('highres'); } catch { /* o YouTube pode ignorar */ } } },
+          // vídeo que não deixa tocar fora do YouTube (ou foi tirado do ar): volta para a capa
+          onError: () => { const c = clips.get(cur); if (c && c.id === ytVid) c.bad = true; ytVid = ''; ytState = -1; renderClipStatus(); }
+        }
+      });
+    });
+  }
+  // o clipe ocupa o espaço livre do meio: do tamanho máximo que cabe, cortando até ~13% das bordas para encher mais
+  // (o corte ainda esconde boa parte do título e do "mais vídeos" que o YouTube põe quando pausa)
+  function fitClip(box, w, h) {
+    if (!w || !h) return;
+    const contain = Math.min(w / YT_W, h / YT_H), cover = Math.max(w / YT_W, h / YT_H);
+    const sc = Math.min(cover, contain * 1.15);
+    const bw = Math.min(w, YT_W * sc), bh = Math.min(h, YT_H * sc);
+    const px = (n) => n.toFixed(1) + 'px';
+    box = box.parentElement || box; // no meio do palco: a legenda (ao lado do clipe) também usa as medidas
+    box.style.setProperty('--clip-s', sc.toFixed(5));
+    box.style.setProperty('--clip-bw', px(bw));
+    box.style.setProperty('--clip-bh', px(bh));
+    box.style.setProperty('--clip-x', px((bw - YT_W * sc) / 2));
+    box.style.setProperty('--clip-y', px((bh - YT_H * sc) / 2));
+    box.style.setProperty('--clip-py', px((h - bh) / 2));
+  }
+  function destroyYt() {
+    if (yt && yt !== 'abrindo') { try { yt.destroy(); } catch { /* já saiu */ } }
+    yt = null; ytReady = false; ytVid = ''; ytState = -1;
+    const box = $('aa-clip-box');
+    if (box) box.replaceChildren(el('div', { id: 'aa-clip-v' }));
+    const scr = $('aa-screen');
+    if (scr) scr.classList.remove('clip');
+  }
+  // chamado 4x por segundo junto com o player: troca o vídeo, toca/pausa e acerta o tempo.
+  // Clipe mudo: ele segue o Spotify. Com "Som do clipe": é o Spotify que fica parado e o site segue o clipe.
+  function syncClip() {
+    const scr = $('aa-screen');
+    if (!scr) return;
+    const drive = ytDrives();
+    if (drive !== driving) switchDriver(drive);
+    const c = drive ? clips.get(cur) : clipCur();
+    if (c) ensureYt();
+    let show = false;
+    if (yt && ytReady) {
+      if (drive) {
+        if (ytVid !== c.id) {
+          ytVid = c.id; ytState = -1;
+          if (shouldPlay) yt.loadVideoById({ videoId: c.id, startSeconds: 0 }); else yt.cueVideoById({ videoId: c.id, startSeconds: 0 });
+        }
+        if (yt.isMuted()) yt.unMute();
+        if (yt.getVolume() !== clipVol()) yt.setVolume(clipVol());
+        if (shouldPlay && ytState !== 1 && ytState !== 3) {
+          yt.playVideo();
+          if (performance.now() - ytWant > 6000) { shouldPlay = false; callPlay(true); } // o navegador segurou o som: pede um clique no ▶
+        }
+        const on = ytState === 1;
+        Object.assign(P, { playing: on, moving: on, pos: (yt.getCurrentTime() || 0) * 1000, dur: (yt.getDuration() || 0) * 1000 || P.dur, at: performance.now() });
+        if (on) { if (shouldPlay) { shouldPlay = false; callPlay(false); } trackStarted(); }
+        if (ytState === 0) trackEnded();
+        // pausado continua na tela (dá para parar num quadro); só carregado e sem play (5) fica a capa do álbum
+        show = sel !== CAPA && [1, 2, 3].includes(ytState);
+      } else {
+        if (!yt.isMuted()) yt.mute();
+        const playing = P.playing && P.moving, target = posNow() / 1000;
+        if (c) {
+          if (ytVid !== c.id) {
+            ytVid = c.id; ytState = -1; ytSeek = Date.now();
+            yt.loadVideoById({ videoId: c.id, startSeconds: Math.max(0, target) });
+          } else {
+            if (playing && ytState !== 1 && ytState !== 3 && ytState !== 0) yt.playVideo();
+            if (!playing && ytState === 1) yt.pauseVideo();
+            const vd = yt.getDuration() || 0, now = yt.getCurrentTime() || 0;
+            if (ytState === 1 && vd && target < vd - 1 && Math.abs(now - target) > 1.5 && Date.now() - ytSeek > 4000) { yt.seekTo(target, true); ytSeek = Date.now(); }
+          }
+          show = ytState === 1 || ytState === 2 || ytState === 3; // tocando, pausado ou carregando (acabou antes da música: volta a capa)
+        } else if (ytState === 1) yt.pauseVideo();
+      }
+    }
+    scr.classList.toggle('clip', show);
+  }
+  // no meio da faixa o som muda de lugar (o clipe foi achado depois, deu erro, ou o streamer mexeu na opção)
+  function switchDriver(drive) {
+    driving = drive;
+    const was = (P.playing && P.moving) || shouldPlay;
+    clearTimeout(watchdog);
+    if (drive) {
+      // o clipe assume o som: o Spotify pausa e o clipe começa do início
+      if (spCtrl) spCtrl.pause();
+      ended = false; shouldPlay = was; ytWant = performance.now(); ytVid = '';
+      Object.assign(P, { playing: false, moving: false, pos: 0, dur: 0, at: performance.now() });
+    } else {
+      if (yt && ytReady) { yt.pauseVideo(); yt.mute(); }
+      ytVid = '';
+      setTimeout(() => { if (!driving && album && cur >= 0) loadTrack(cur, was); }, 0); // volta para o Spotify, do começo da faixa
+    }
+  }
+  // ao lado da opção, no controle do streamer: o que está acontecendo com o clipe da faixa
+  function renderClipStatus() {
+    const st = $('aa-clip-st');
+    if (!st) return;
+    const vol = $('aa-clip-vol');
+    if (vol) vol.hidden = !somOn() || !clipOn();
+    const c = clips.get(cur);
+    const t = !clipOn() || !c ? '' : c.st === 'busca' ? 'procurando…' : c.st === 'ok' ? (c.bad ? 'esse vídeo não toca fora do YouTube' : c.src === 'link' ? 'link colado' : c.title)
+      : c.st === 'off' ? 'desligado nesta faixa' : c.st === 'erro' ? 'não deu para buscar' : c.st === 'manual' ? 'cole o link em “trocar”' : 'não achei clipe';
+    if (st.textContent !== t) { st.textContent = t; st.title = t; }
+  }
+  function openClipDlg() {
+    if (!album || cur < 0) return;
+    const d = $('aa-clip-dlg'), c = clips.get(cur), t = album.tracks[cur];
+    $('aa-clip-now').textContent = t.title + ': ' + (c && c.st === 'ok' ? (c.src === 'link' ? 'usando um link colado.' : 'achei “' + c.title + '”.') : c && c.st === 'off' ? 'clipe desligado.' : 'sem clipe agora.');
+    $('aa-clip-link').value = c && c.src === 'link' ? 'https://youtu.be/' + c.id : '';
+    $('aa-clip-err').textContent = '';
+    d.returnValue = '';
+    d.showModal();
+  }
+  function clipDlgClosed() {
+    const v = $('aa-clip-dlg').returnValue;
+    if (!v || !album || cur < 0) return;
+    const all = load(CLIP_KEY, {}), k = clipKey(cur);
+    if (v === 'link') all[k] = { id: ytId($('aa-clip-link').value) };
+    else if (v === 'off') all[k] = { off: true };
+    else delete all[k];
+    save(CLIP_KEY, all);
+    if (v !== 'off' && !clipOn()) { save('conteudinho:aa-clipe', true); const b = $('aa-clipe'); if (b) b.checked = true; }
+    clips.delete(cur);
+    loadClip(cur);
   }
 
   // ---------- resultado (também vai para a live: palco com animação de entrada) ----------
@@ -769,16 +1097,17 @@
     const capaChat = chatAvg(CAPA), capaMine = mine[CAPA], who = channel() || 'Streamer';
     $('f-bg').style.backgroundImage = 'url("' + album.cover + '")';
     $('f-cover').src = album.cover;
+    $('f-disc-l').style.backgroundImage = $('f-halo').style.backgroundImage = 'url("' + album.cover + '")';
     $('f-cover').alt = 'Capa de ' + album.title;
-    $('f-kicker').textContent = ['Resultado', album.year, album.tracks.length + (album.tracks.length === 1 ? ' faixa' : ' faixas')].filter(Boolean).join(' · ');
+    $('f-kicker').textContent = [album.year, album.tracks.length + (album.tracks.length === 1 ? ' faixa' : ' faixas')].filter(Boolean).join(' · ');
     $('f-artist').textContent = album.artist;
     $('f-title').textContent = album.title;
     const total = votesTotal();
     $('f-scores').replaceChildren(
       resScore('Chat', chat, total ? total + (total === 1 ? ' nota' : ' notas') + ' em ' + rated.length + (rated.length === 1 ? ' faixa' : ' faixas') : 'o chat não deu nota'),
-      resScore(who, me, me == null ? 'sem nota' : 'nota do streamer'),
-      resScore('Nota do álbum', final, chat != null && me != null ? 'média do chat e do streamer' : '', true)
+      resScore(who, me, me == null ? 'sem nota' : 'nota do streamer')
     );
+    $('f-sticker').replaceChildren(resScore('Nota do álbum', final, '', true));
     const high = [];
     const vs = (i) => [...votes[i].values()].map((x) => x.v);
     if (byChat.length) high.push(card('🏆', 'Melhor faixa', byChat[0].t.title, 'chat ' + fmt(byChat[0].chat), tone(byChat[0].chat)));
@@ -808,7 +1137,7 @@
   // nota grande do resultado: sobe do zero até a nota, e a barra enche junto
   function resScore(label, v, sub, fin) {
     return el('div', { class: 'aa-res-score' + (fin ? ' fin' : '') }, [
-      el('p', { class: 'aa-kicker', text: label }),
+      el('p', { class: 'aa-lab', text: label }),
       el('b', { class: tone(v), 'data-v': v == null ? '' : String(v), text: fmt(v) }),
       el('i', {}, [el('u', { 'data-w': v == null ? '0' : String(v * 10) })]),
       el('small', { text: sub || '' })
@@ -939,6 +1268,10 @@
     $('aa-sp-link').addEventListener('input', checkSpotify);
     $('aa-start').addEventListener('click', start);
     $('aa-cookies-how').addEventListener('click', () => askCookies(false));
+    $('aa-clip-dlg').querySelector('form').addEventListener('submit', (e) => {
+      if (e.submitter && e.submitter.value === 'link' && !ytId($('aa-clip-link').value)) { e.preventDefault(); $('aa-clip-err').textContent = 'Não reconheci esse link. Cole o link do vídeo no YouTube.'; }
+    });
+    $('aa-clip-dlg').addEventListener('close', clipDlgClosed);
     $('aa-range').addEventListener('input', () => { mine[sel] = Number($('aa-range').value); renderCurrent(); renderList(); });
     $('aa-capa-btn').addEventListener('click', () => select(CAPA));
     // nota exata: digita no número grande (8,7 / 9.25 / 10); vazio = sem nota
@@ -955,15 +1288,15 @@
     });
     $('aa-mine').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('aa-mine').blur(); });
     $('aa-mine').addEventListener('blur', () => renderCurrent());
-    $('aa-prev').addEventListener('click', () => goTo(cur - 1));
-    $('aa-next').addEventListener('click', () => (cur === album.tracks.length - 1 ? finish() : goTo(cur + 1)));
+    $('aa-prev').addEventListener('click', () => goTo(cur - 1, false, true));
+    $('aa-next').addEventListener('click', () => (cur === album.tracks.length - 1 ? finish() : goTo(cur + 1, false, true)));
     $('aa-end').addEventListener('click', finish);
     $('f-new').addEventListener('click', () => { clearTheme(); renderHist(); view('setup'); $('aa-q').focus(); });
     window.addEventListener('beforeunload', (e) => { if (!$('play').hidden && votes.some((m) => m.size)) { e.preventDefault(); e.returnValue = ''; } });
     liveBar($('livebar'), onChat, () => { if (!$('setup').hidden) renderHist(); }, { semAtraso: true });
     Live.simulator(simMsg);
     renderHist();
-    window.__aa = { state: () => ({ album, cur, sel, open: votingOpen(), ended, closed, begun, votes, mine, switches, P, spMap, spFallback, ctrl: spCtrl, lyr: [...lyr].map(([i, L]) => ({ i, id: L && L.id, n: L && L.lines.length, tr: L && (Array.isArray(L.tr) ? L.tr.length : String(L.tr)) })) }), chat: onChat, open: openAlbum, follow: onSpotify, parse: parseNota };
+    window.__aa = { state: () => ({ album, cur, sel, open: votingOpen(), ended, closed, begun, votes, mine, switches, P, spMap, spFallback, ctrl: spCtrl, lyr: [...lyr].map(([i, L]) => ({ i, id: L && L.id, n: L && L.lines.length, tr: L && (Array.isArray(L.tr) ? L.tr.length : String(L.tr)) })) }), chat: onChat, open: openAlbum, follow: onSpotify, parse: parseNota, yt: () => ({ ytState, ytVid, driving, shouldPlay, t: yt && ytReady ? yt.getCurrentTime() : null }) };
   }
   init();
 })();

@@ -7,7 +7,7 @@
   <meta name="description" content="Escolha um álbum e avalie faixa a faixa junto com o chat: cada um dá a nota de 0 a 10 e no fim sai a nota do álbum.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800;900&family=Fraunces:ital,opsz,wght@1,9..144,600;1,9..144,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
   <link rel="stylesheet" href="/style.css">
   <link rel="icon" href="/conteudinho.svg" type="image/svg+xml">
 </head>
@@ -55,6 +55,7 @@
         <p class="note"><button type="button" class="link-btn" id="aa-cookies-how">Só toca a prévia? Veja como liberar os cookies</button></p>
         <p class="note aa-obs">Na live: abra esta página no navegador e capture a janela no OBS. A fonte de navegador do OBS não toca o Spotify.</p>
       </div>
+      <p class="note aa-tr-prep" id="aa-tr-prep" role="status"></p>
       <p class="note error" id="aa-start-err" role="alert"></p>
       <dialog class="aa-dlg" id="aa-cookies" aria-labelledby="aa-cookies-t">
         <form method="dialog">
@@ -70,6 +71,7 @@
         </form>
       </dialog>
       <button type="button" class="btn btn-live btn-big" id="aa-start">Começar a avaliação</button>
+      <button type="button" class="link-btn aa-tr-skip" id="aa-tr-skip" hidden>Começar sem esperar a tradução</button>
     </section>
 
     <section id="play" hidden>
@@ -77,34 +79,43 @@
       <div class="aa-stagebox">
         <div class="aa-screen" id="aa-screen">
           <div class="aa-bg" id="aa-bg" aria-hidden="true"></div>
-          <p class="aa-brand">Conteudinho <span>· Avaliar álbum</span></p>
-          <div class="aa-art"><img class="aa-cover" id="aa-cover" alt=""></div>
-          <div class="aa-mid">
-            <p class="aa-kicker" id="aa-pos"></p>
-            <p class="aa-artist" id="aa-artist"></p>
-            <h2 class="aa-track" id="aa-track"></h2>
+          <header class="aa-top">
+            <ol class="aa-segs" id="aa-segs" aria-hidden="true"></ol>
+            <p class="aa-pos" id="aa-pos"></p>
+          </header>
+          <div class="aa-cam" aria-label="Espaço para a câmera"><span>câmera</span></div>
+          <section class="aa-set">
+            <p class="aa-set-h">Faixas <span id="aa-set-n"></span></p>
             <ol class="aa-tl" id="aa-list"></ol>
-          </div>
-          <div class="aa-lyrics" id="aa-lyrics" hidden></div>
-          <aside class="aa-side">
-            <div class="aa-cam" aria-label="Espaço para a câmera"><span>câmera</span></div>
-            <div class="aa-vote">
-              <p class="aa-vote-q" id="aa-vote-q"></p>
-              <p class="aa-kicker c" id="aa-vote-how">Digite 0–10 no chat</p>
-              <p class="aa-vote-st" id="aa-vote-st"></p>
-              <div class="aa-vote-nums">
-                <div><b id="aa-chat">–</b><small>média do chat</small></div>
-                <div><b id="aa-count">0</b><small>votos</small></div>
+          </section>
+          <div class="aa-mid">
+            <div class="aa-now">
+              <span class="aa-num" id="aa-num" aria-hidden="true"></span>
+              <img class="aa-mini" id="aa-mini" alt="">
+              <div class="aa-now-t">
+                <h2 class="aa-track" id="aa-track"></h2>
+                <p class="aa-artist" id="aa-artist"></p>
               </div>
-              <ol class="aa-feed" id="aa-feed" aria-label="Chat"></ol>
             </div>
+            <div class="aa-art"><i class="aa-halo" id="aa-halo" aria-hidden="true"></i><div class="aa-disc" aria-hidden="true"><i id="aa-disc-l"></i></div><img class="aa-cover" id="aa-cover" alt=""></div>
+            <!-- clipe do YouTube (mudo, acompanhando o Spotify) nas faixas que têm clipe -->
+            <div class="aa-clip" id="aa-clip" aria-hidden="true"><div class="aa-clip-box" id="aa-clip-box"><div id="aa-clip-v"></div></div></div>
+            <div class="aa-scores">
+              <div class="aa-meter" id="aa-m-me"></div>
+              <div class="aa-meter fin" id="aa-m-fin"></div>
+              <div class="aa-ctx"><strong id="aa-ctx"></strong><span id="aa-ctx2"></span></div>
+            </div>
+            <div class="aa-lyrics" id="aa-lyrics" hidden></div>
+          </div>
+          <aside class="aa-side">
+            <div class="aa-vote-top">
+              <p class="aa-vote-q" id="aa-vote-q"></p>
+              <p class="aa-vote-st" id="aa-vote-st"></p>
+            </div>
+            <div class="aa-ring" id="aa-ring"><b id="aa-chat">–</b><small id="aa-count">0 votos</small></div>
+            <p class="aa-vote-how" id="aa-vote-how">Mande sua nota de 0 a 10 no chat</p>
+            <ol class="aa-feed" id="aa-feed" aria-label="Chat"></ol>
           </aside>
-          <footer class="aa-foot">
-            <div class="aa-ctx"><p class="aa-kicker">Contexto</p><strong id="aa-ctx"></strong><span id="aa-ctx2"></span></div>
-            <div class="aa-meter" id="aa-m-me"></div>
-            <div class="aa-meter" id="aa-m-chat"></div>
-            <div class="aa-meter fin" id="aa-m-fin"></div>
-          </footer>
         </div>
       </div>
 
@@ -130,6 +141,21 @@
         </div>
         <p class="aa-dock-note" id="aa-player-note" role="status"></p>
       </div>
+      <dialog class="aa-dlg" id="aa-clip-dlg" aria-labelledby="aa-clip-t">
+        <form method="dialog">
+          <h2 id="aa-clip-t">Clipe desta faixa</h2>
+          <p id="aa-clip-now"></p>
+          <label class="note" for="aa-clip-link">Cole o link do clipe no YouTube:</label>
+          <input class="live-input aa-clip-link" id="aa-clip-link" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off" spellcheck="false">
+          <p class="note error" id="aa-clip-err" role="alert"></p>
+          <div class="aa-dlg-btns">
+            <button class="btn btn-live" value="link">Usar este link</button>
+            <button class="btn btn-ghost" value="off">Sem clipe nesta faixa</button>
+            <button class="btn btn-ghost" value="auto">Voltar para o automático</button>
+            <button class="link-btn" value="">Cancelar</button>
+          </div>
+        </form>
+      </dialog>
     </section>
 
     <section id="final" hidden>
@@ -137,21 +163,22 @@
       <div class="aa-stagebox">
         <div class="aa-screen aa-result" id="aa-res">
           <div class="aa-bg" id="f-bg" aria-hidden="true"></div>
-          <p class="aa-brand">Conteudinho <span>· Resultado</span></p>
-          <div class="aa-art"><img class="aa-cover" id="f-cover" alt=""></div>
+          <header class="aa-top">
+            <p class="aa-pos" id="f-kicker"></p>
+          </header>
+          <div class="aa-art"><i class="aa-halo" id="f-halo" aria-hidden="true"></i><div class="aa-disc" aria-hidden="true"><i id="f-disc-l"></i></div><img class="aa-cover" id="f-cover" alt=""><div id="f-sticker"></div></div>
           <div class="aa-res-head">
-            <p class="aa-kicker" id="f-kicker"></p>
             <p class="aa-artist" id="f-artist"></p>
             <h2 class="aa-res-title" id="f-title"></h2>
             <div class="aa-res-scores" id="f-scores"></div>
           </div>
           <div class="aa-res-hl" id="f-high"></div>
-          <div class="aa-res-tracks">
-            <p class="aa-kicker">Faixas, da melhor para a pior no chat</p>
+          <section class="aa-res-tracks">
+            <p class="aa-set-h">Faixas, da melhor para a pior no chat</p>
             <ol class="aa-res-tl" id="f-list"></ol>
-          </div>
+          </section>
           <aside class="aa-res-rank">
-            <p class="aa-kicker" id="f-rank-t"></p>
+            <p class="aa-set-h" id="f-rank-t"></p>
             <div class="aa-res-place" id="f-rank-pos"></div>
             <ol class="aa-res-rl" id="f-rank-list"></ol>
           </aside>

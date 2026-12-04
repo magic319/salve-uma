@@ -357,11 +357,12 @@ app.get('/api/spotify-find', rateLimit, async (req, res) => {
 // Anthropic). Precisa de ANTHROPIC_API_KEY (no Railway, no painel). O navegador manda só o número
 // da letra no LRCLIB: o servidor busca a letra lá, então ninguém usa a rota para traduzir outro texto.
 // Cada letra é traduzida uma vez só e fica guardada (na memória e em data/traducoes.json).
-const Anthropic = require('@anthropic-ai/sdk');
-const TRAD_MODEL = process.env.TRADUCAO_MODELO || 'claude-opus-5-5';
-const TRAD_POR_DIA = Number(process.env.TRADUCAO_LIMITE_DIA) || 300; // traduções novas por dia (custo)
-const TRAD_POR_IP = 40; // traduções novas por pessoa por hora
-const tradFile = path.join(__dirname, 'data', 'traducoes.json');
+const { traduzir, Anthropic } = require('./lib/traducao');
+const TRAD_MODEL = process.env.TRADUCAO_MODELO || 'claude-haiku-5-5';
+// traduções novas por dia (custo): o álbum inteiro é traduzido quando abre, então no Haiku (barato) cabe bem mais
+const TRAD_POR_DIA = Number(process.env.TRADUCAO_LIMITE_DIA) || (/haiku/.test(TRAD_MODEL) ? 1500 : 300);
+const TRAD_POR_IP = 120; // traduções novas por pessoa por hora (cabe mais de um álbum inteiro)
+const tradFile = process.env.TRADUCAO_ARQUIVO || path.join(__dirname, 'data', 'traducoes.json');
 const traducoes = new Map(); // id do LRCLIB -> { lang, lines }
 try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(tradFile, 'utf8')))) traducoes.set(k, v); } catch { /* ainda não tem */ }
 let tradSaveTimer = null;
@@ -374,7 +375,6 @@ function saveTraducoes() {
 const tradIndo = new Map(); // id -> Promise (duas pessoas pedindo a mesma letra ao mesmo tempo)
 const tradPorIp = new Map(); // ip -> { start, n }
 let tradHoje = { dia: '', n: 0 };
-let anthropic = null;
 const tradOn = () => !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
 
 // palavras muito comuns em português: letra que já é em português não vai para a tradução
@@ -386,31 +386,7 @@ function looksPortuguese(lines) {
   return pt >= 8 && pt > en * 2;
 }
 
-const TRAD_SYSTEM = `Você traduz letras de música para legendas em português do Brasil, que aparecem na tela de uma live enquanto a música toca.
-
-Você recebe os versos numerados. Para cada número, devolva a tradução daquele verso, com o mesmo número. Não junte nem divida versos, não pule nenhum: a legenda é sincronizada verso a verso.
-
-Como traduzir:
-- Traduza o sentido, não palavra por palavra. A legenda tem que soar como um brasileiro falaria.
-- Gíria, expressão e duplo sentido viram o equivalente natural no português do Brasil (uma gíria brasileira quando existir uma que caiba), não a tradução literal. Ex.: "no cap" → "sem mentira", "I'm on one" → "tô chapado" ou "tô na pilha", conforme o contexto.
-- Mantenha como estão: nomes de pessoas, apelidos, marcas, lugares, nomes de música e ad-libs/onomatopeias ("yeah", "uh", "skrrt").
-- Palavrão continua palavrão, com a mesma força. Não suavize nem censure.
-- Frases curtas, como legenda: sem explicações, sem notas, sem aspas extras.
-- Verso que já está em português fica como está. Verso em outra língua que não dá para traduzir (ex.: só um nome) fica igual ao original.
-
-Em "lang", diga a língua principal da letra original (código ISO 639-1, ex.: "en", "es", "pt").`;
-
-const TRAD_SCHEMA = {
-  type: 'object',
-  properties: {
-    lang: { type: 'string' },
-    lines: { type: 'array', items: { type: 'object', properties: { n: { type: 'integer' }, t: { type: 'string' } }, required: ['n', 't'], additionalProperties: false } }
-  },
-  required: ['lang', 'lines'],
-  additionalProperties: false
-};
-
-async function traduzirLetra(id) {
+async function traduzirLetra(id, ctx) {
   const r = await fetch('https://lrclib.net/api/get/' + id, { headers: { 'User-Agent': 'Conteudinho (https://conteudinho.online)' }, signal: AbortSignal.timeout(8000) });
   if (r.status === 404) return { lang: '', lines: [] };
   if (!r.ok) throw new Error('lrclib ' + r.status);
@@ -425,33 +401,11 @@ async function traduzirLetra(id) {
   if (!filled.length) return { lang: '', lines: [] };
   if (looksPortuguese(filled.map((x) => x.text))) return { lang: 'pt', lines: [] };
 
-  anthropic = anthropic || new Anthropic.Anthropic();
-  const params = {
-    model: TRAD_MODEL,
-    max_tokens: 16000,
-    system: TRAD_SYSTEM,
-    output_config: { effort: 'low', format: { type: 'json_schema', schema: TRAD_SCHEMA } },
-    messages: [{
-      role: 'user',
-      content: `Música: "${String(rec.trackName || '')}", de ${String(rec.artistName || '')}.\n\n` + filled.map((x, k) => (k + 1) + '. ' + x.text).join('\n')
-    }]
-  };
-  // nos modelos que têm, um modelo reserva traduz se o principal recusar a letra
-  const fallback = /^claude-(opus-5|sonnet-5-5|fable-5)/.test(TRAD_MODEL);
-  const msg = fallback
-    ? await anthropic.beta.messages.create({ ...params, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' })
-    : await anthropic.messages.create(params);
-  if (msg.stop_reason === 'refusal') throw new Error('recusou');
-  if (msg.stop_reason === 'max_tokens') throw new Error('letra grande demais');
-  const block = msg.content.find((b) => b.type === 'text');
-  const out = JSON.parse(block ? block.text : '{}');
-  const lang = String(out.lang || '').toLowerCase().slice(0, 5);
+  const out = await traduzir({ ...ctx, texts: filled.map((x) => x.text), track: String(rec.trackName || ''), artist: String(rec.artistName || ''), model: TRAD_MODEL });
+  const lang = out.lang;
   if (lang === 'pt') return { lang, lines: [] };
   const lines = verses.map(() => '');
-  for (const x of out.lines || []) {
-    const f = filled[Number(x.n) - 1];
-    if (f && typeof x.t === 'string') lines[f.i] = x.t.trim().slice(0, 300);
-  }
+  filled.forEach((f, k) => { lines[f.i] = out.t[k]; });
   return { lang, lines };
 }
 
@@ -471,7 +425,13 @@ app.get('/api/traduzir-letra', async (req, res) => {
     else if (++e.n > TRAD_POR_IP) return res.status(429).json({ error: 'Muitas traduções em pouco tempo.' });
     if (tradPorIp.size > 5000) tradPorIp.clear();
     tradHoje.n++;
-    tradIndo.set(id, traduzirLetra(id).finally(() => tradIndo.delete(id)));
+    // contexto opcional do álbum (ajuda a entender gíria e época); só texto curto
+    const ctx = {};
+    for (const [q, k] of [['album', 'album'], ['ano', 'year'], ['genero', 'genre']]) {
+      const v = String(req.query[q] || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+      if (v) ctx[k] = v;
+    }
+    tradIndo.set(id, traduzirLetra(id, ctx).finally(() => tradIndo.delete(id)));
   }
   try {
     const body = await tradIndo.get(id);
@@ -486,6 +446,94 @@ app.get('/api/traduzir-letra', async (req, res) => {
     else if (e instanceof Anthropic.APIError) console.error('[traduzir-letra] API', e.status, e.message);
     else console.error('[traduzir-letra]', e.message || e);
     res.status(502).json({ error: 'não deu para traduzir' });
+  }
+});
+
+// Avaliar álbum: clipe oficial da faixa no YouTube (API de dados do YouTube; precisa de YOUTUBE_API_KEY).
+// Cada busca gasta 100 da cota grátis de 10.000 por dia (~100 buscas): cada música é buscada uma vez só
+// e fica guardada (na memória e em data/clipes.json). Sem a chave, o streamer ainda pode colar o link.
+const CLIP_POR_DIA = Number(process.env.YOUTUBE_LIMITE_DIA) || 95;
+const CLIP_POR_IP = 60; // buscas novas por pessoa por hora
+const clipFile = process.env.CLIPES_ARQUIVO || path.join(__dirname, 'data', 'clipes.json');
+const clipes = new Map(); // "artista|faixa" -> { id, title } ou { none: true }
+try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(clipFile, 'utf8')))) clipes.set(k, v); } catch { /* ainda não tem */ }
+let clipSaveTimer = null;
+function saveClipes() {
+  clearTimeout(clipSaveTimer);
+  clipSaveTimer = setTimeout(() => {
+    fs.mkdir(path.dirname(clipFile), { recursive: true }, () => fs.writeFile(clipFile, JSON.stringify(Object.fromEntries(clipes)), () => {}));
+  }, 2000);
+}
+const clipIndo = new Map();
+const clipPorIp = new Map();
+let clipHoje = { dia: '', n: 0 };
+const clipNorm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const semVersao = (t) => String(t || '').replace(/\s*[([][^)\]]*[)\]]/g, '').replace(/\s+-\s+.*$/, '').trim() || String(t || '');
+const htmlTxt = (s) => String(s || '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+const isoSeg = (s) => { const m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(s || ''); return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0; };
+const NAO_CLIPE = /\b(lyrics?|letra|legendad[oa]|traduc|audio|visualizer|visualiser|live|ao vivo|en vivo|reaction|react|cover|karaoke|8d|slowed|sped up|nightcore|remix|instrumental|tutorial|fan made|fanmade)\b/;
+
+async function buscarClipe(artist, track, dur) {
+  const key = process.env.YOUTUBE_API_KEY;
+  const nome = semVersao(track);
+  const q = new URLSearchParams({ part: 'snippet', type: 'video', maxResults: '8', videoEmbeddable: 'true', q: artist + ' ' + nome + ' official video', key });
+  const r = await fetch('https://www.googleapis.com/youtube/v3/search?' + q, { signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error('youtube ' + r.status);
+  const items = ((await r.json()).items || []).filter((x) => x.id && x.id.videoId);
+  if (!items.length) return { none: true };
+  // duração e se dá para tocar fora do YouTube (1 de cota)
+  const r2 = await fetch('https://www.googleapis.com/youtube/v3/videos?' + new URLSearchParams({ part: 'contentDetails,status', id: items.map((x) => x.id.videoId).join(','), key }), { signal: AbortSignal.timeout(8000) });
+  const det = new Map(r2.ok ? ((await r2.json()).items || []).map((v) => [v.id, v]) : []);
+  const nNome = clipNorm(nome), nArt = clipNorm(artist).split(' ')[0];
+  let best = null;
+  for (const it of items) {
+    const v = det.get(it.id.videoId);
+    if (v && v.status && v.status.embeddable === false) continue;
+    const title = clipNorm(htmlTxt(it.snippet.title)), ch = clipNorm(it.snippet.channelTitle);
+    let score = 0;
+    score += title.includes(nNome) ? 4 : -8; // o nome da música tem que estar no título
+    if (/\bofficial (music )?video\b|\bvideo oficial\b|\bclipe oficial\b|\bofficial video\b/.test(title)) score += 4;
+    else if (/\bofficial\b|\boficial\b/.test(title)) score += 1;
+    if ((nArt && ch.includes(nArt)) || /vevo/.test(ch)) score += 3;
+    const ruim = title.match(NAO_CLIPE);
+    if (ruim && !nNome.includes(ruim[1])) score -= 6;
+    const seg = v ? isoSeg(v.contentDetails && v.contentDetails.duration) : 0;
+    if (seg && seg < 60) score -= 10;
+    if (seg && dur) score -= Math.min(4, Math.abs(seg - dur) / 45);
+    if (!best || score > best.score) best = { score, id: it.id.videoId, title: htmlTxt(it.snippet.title) };
+  }
+  return best && best.score >= 4 ? { id: best.id, title: best.title.slice(0, 200) } : { none: true };
+}
+
+app.get('/api/clipe', async (req, res) => {
+  const artist = String(req.query.artista || '').trim().slice(0, 200), track = String(req.query.faixa || '').trim().slice(0, 200);
+  const dur = Math.max(0, Math.min(7200, Number(req.query.dur) || 0));
+  if (!artist || !track) return res.status(400).json({ error: 'faltou artista ou faixa' });
+  const k = clipNorm(artist) + '|' + clipNorm(semVersao(track));
+  const hit = clipes.get(k);
+  if (hit) { res.set('Cache-Control', 'public, max-age=86400'); return res.json(hit); }
+  if (!process.env.YOUTUBE_API_KEY) return res.json({ off: true });
+  if (!clipIndo.has(k)) {
+    const now = Date.now(), dia = new Date().toISOString().slice(0, 10);
+    if (clipHoje.dia !== dia) clipHoje = { dia, n: 0 };
+    if (clipHoje.n >= CLIP_POR_DIA) return res.status(429).json({ error: 'Limite de buscas de clipe de hoje atingido.' });
+    const e = clipPorIp.get(req.ip);
+    if (!e || now - e.start > 3600_000) clipPorIp.set(req.ip, { start: now, n: 1 });
+    else if (++e.n > CLIP_POR_IP) return res.status(429).json({ error: 'Muitas buscas em pouco tempo.' });
+    if (clipPorIp.size > 5000) clipPorIp.clear();
+    clipHoje.n++;
+    clipIndo.set(k, buscarClipe(artist, track, dur).finally(() => clipIndo.delete(k)));
+  }
+  try {
+    const body = await clipIndo.get(k);
+    if (clipes.size > 50000) clipes.clear();
+    clipes.set(k, body);
+    saveClipes();
+    res.set('Cache-Control', 'public, max-age=86400');
+    res.json(body);
+  } catch (e) {
+    console.error('[clipe]', e.message || e);
+    res.status(502).json({ error: 'não deu para buscar o clipe' });
   }
 });
 
