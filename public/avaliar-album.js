@@ -356,6 +356,8 @@
     requestAnimationFrame(() => { pending = false; renderCurrent(); renderList(); if (feedShown !== feedSeq) renderFeed(); });
   }
   const chatAvg = (i) => avg([...votes[i].values()].map((x) => x.v));
+  // nota conjunta: média do chat com a do streamer (se só uma existe, vale ela)
+  const joint = (i) => avg([chatAvg(i), mine[i]].filter((x) => x != null));
 
   const btn = (text, cls, fn, id) => { const b = el('button', { type: 'button', class: cls, text }); if (id) b.id = id; b.addEventListener('click', fn); return b; };
   // medidor do rodapé do palco: rótulo, nota grande, barra de 0 a 10 e um detalhe
@@ -416,28 +418,47 @@
     $('aa-next').textContent = cur === album.tracks.length - 1 ? 'Ver o resultado 🏁' : 'Próxima →';
   }
   // lista de faixas do palco, em duas colunas (a capa no fim)
+  // As linhas são montadas uma vez por álbum e depois só atualizadas: refazer tudo a cada
+  // mensagem do chat trocava o elemento embaixo do mouse no meio do clique (o "flick").
+  let listAlbum = null, listRows = [], listSegs = [], listSel = null;
+  const setTxt = (node, text, cls) => { if (node.textContent !== text) node.textContent = text; if (cls != null && node.className !== cls) node.className = cls; };
   function renderList() {
-    const items = album.tracks.map((t, i) => {
-      const c = chatAvg(i);
-      const li = el('li', { class: (i === sel ? 'now' : '') + (i === cur ? ' playing' : '') }, [
-        el('span', { class: 'aa-tl-n', text: String(i + 1).padStart(2, '0') }),
-        el('span', { class: 'aa-tl-t', text: t.title }),
-        el('span', { class: 'aa-tl-s ' + tone(c), text: c == null ? '–' : fmt(c) })
-      ]);
-      li.addEventListener('click', () => { if (i === cur) return select(i); sel = i; goTo(i, false, true); }); // clicar numa faixa sai da capa (e carrega parada: o streamer dá o play)
-      return li;
+    const box = $('aa-list'), n = album.tracks.length;
+    if (listAlbum !== album) {
+      listAlbum = album; listSel = null;
+      const row = (num, title, cls, fn) => {
+        const li = el('li', { class: cls }, [
+          el('span', { class: 'aa-tl-n', text: num }),
+          el('span', { class: 'aa-tl-t', text: title }),
+          el('span', { class: 'aa-tl-s ch', title: 'Nota do chat' }),
+          el('span', { class: 'aa-tl-s', title: 'Nota conjunta (chat + streamer)' })
+        ]);
+        li.addEventListener('click', fn);
+        return li;
+      };
+      listRows = album.tracks.map((t, i) => row(String(i + 1).padStart(2, '0'), t.title, '', () => { if (i === cur) return select(i); sel = i; goTo(i, false, true); })); // clicar numa faixa sai da capa (e carrega parada: o streamer dá o play)
+      listRows.push(row('◎', 'Capa do álbum', 'capa', () => select(CAPA)));
+      const head = el('li', { class: 'hd', 'aria-hidden': 'true' }, [el('span'), el('span'), el('span', { class: 'aa-tl-s ch', text: 'chat' }), el('span', { class: 'aa-tl-s', text: 'conj.' })]);
+      box.classList.toggle('many', n > 20);
+      box.classList.toggle('lots', n > 30);
+      box.replaceChildren(head, ...listRows);
+      listSegs = album.tracks.map(() => el('li'));
+      $('aa-segs').replaceChildren(...listSegs);
+      $('aa-set-n').textContent = n + (n === 1 ? ' faixa' : ' faixas');
+    }
+    listRows.forEach((li, i) => {
+      const c = chatAvg(i), j = joint(i), cls = (i === CAPA ? 'capa' : '') + (i === sel ? ' now' : '') + (i === cur ? ' playing' : '');
+      if (li.className !== cls.trim()) li.className = cls.trim();
+      setTxt(li.children[2], c == null ? '–' : fmt(c), 'aa-tl-s ch ' + tone(c));
+      setTxt(li.children[3], j == null ? '–' : fmt(j), 'aa-tl-s ' + tone(j));
     });
-    const cc = chatAvg(CAPA), capaLi = el('li', { class: 'capa' + (sel === CAPA ? ' now' : '') }, [el('span', { class: 'aa-tl-n', text: '◎' }), el('span', { class: 'aa-tl-t', text: 'Capa do álbum' }), el('span', { class: 'aa-tl-s ' + tone(cc), text: cc == null ? '–' : fmt(cc) })]);
-    capaLi.addEventListener('click', () => select(CAPA));
-    const box = $('aa-list');
-    box.classList.toggle('many', album.tracks.length > 20);
-    box.classList.toggle('lots', album.tracks.length > 30);
-    box.replaceChildren(...items, capaLi);
-    const now = box.querySelector('.now');
-    if (now) box.scrollTop = Math.max(0, now.offsetTop - (box.clientHeight - now.offsetHeight) / 2);
-    $('aa-set-n').textContent = album.tracks.length + (album.tracks.length === 1 ? ' faixa' : ' faixas');
-    // topo do palco: um segmento por faixa, na cor da nota do chat
-    $('aa-segs').replaceChildren(...album.tracks.map((_, i) => el('li', { class: tone(chatAvg(i)) + (i === sel ? ' now' : '') + (i === cur ? ' playing' : '') })));
+    // topo do palco: um segmento por faixa, na cor da nota conjunta
+    listSegs.forEach((s, i) => { const cls = tone(joint(i)) + (i === sel ? ' now' : '') + (i === cur ? ' playing' : ''); if (s.className !== cls) s.className = cls; });
+    if (listSel !== sel) { // só rola a lista quando muda o que está em votação
+      listSel = sel;
+      const now = listRows[sel];
+      if (now) box.scrollTop = Math.max(0, now.offsetTop - (box.clientHeight - now.offsetHeight) / 2);
+    }
   }
 
   // ---------- letra sincronizada (LRCLIB: grátis, sem chave, com o tempo de cada verso) ----------
@@ -1116,11 +1137,12 @@
   // ---------- resultado (também vai para a live: palco com animação de entrada) ----------
   function finish() {
     stopPlayer();
-    const rows = album.tracks.map((t, i) => ({ t, i, chat: chatAvg(i), n: votes[i].size, mine: mine[i], spread: spread(i) }));
+    const rows = album.tracks.map((t, i) => ({ t, i, chat: chatAvg(i), n: votes[i].size, mine: mine[i], j: joint(i), spread: spread(i) }));
     const rated = rows.filter((r) => r.chat != null);
     const chat = avg(rated.map((r) => r.chat)), me = avg(rows.filter((r) => r.mine != null).map((r) => r.mine));
     const final = avg([chat, me].filter((x) => x != null));
-    const byChat = rated.slice().sort((a, b) => b.chat - a.chat);
+    // melhor e pior faixa pela nota conjunta (chat + streamer), não só pelo chat
+    const byJoint = rows.filter((r) => r.j != null).sort((a, b) => b.j - a.j);
     const both = rows.filter((r) => r.chat != null && r.mine != null).sort((a, b) => Math.abs(b.chat - b.mine) - Math.abs(a.chat - a.mine));
     const divisive = rated.filter((r) => r.n >= 3).sort((a, b) => b.spread - a.spread)[0];
     const capaChat = chatAvg(CAPA), capaMine = mine[CAPA], who = channel() || 'Streamer';
@@ -1141,24 +1163,39 @@
     $('f-sticker').replaceChildren(resScore('Nota conjunta', final, '', true));
     const high = [];
     const vs = (i) => [...votes[i].values()].map((x) => x.v);
-    if (byChat.length) high.push(card('🏆', 'Melhor faixa', byChat[0].t.title, 'chat ' + fmt(byChat[0].chat), tone(byChat[0].chat)));
-    if (byChat.length > 1) { const w = byChat[byChat.length - 1]; high.push(card('👎', 'Pior faixa', w.t.title, 'chat ' + fmt(w.chat), tone(w.chat))); }
+    const jSub = (r) => 'conjunta ' + fmt(r.j) + ' · chat ' + fmt(r.chat) + ' · ' + who + ' ' + fmt(r.mine);
+    if (byJoint.length) high.push(card('🏆', 'Melhor faixa', byJoint[0].t.title, jSub(byJoint[0]), tone(byJoint[0].j)));
+    if (byJoint.length > 1) { const w = byJoint[byJoint.length - 1]; high.push(card('👎', 'Pior faixa', w.t.title, jSub(w), tone(w.j))); }
     if (both.length && Math.abs(both[0].chat - both[0].mine) >= 1.5) high.push(card('⚔️', 'Mais discordaram', both[0].t.title, 'chat ' + fmt(both[0].chat) + ' × ' + who + ' ' + fmt(both[0].mine)));
     if (divisive && divisive.spread >= 2) high.push(card('🤔', 'A mais polêmica', divisive.t.title, 'notas de ' + fmt(Math.min(...vs(divisive.i))) + ' a ' + fmt(Math.max(...vs(divisive.i)))));
-    if (capaChat != null || capaMine != null) high.push(card('🖼', 'A capa', capaChat != null ? 'chat ' + fmt(capaChat) : who + ' ' + fmt(capaMine), (capaChat != null && capaMine != null ? who + ' ' + fmt(capaMine) + ' · ' : '') + (votes[CAPA].size ? votes[CAPA].size + (votes[CAPA].size === 1 ? ' nota do chat' : ' notas do chat') : 'o chat não deu nota'), tone(capaChat != null ? capaChat : capaMine)));
+    if (capaChat != null || capaMine != null) {
+      // a capa: a conjunta em destaque, chat e streamer menores do lado
+      const cj = joint(CAPA), nc = votes[CAPA].size;
+      high.push(el('div', { class: 'aa-res-card capa' }, [
+        el('p', { class: 'aa-res-card-l' }, [el('span', { 'aria-hidden': 'true', text: '🖼 ' }), document.createTextNode('A capa')]),
+        el('div', { class: 'aa-res-capa' }, [
+          el('div', { class: 'aa-res-capa-j' }, [el('b', { class: tone(cj), text: fmt(cj) }), el('small', { text: 'conjunta' })]),
+          el('div', { class: 'aa-res-capa-o' }, [
+            el('small', {}, [document.createTextNode('chat '), el('b', { class: tone(capaChat), text: fmt(capaChat) }), document.createTextNode(nc ? ' (' + nc + (nc === 1 ? ' voto)' : ' votos)') : '')]),
+            el('small', {}, [document.createTextNode(who + ' '), el('b', { class: tone(capaMine), text: fmt(capaMine) })])
+          ])
+        ])
+      ]));
+    }
     high.forEach((c, k) => c.style.setProperty('--d', (0.55 + k * 0.12) + 's'));
     $('f-high').replaceChildren(...high);
-    const order = byChat.concat(rows.filter((r) => r.chat == null));
+    const order = byJoint.concat(rows.filter((r) => r.j == null));
     $('f-list').classList.toggle('many', order.length > 24);
-    $('f-list').replaceChildren(...order.map((r, k) => el('li', { class: k === 0 && r.chat != null ? 'top' : '' }, [
-      el('span', { class: 'aa-res-n', text: r.chat == null ? '–' : ordinal(k + 1) }),
+    $('f-list').replaceChildren(...order.map((r, k) => el('li', { class: k === 0 && r.j != null ? 'top' : '' }, [
+      el('span', { class: 'aa-res-n', text: r.j == null ? '–' : ordinal(k + 1) }),
       el('span', { class: 'aa-res-t', text: r.t.title }),
-      el('span', { class: 'aa-res-s ' + tone(r.chat), title: 'Nota do chat', text: fmt(r.chat) }),
-      el('span', { class: 'aa-res-s me ' + tone(r.mine), title: 'Nota do streamer', text: fmt(r.mine) })
+      el('span', { class: 'aa-res-s me ' + tone(r.chat), title: 'Nota do chat', text: fmt(r.chat) }),
+      el('span', { class: 'aa-res-s me ' + tone(r.mine), title: 'Nota do streamer', text: fmt(r.mine) }),
+      el('span', { class: 'aa-res-s ' + tone(r.j), title: 'Nota conjunta', text: fmt(r.j) })
     ])));
     // entra no ranking do canal (o mesmo álbum avaliado de novo substitui o anterior)
     const rank = loadRank().filter((h) => h.id !== album.id);
-    rank.unshift({ id: album.id, title: album.title, artist: album.artist, cover: album.coverSmall, year: album.year, chat, me, capaChat, capaMine, at: Date.now(), best: byChat[0] ? byChat[0].t.title : null });
+    rank.unshift({ id: album.id, title: album.title, artist: album.artist, cover: album.coverSmall, year: album.year, chat, me, capaChat, capaMine, at: Date.now(), best: byJoint[0] ? byJoint[0].t.title : null });
     save(rankKey(), rank.slice(0, 300));
     renderFinalRank();
     Kit.sfx('revela');
