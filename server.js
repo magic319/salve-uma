@@ -450,14 +450,18 @@ app.get('/api/traduzir-letra', async (req, res) => {
 });
 
 // Avaliar álbum: clipe oficial da faixa no YouTube (API de dados do YouTube; precisa de YOUTUBE_API_KEY).
-// Cada busca gasta 100 da cota grátis de 10.000 por dia (~100 buscas): cada música é buscada uma vez só
-// e fica guardada (na memória e em data/clipes.json). Sem a chave, o streamer ainda pode colar o link.
-const CLIP_POR_DIA = Number(process.env.YOUTUBE_LIMITE_DIA) || 95;
-const CLIP_POR_IP = 60; // buscas novas por pessoa por hora
+// A cota grátis é de 10.000 unidades por dia: pesquisar custa 100, listar vídeos de um canal custa 1 (a cada 50).
+// Então, por artista, uma pesquisa acha o canal oficial dele (e o VEVO); as faixas são procuradas na lista de
+// vídeos desses canais, quase de graça. Sem canal oficial reconhecível, volta a pesquisar faixa por faixa.
+// Tudo fica guardado (na memória e em data/clipes.json). Sem a chave, o streamer ainda pode colar o link.
+const CLIP_UNID_DIA = Number(process.env.YOUTUBE_UNIDADES_DIA) || 9500; // um pouco abaixo dos 10.000 do Google
+const CLIP_POR_IP = 60; // faixas novas por pessoa por hora
+const CLIP_TTL = 7 * 86400_000; // lista do canal e "não achei clipe": olha de novo depois de 7 dias (clipe novo)
 const clipFile = process.env.CLIPES_ARQUIVO || path.join(__dirname, 'data', 'clipes.json');
-const clipes = new Map(); // "v2|artista|faixa" -> { id, title } ou { none: true }
+// "v4|artista|faixa" -> { id, title } ou { none: true, at }; "v4|@artista" -> { at, canais, videos }
+const clipes = new Map();
 // a versão no começo da chave: quando a busca muda, as respostas antigas (feitas com a regra velha) são descartadas
-const CLIP_V = 'v3|';
+const CLIP_V = 'v4|';
 try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(clipFile, 'utf8')))) if (k.startsWith(CLIP_V)) clipes.set(k, v); } catch { /* ainda não tem */ }
 let clipSaveTimer = null;
 function saveClipes() {
@@ -467,56 +471,126 @@ function saveClipes() {
   }, 2000);
 }
 const clipIndo = new Map();
+const artIndo = new Map();
 const clipPorIp = new Map();
-let clipHoje = { dia: '', n: 0 };
+let unidHoje = { dia: '', n: 0 };
 const clipNorm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const semVersao = (t) => String(t || '').replace(/\s*[([][^)\]]*[)\]]/g, '').replace(/\s+-\s+.*$/, '').trim() || String(t || '');
 const htmlTxt = (s) => String(s || '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
 const isoSeg = (s) => { const m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(s || ''); return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0; };
 const NAO_CLIPE = /\b(lyrics?|letra|legendad[oa]|traduc|audio|visualizer|visualiser|live|ao vivo|en vivo|reaction|react|cover|karaoke|8d|slowed|sped up|nightcore|remix|instrumental|tutorial|fan made|fanmade)\b/;
-
-async function buscarClipe(artist, track, dur) {
-  const key = process.env.YOUTUBE_API_KEY;
-  const nome = semVersao(track);
-  const q = new URLSearchParams({ part: 'snippet', type: 'video', maxResults: '8', videoEmbeddable: 'true', q: artist + ' ' + nome + ' official video', key });
-  const r = await fetch('https://www.googleapis.com/youtube/v3/search?' + q, { signal: AbortSignal.timeout(8000) });
+// canal oficial do artista: o nome dele, ou o VEVO dele
+function canalOficial(channelTitle, artist) {
+  const ch = clipNorm(channelTitle), artN = clipNorm(artist), junto = artN.replace(/ /g, '');
+  return !!artN && (ch === artN || ch === junto || ch === junto + 'vevo' || ch === artN + ' vevo' || ch === artN + ' official' || ch === 'official ' + artN);
+}
+// a cota do Google zera à meia-noite do Pacífico
+function gastarCota(n) {
+  const dia = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+  if (unidHoje.dia !== dia) unidHoje = { dia, n: 0 };
+  if (unidHoje.n + n > CLIP_UNID_DIA) throw Object.assign(new Error('cota do YouTube de hoje acabou'), { cota: true });
+  unidHoje.n += n;
+}
+async function ytGet(rota, params, custo) {
+  gastarCota(custo);
+  if (process.env.CLIPES_LOG) console.log('[youtube]', rota, '+' + custo, '=', unidHoje.n);
+  const r = await fetch('https://www.googleapis.com/youtube/v3/' + rota + '?' + new URLSearchParams({ ...params, key: process.env.YOUTUBE_API_KEY }), { signal: AbortSignal.timeout(8000) });
+  if (r.status === 403) throw Object.assign(new Error('youtube 403'), { cota: true }); // cota do Google acabou (ou chave bloqueada)
   if (!r.ok) throw new Error('youtube ' + r.status);
-  const items = ((await r.json()).items || []).filter((x) => x.id && x.id.videoId);
-  if (!items.length) return { none: true };
-  // duração e se dá para tocar fora do YouTube (1 de cota)
-  const r2 = await fetch('https://www.googleapis.com/youtube/v3/videos?' + new URLSearchParams({ part: 'snippet,contentDetails,status', id: items.map((x) => x.id.videoId).join(','), key }), { signal: AbortSignal.timeout(8000) });
-  const det = new Map(r2.ok ? ((await r2.json()).items || []).map((v) => [v.id, v]) : []);
-  const nNome = clipNorm(nome), nArt = clipNorm(artist).split(' ')[0];
+  return r.json();
+}
+
+// escolhe o clipe entre os candidatos ({ id, title, ch }), com os detalhes do vídeo (duração, descrição, embed)
+async function escolherClipe(cands, artist, track, dur) {
+  if (!cands.length) return { none: true, at: Date.now() };
+  const det = new Map(((await ytGet('videos', { part: 'snippet,contentDetails,status', id: cands.slice(0, 50).map((c) => c.id).join(',') }, 1)).items || []).map((v) => [v.id, v]));
+  const nNome = clipNorm(semVersao(track)), nArt = clipNorm(artist).split(' ')[0];
   let best = null;
-  for (const it of items) {
-    const v = det.get(it.id.videoId);
-    if (v && v.status && v.status.embeddable === false) continue;
-    const title = clipNorm(htmlTxt(it.snippet.title)), ch = clipNorm(it.snippet.channelTitle);
-    const desc = String((v && v.snippet && v.snippet.description) || '').toLowerCase();
+  for (const c of cands) {
+    const v = det.get(c.id);
+    if (!v || (v.status && (v.status.embeddable === false || v.status.privacyStatus === 'private'))) continue;
+    const title = clipNorm(htmlTxt(c.title)), ch = clipNorm(c.ch);
+    const desc = String((v.snippet && v.snippet.description) || '').toLowerCase();
     // faixa automática do YouTube (canal "Artista - Topic"): só a capa do álbum parada com a música
-    if (/ - topic$/i.test(it.snippet.channelTitle || '') || /provided to youtube by|auto-generated by youtube/.test(desc)) continue;
+    if (/ - topic$/i.test(c.ch || '') || /provided to youtube by|auto-generated by youtube/.test(desc)) continue;
     // tem que ter cara de clipe: o título diz que é vídeo, a descrição fala do clipe/diretor, ou foi postado
     // no canal oficial do próprio artista (nome do artista ou VEVO) sem ser áudio/visualizer/letra.
     // Upload só de áudio de terceiros ("Artista - Música" com a capa) não tem nada disso.
     const ruim = title.match(NAO_CLIPE);
-    const artN = clipNorm(artist), artJunto = artN.replace(/ /g, '');
-    const canalOficial = ch === artN || ch === artJunto || ch === artJunto + 'vevo' || ch === artN + ' vevo' || ch === artN + ' official' || ch === 'official ' + artN;
     const temVideo = /\b(official (music )?video|music video|video oficial|videoclipe|clipe( oficial)?|mv)\b/.test(title)
       || /music video|official video|directed by|director|\bdir\.|v[ií]deo oficial|videoclipe|clipe oficial|dirigido por|dire[cç][aã]o/.test(desc)
-      || (canalOficial && !ruim);
+      || (canalOficial(c.ch, artist) && !ruim);
     if (!temVideo) continue;
     let score = 0;
-    score += title.includes(nNome) ? 4 : -8; // o nome da música tem que estar no título
+    score += (' ' + title + ' ').includes(' ' + nNome + ' ') ? 4 : -8; // o nome da música tem que estar no título
     if (/\bofficial (music )?video\b|\bvideo oficial\b|\bclipe oficial\b|\bofficial video\b/.test(title)) score += 4;
     else if (/\bofficial\b|\boficial\b/.test(title)) score += 1;
     if ((nArt && ch.includes(nArt)) || /vevo/.test(ch)) score += 3;
     if (ruim && !nNome.includes(ruim[1])) score -= 6;
-    const seg = v ? isoSeg(v.contentDetails && v.contentDetails.duration) : 0;
-    if (seg && seg < 60) score -= 10;
+    const seg = isoSeg(v.contentDetails && v.contentDetails.duration);
+    // teaser/trecho (os artistas postam prévias de 1 minuto): bem mais curto que a música não é o clipe
+    if (seg && (seg < 90 || (dur && seg < dur * 0.6))) score -= 10;
     if (seg && dur) score -= Math.min(4, Math.abs(seg - dur) / 45);
-    if (!best || score > best.score) best = { score, id: it.id.videoId, title: htmlTxt(it.snippet.title) };
+    if (!best || score > best.score) best = { score, id: c.id, title: htmlTxt(c.title) };
   }
-  return best && best.score >= 4 ? { id: best.id, title: best.title.slice(0, 200) } : { none: true };
+  return best && best.score >= 4 ? { id: best.id, title: best.title.slice(0, 200) } : { none: true, at: Date.now() };
+}
+
+// os canais oficiais do artista e a lista de vídeos deles (guardada por 7 dias)
+function canalDoArtista(artist) {
+  const k = CLIP_V + '@' + clipNorm(artist);
+  const hit = clipes.get(k);
+  if (hit && Date.now() - hit.at < CLIP_TTL) return Promise.resolve(hit);
+  if (artIndo.has(k)) return artIndo.get(k);
+  const p = (async () => {
+    let canais = hit && hit.canais;
+    if (!canais) {
+      // uma pesquisa só: os canais oficiais aparecem entre os resultados
+      const j = await ytGet('search', { part: 'snippet', type: 'video', maxResults: '25', q: artist + ' official music video' }, 100);
+      const achados = new Map();
+      for (const it of j.items || []) { const s = it.snippet; if (s && s.channelId && canalOficial(s.channelTitle, artist)) achados.set(s.channelId, s.channelTitle); }
+      canais = [...achados].map(([id, title]) => ({ id, title }));
+    }
+    const videos = [];
+    for (const c of canais) {
+      // a playlist de envios do canal: "UU" no lugar do "UC" do id (até 1.000 vídeos mais novos)
+      let page = '';
+      for (let n = 0; n < 20; n++) {
+        const j = await ytGet('playlistItems', { part: 'snippet', maxResults: '50', playlistId: 'UU' + c.id.slice(2), ...(page ? { pageToken: page } : {}) }, 1);
+        for (const it of j.items || []) {
+          const s = it.snippet, id = s && s.resourceId && s.resourceId.videoId;
+          if (id && !/^(private|deleted) video$/i.test(s.title || '')) videos.push({ id, t: htmlTxt(s.title).slice(0, 150), c: c.title });
+        }
+        page = j.nextPageToken;
+        if (!page) break;
+      }
+    }
+    const a = { at: Date.now(), canais, videos };
+    clipes.set(k, a);
+    saveClipes();
+    return a;
+  })().finally(() => artIndo.delete(k));
+  artIndo.set(k, p);
+  return p;
+}
+
+async function buscarClipe(artist, track, dur) {
+  const A = await canalDoArtista(artist);
+  if (A.canais.length) {
+    // procura a faixa na lista de vídeos dos canais oficiais (sem pesquisar)
+    const nNome = clipNorm(semVersao(track));
+    const cands = A.videos.filter((v) => (' ' + clipNorm(v.t) + ' ').includes(' ' + nNome + ' ')).map((v) => ({ id: v.id, title: v.t, ch: v.c }));
+    const achou = await escolherClipe(cands, artist, track, dur);
+    // parceria (feat./with/&) costuma ter o clipe no canal do convidado ou de uma produtora: aí vale pesquisar
+    if (achou.id || !/\b(feat|ft|with|com)\b\.?|&/i.test(track)) return achou;
+  }
+  return pesquisarFaixa(artist, track, dur);
+}
+// pesquisa a faixa no YouTube (100 de cota)
+async function pesquisarFaixa(artist, track, dur) {
+  const j = await ytGet('search', { part: 'snippet', type: 'video', maxResults: '8', videoEmbeddable: 'true', q: artist + ' ' + semVersao(track) + ' official video' }, 100);
+  const cands = (j.items || []).filter((x) => x.id && x.id.videoId).map((x) => ({ id: x.id.videoId, title: x.snippet.title, ch: x.snippet.channelTitle }));
+  return escolherClipe(cands, artist, track, dur);
 }
 
 app.get('/api/clipe', async (req, res) => {
@@ -525,17 +599,14 @@ app.get('/api/clipe', async (req, res) => {
   if (!artist || !track) return res.status(400).json({ error: 'faltou artista ou faixa' });
   const k = CLIP_V + clipNorm(artist) + '|' + clipNorm(semVersao(track));
   const hit = clipes.get(k);
-  if (hit) { res.set('Cache-Control', 'public, max-age=86400'); return res.json(hit); }
+  if (hit && !(hit.none && Date.now() - (hit.at || 0) > CLIP_TTL)) { res.set('Cache-Control', 'public, max-age=86400'); return res.json(hit); }
   if (!process.env.YOUTUBE_API_KEY) return res.json({ off: true });
   if (!clipIndo.has(k)) {
-    const now = Date.now(), dia = new Date().toISOString().slice(0, 10);
-    if (clipHoje.dia !== dia) clipHoje = { dia, n: 0 };
-    if (clipHoje.n >= CLIP_POR_DIA) return res.status(429).json({ error: 'Limite de buscas de clipe de hoje atingido.' });
+    const now = Date.now();
     const e = clipPorIp.get(req.ip);
     if (!e || now - e.start > 3600_000) clipPorIp.set(req.ip, { start: now, n: 1 });
     else if (++e.n > CLIP_POR_IP) return res.status(429).json({ error: 'Muitas buscas em pouco tempo.' });
     if (clipPorIp.size > 5000) clipPorIp.clear();
-    clipHoje.n++;
     clipIndo.set(k, buscarClipe(artist, track, dur).finally(() => clipIndo.delete(k)));
   }
   try {
@@ -546,6 +617,7 @@ app.get('/api/clipe', async (req, res) => {
     res.set('Cache-Control', 'public, max-age=86400');
     res.json(body);
   } catch (e) {
+    if (e.cota) return res.status(429).json({ error: 'A cota do YouTube de hoje acabou: cole o link do clipe.' });
     console.error('[clipe]', e.message || e);
     res.status(502).json({ error: 'não deu para buscar o clipe' });
   }
