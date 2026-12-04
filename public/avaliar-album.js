@@ -6,12 +6,13 @@
  * 3) em cada faixa o chat manda a nota de 0 a 10 (vale a última de cada um) e o streamer dá a dele;
  *    a votação da faixa só abre quando a música começa a tocar (ou quando o streamer libera);
  *    a capa tem votação própria, que o streamer abre quando quiser (não entra na média do álbum);
- * 4) no fim: nota do álbum (média das faixas), melhor e pior faixa e onde o streamer e o chat discordaram.
+ * 4) no fim: nota do álbum (média das faixas), melhor e pior faixa e onde o streamer e o chat discordaram;
+ *    cada canal (a live conectada) tem o seu ranking de álbuns, e o resultado mostra onde o álbum entrou.
  * A nota do chat vai para a faixa que estava na tela da live quando ele viu (descontado o atraso da live).
  */
 (function () {
   const { $, el, liveBar, setting, load, save } = Kit;
-  const HIST_KEY = 'conteudinho:albuns', SP_KEY = 'conteudinho:album-spotify';
+  const OLD_HIST = 'conteudinho:albuns', SP_KEY = 'conteudinho:album-spotify', COOKIE_KEY = 'conteudinho:aa-cookies-ok';
 
   // ---------- Deezer (JSONP: a API do Deezer não aceita fetch direto do navegador) ----------
   let seq = 0;
@@ -212,9 +213,27 @@
   }
 
   // ---------- avaliação ----------
-  async function start() {
+  // antes de começar: o aviso dos cookies (o Spotify só revela que é prévia depois de tocar, então avisa antes)
+  function start() {
     $('aa-start-err').textContent = '';
     if (!spotifyId) { $('aa-start-err').textContent = 'Cole o link do álbum no Spotify para começar.'; return; }
+    if (load(COOKIE_KEY, false)) return begin();
+    askCookies(true);
+  }
+  function askCookies(starting) {
+    const d = $('aa-cookies');
+    $('aa-cookies-steps').replaceChildren(cookieSteps());
+    d.querySelectorAll('.aa-dlg-btns [value="ok"], .aa-dlg-btns [value="mesmo"]').forEach((b) => { b.hidden = !starting; });
+    d.querySelector('.aa-dlg-btns [value=""]').textContent = starting ? 'Cancelar' : 'Fechar';
+    d.onclose = () => {
+      if (!starting) return;
+      if (d.returnValue === 'ok') save(COOKIE_KEY, true);
+      if (d.returnValue === 'ok' || d.returnValue === 'mesmo') begin();
+    };
+    d.returnValue = '';
+    d.showModal();
+  }
+  async function begin() {
     spMap = null; spFallback = false;
     {
       const m = load(SP_KEY, {}); m[album.id] = spotifyId; save(SP_KEY, m);
@@ -235,15 +254,15 @@
     $('aa-artist').textContent = album.artist + (album.year ? ' · ' + album.year : '');
     view('play');
     setupPlayer();
-    goTo(0);
+    goTo(0, false, true); // começa pausado: o streamer escolhe quando dar o play
   }
-  // auto: o próprio Spotify já trocou de faixa (e está tocando)
-  function goTo(i, auto) {
+  // auto: o próprio Spotify já trocou de faixa (e está tocando); paused: carrega sem tocar
+  function goTo(i, auto, paused) {
     if (i < 0 || i >= album.tracks.length || i === cur) return;
     cur = i;
     begun[i] = !!auto;
     if (sel !== CAPA) { sel = i; setVoting(auto ? i : -1); } // votando na capa: a capa continua na tela
-    if (!auto) loadTrack(i);
+    if (!auto) loadTrack(i, !paused);
     renderCurrent();
     renderList();
   }
@@ -542,29 +561,30 @@
     goTo(near[0].i, true);
   }
   // o navegador não deixa o player do Spotify ver o login (cookies de terceiros bloqueados)
-  function previewHelp() {
+  // passo a passo de cada navegador para o player do Spotify ver o login
+  function cookieSteps() {
     const host = location.host;
-    if (navigator.brave) return [
-      el('strong', { text: '⚠ O Spotify está tocando só a prévia.' }),
-      document.createTextNode(' O Shields do Brave está escondendo o seu login do player. Para tocar inteira:'),
-      el('ol', {}, [
-        el('li', { text: 'Clique no leão do Brave, à direita do endereço (' + host + ').' }),
-        el('li', { text: 'Nos controles avançados, em Cookies, escolha "Permitir todos os cookies" (ou desligue o Shields só neste site).' }),
-        el('li', { text: 'Confira se está logado em open.spotify.com no Brave (fora da janela privada) e recarregue esta página.' })
-      ]),
-      el('small', { text: 'Enquanto isso, o Spotify toca só um trecho de cada faixa.' })
-    ];
+    if (navigator.brave) return el('ol', {}, [
+      el('li', { text: 'Clique no leão do Brave, à direita do endereço (' + host + ').' }),
+      el('li', { text: 'Nos controles avançados, em Cookies, escolha "Permitir todos os cookies" (ou desligue o Shields só neste site).' }),
+      el('li', { text: 'Confira se está logado em open.spotify.com no Brave (fora da janela privada).' })
+    ]);
+    return el('ol', {}, [
+      el('li', { text: 'Clique no ícone de cadeado/configurações à esquerda do endereço (' + host + ') e permita "cookies de terceiros" para este site.' }),
+      el('li', { text: 'Ou nas configurações do navegador, em Cookies, adicione [*.]spotify.com aos sites que podem usar cookies de terceiros.' }),
+      el('li', { text: 'Confira se está logado em open.spotify.com neste mesmo navegador (fora da aba anônima).' })
+    ]);
+  }
+  function previewHelp() {
+    save(COOKIE_KEY, false); // na próxima avaliação o aviso aparece de novo antes de começar
     return [
       el('strong', { text: '⚠ O Spotify está tocando só a prévia.' }),
-      document.createTextNode(' O navegador está escondendo o seu login do player. Para tocar inteira:'),
-      el('ol', {}, [
-        el('li', { text: 'Clique no ícone de cadeado/configurações à esquerda do endereço (' + host + ') e permita "cookies de terceiros" para este site.' }),
-        el('li', { text: 'Ou nas configurações do navegador, em Cookies, adicione [*.]spotify.com aos sites que podem usar cookies de terceiros.' }),
-        el('li', { text: 'Confira se está logado em open.spotify.com neste mesmo navegador (fora da aba anônima) e recarregue esta página.' })
-      ]),
-      el('small', { text: 'Enquanto isso, o Spotify toca só um trecho de cada faixa.' })
+      document.createTextNode(navigator.brave ? ' O Shields do Brave está escondendo o seu login do player. Para tocar inteira:' : ' O navegador está escondendo o seu login do player. Para tocar inteira:'),
+      cookieSteps(),
+      el('small', { text: 'Depois de liberar, recarregue esta página. Enquanto isso, o Spotify toca só um trecho de cada faixa.' })
     ];
   }
+
   function stopPlayer() {
     clearInterval(uiTimer);
     if (spCtrl) { try { spCtrl.destroy(); } catch { /* já saiu */ } spCtrl = null; }
@@ -602,10 +622,11 @@
       el('span', { class: 'aa-s ' + tone(r.chat), title: 'Nota do chat', text: fmt(r.chat) }),
       el('span', { class: 'aa-s mine ' + tone(r.mine), title: 'Sua nota', text: fmt(r.mine) })
     ])));
-    // guarda no histórico (o mesmo álbum avaliado de novo substitui o anterior)
-    const hist = load(HIST_KEY, []).filter((h) => h.id !== album.id);
-    hist.unshift({ id: album.id, title: album.title, artist: album.artist, cover: album.coverSmall, year: album.year, chat, me, capaChat, capaMine, at: Date.now(), best: byChat[0] ? byChat[0].t.title : null });
-    save(HIST_KEY, hist.slice(0, 60));
+    // entra no ranking do canal (o mesmo álbum avaliado de novo substitui o anterior)
+    const rank = loadRank().filter((h) => h.id !== album.id);
+    rank.unshift({ id: album.id, title: album.title, artist: album.artist, cover: album.coverSmall, year: album.year, chat, me, capaChat, capaMine, at: Date.now(), best: byChat[0] ? byChat[0].t.title : null });
+    save(rankKey(), rank.slice(0, 300));
+    renderFinalRank();
     Kit.sfx('revela');
     view('final');
   }
@@ -617,19 +638,80 @@
   const scoreBox = (label, v, sub) => el('div', { class: 'aa-score big' }, [el('small', { text: label }), el('b', { class: tone(v), text: fmt(v) }), el('span', { text: sub || '' })]);
   const card = (label, r, sub) => el('div', { class: 'aa-hl' }, [el('small', { text: label }), el('strong', { text: r.t.title }), el('span', { text: sub || 'nota do chat ' + fmt(r.chat) })]);
 
-  function renderHist() {
-    const hist = load(HIST_KEY, []);
-    $('aa-hist-box').hidden = !hist.length;
-    $('aa-hist').replaceChildren(...hist.map((h) => {
-      const li = el('li', {}, [
-        el('img', { src: h.cover, alt: '', loading: 'lazy' }),
-        el('span', { class: 'aa-t' }, [el('strong', { text: h.title }), el('small', { text: h.artist + (h.year ? ' · ' + h.year : '') + (h.best ? ' · melhor: ' + h.best : '') })]),
-        el('span', { class: 'aa-s ' + tone(h.chat), title: 'Nota do chat', text: fmt(h.chat) }),
-        el('span', { class: 'aa-s mine ' + tone(h.me), title: 'Sua nota', text: fmt(h.me) })
-      ]);
-      li.addEventListener('click', () => openAlbum(h.id));
-      return li;
+  // ---------- ranking de álbuns de cada canal ----------
+  const channel = () => String((window.Live && Live.saved().channel) || '').toLowerCase();
+  const rankKey = () => 'conteudinho:albuns:' + (channel() || 'sem-canal');
+  function loadRank() {
+    const key = rankKey();
+    // os álbuns avaliados antes do ranking por canal vão para o primeiro canal que abrir a página
+    const old = load(OLD_HIST, null);
+    if (old) { if (!load(key, []).length) save(key, old); localStorage.removeItem(OLD_HIST); }
+    return load(key, []);
+  }
+  // por: 'chat' ou 'me' (a nota do streamer); quem não tem a nota vai para o fim
+  const rankBy = () => (setting('aa-rank-by', 'chat') === 'me' ? 'me' : 'chat');
+  function sortRank(list, by) {
+    const other = by === 'chat' ? 'me' : 'chat', v = (h, k) => (h[k] == null ? -1 : h[k]);
+    return list.slice().sort((a, b) => v(b, by) - v(a, by) || v(b, other) - v(a, other) || a.at - b.at);
+  }
+  const ordinal = (n) => n + 'º';
+  function rankToggle(box, after) {
+    const by = rankBy();
+    box.replaceChildren(...[['chat', 'Nota do chat'], ['me', 'Sua nota']].map(([k, label]) => {
+      const b = el('button', { type: 'button', class: 'seg-btn', 'aria-pressed': String(by === k), text: label });
+      b.addEventListener('click', () => { save('conteudinho:aa-rank-by', k); after(); });
+      return b;
     }));
+  }
+  function rankRow(h, k, by, opts) {
+    const li = el('li', { class: opts.now === h.id ? 'now' : '' }, [
+      el('span', { class: 'aa-n', text: h[by] == null ? '–' : ordinal(k + 1) }),
+      el('img', { src: h.cover, alt: '', loading: 'lazy' }),
+      el('span', { class: 'aa-t' }, [el('strong', { text: h.title }), el('small', { text: h.artist + (h.year ? ' · ' + h.year : '') + (h.best ? ' · melhor: ' + h.best : '') })]),
+      el('span', { class: 'aa-s ' + tone(h.chat), title: 'Nota do chat', text: fmt(h.chat) }),
+      el('span', { class: 'aa-s mine ' + tone(h.me), title: 'Sua nota', text: fmt(h.me) })
+    ]);
+    if (opts.open) li.addEventListener('click', () => openAlbum(h.id));
+    if (opts.remove) {
+      const x = el('button', { type: 'button', class: 'aa-rank-x', title: 'Tirar do ranking', 'aria-label': 'Tirar ' + h.title + ' do ranking', text: '×' });
+      x.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!confirm('Tirar "' + h.title + '" do ranking deste canal?')) return;
+        save(rankKey(), loadRank().filter((r) => r.id !== h.id));
+        renderHist();
+      });
+      li.append(x);
+    }
+    return li;
+  }
+  const rankName = () => (channel() ? 'Ranking de álbuns · ' + channel() : 'Ranking de álbuns (conecte o chat para ter o ranking da sua live)');
+  function renderHist() {
+    const list = sortRank(loadRank(), rankBy());
+    $('aa-hist-box').hidden = !list.length;
+    $('aa-rank-title').textContent = rankName();
+    rankToggle($('aa-rank-by'), renderHist);
+    $('aa-hist').replaceChildren(...list.map((h, k) => rankRow(h, k, rankBy(), { open: true, remove: true })));
+  }
+  // no resultado: em que lugar o álbum entrou e o ranking (os 10 primeiros, mais ele se ficou abaixo)
+  function renderFinalRank() {
+    const by = rankBy(), all = loadRank(), list = sortRank(all, by);
+    const place = (b) => sortRank(all, b).findIndex((h) => h.id === album.id) + 1;
+    const me = all.find((h) => h.id === album.id), n = all.length;
+    const pos = $('f-rank-pos');
+    if (n < 2) pos.replaceChildren(el('strong', { text: '🏅 Primeiro álbum do ranking' + (channel() ? ' de ' + channel() : '') + '!' }), document.createTextNode(' Os próximos que vocês avaliarem entram nessa lista.'));
+    else {
+      const parts = [];
+      if (me.chat != null) parts.push(el('span', {}, [document.createTextNode('No ranking do chat entrou em '), el('strong', { text: ordinal(place('chat')) + ' lugar' }), document.createTextNode(' de ' + n + ' álbuns.')]));
+      else parts.push(el('span', { text: 'O chat não deu nota, então no ranking do chat ele fica no fim.' }));
+      if (me.me != null) parts.push(el('span', {}, [document.createTextNode(' No seu, em '), el('strong', { text: ordinal(place('me')) }), document.createTextNode('.')]));
+      pos.replaceChildren(el('span', { class: 'aa-medal', text: place(by) === 1 && me[by] != null ? '🏆 ' : '🏅 ' }), ...parts);
+    }
+    $('f-rank-t').textContent = rankName();
+    rankToggle($('f-rank-by'), renderFinalRank);
+    const k = list.findIndex((h) => h.id === album.id);
+    const top = list.slice(0, 10).map((h, i) => rankRow(h, i, by, { now: album.id }));
+    if (k >= 10) top.push(el('li', { class: 'aa-rank-gap', 'aria-hidden': 'true', text: '…' }), rankRow(list[k], k, by, { now: album.id }));
+    $('f-rank-list').replaceChildren(...top);
   }
 
   // chat de teste: notas em volta da "qualidade" de cada faixa
@@ -646,6 +728,7 @@
     $('aa-back').addEventListener('click', () => { clearTheme(); renderHist(); view('setup'); });
     $('aa-sp-link').addEventListener('input', checkSpotify);
     $('aa-start').addEventListener('click', start);
+    $('aa-cookies-how').addEventListener('click', () => askCookies(false));
     $('aa-range').addEventListener('input', () => { mine[sel] = Number($('aa-range').value); renderCurrent(); renderList(); });
     $('aa-capa-btn').addEventListener('click', () => select(CAPA));
     $('aa-capa-back').addEventListener('click', () => select(cur));
@@ -669,7 +752,7 @@
     $('aa-end').addEventListener('click', finish);
     $('f-new').addEventListener('click', () => { clearTheme(); renderHist(); view('setup'); $('aa-q').focus(); });
     window.addEventListener('beforeunload', (e) => { if (!$('play').hidden && votes.some((m) => m.size)) { e.preventDefault(); e.returnValue = ''; } });
-    liveBar($('livebar'), onChat, () => {}, { semAtraso: true });
+    liveBar($('livebar'), onChat, () => { if (!$('setup').hidden) renderHist(); }, { semAtraso: true });
     Live.simulator(simMsg);
     renderHist();
     window.__aa = { state: () => ({ album, cur, sel, open: votingOpen(), begun, votes, mine, switches, P, spMap, spFallback, ctrl: spCtrl }), chat: onChat, open: openAlbum, follow: onSpotify, parse: parseNota };

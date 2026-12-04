@@ -36,7 +36,8 @@
       <p class="note" id="aa-search-info" role="status"></p>
       <div class="aa-results" id="aa-results"></div>
       <div id="aa-hist-box" hidden>
-        <h2 class="c-ask">Álbuns que vocês já avaliaram</h2>
+        <h2 class="c-ask" id="aa-rank-title">Ranking de álbuns</h2>
+        <div class="aa-rank-by" id="aa-rank-by" role="group" aria-label="Ordenar o ranking pela nota"></div>
         <ol class="aa-hist" id="aa-hist"></ol>
       </div>
     </section>
@@ -51,9 +52,23 @@
           <a class="btn btn-ghost" id="aa-sp-search" target="_blank" rel="noopener">Procurar no Spotify ↗</a>
         </div>
         <p class="note" id="aa-sp-info" role="status"></p>
+        <p class="note"><button type="button" class="link-btn" id="aa-cookies-how">Só toca a prévia? Veja como liberar os cookies</button></p>
         <p class="note aa-obs">Na live: abra esta página no navegador e capture a janela no OBS. A fonte de navegador do OBS não toca o Spotify.</p>
       </div>
       <p class="note error" id="aa-start-err" role="alert"></p>
+      <dialog class="aa-dlg" id="aa-cookies" aria-labelledby="aa-cookies-t">
+        <form method="dialog">
+          <h2 id="aa-cookies-t">Antes de começar: libere os cookies</h2>
+          <p>Para o Spotify tocar as <strong>faixas inteiras</strong>, o player precisa ver o seu login. Muitos navegadores escondem o login de players dentro de outros sites, e aí o Spotify toca só uma prévia de uns 15 segundos.</p>
+          <div id="aa-cookies-steps"></div>
+          <p class="note">Depois de liberar, recarregue esta página.</p>
+          <div class="aa-dlg-btns">
+            <button class="btn btn-live" value="ok">Já liberei, começar</button>
+            <button class="btn btn-ghost" value="mesmo">Começar mesmo assim</button>
+            <button class="link-btn" value="">Cancelar</button>
+          </div>
+        </form>
+      </dialog>
       <button type="button" class="btn btn-live btn-big" id="aa-start">Começar a avaliação</button>
     </section>
 
@@ -106,6 +121,13 @@
         </div>
       </div>
       <div class="aa-high" id="f-high"></div>
+      <div class="aa-rank" id="f-rank">
+        <p class="aa-rank-pos" id="f-rank-pos"></p>
+        <h3 class="aa-rank-t" id="f-rank-t"></h3>
+        <div class="aa-rank-by" id="f-rank-by" role="group" aria-label="Ordenar o ranking pela nota"></div>
+        <ol class="aa-hist" id="f-rank-list"></ol>
+      </div>
+      <h3 class="aa-rank-t">Faixas</h3>
       <div class="aa-cols" aria-hidden="true"><span></span><span></span><span>Chat</span><span>Você</span></div>
       <ol class="aa-list" id="f-list"></ol>
       <div class="sum-actions">
