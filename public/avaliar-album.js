@@ -925,7 +925,7 @@
     const c = { st: 'busca' };
     clips.set(i, c);
     renderClipStatus();
-    fetch('/api/clipe?' + new URLSearchParams({ artista: t.artist || album.artist, faixa: t.title, dur: String(Math.round(t.dur || 0)), v: '2' })) // v: a busca mudou, não usa resposta guardada no navegador
+    fetch('/api/clipe?' + new URLSearchParams({ artista: t.artist || album.artist, faixa: t.title, dur: String(Math.round(t.dur || 0)), v: '3' })) // v: a busca mudou, não usa resposta guardada no navegador
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((j) => { if (j.id) Object.assign(c, { st: 'ok', id: j.id, title: j.title || '', src: 'auto' }); else c.st = j.off ? 'manual' : 'none'; })
       .catch(() => { c.st = 'erro'; setTimeout(() => { if (clips.get(i) === c) clips.delete(i); }, 60000); }) // tenta de novo daqui a pouco
