@@ -7,7 +7,7 @@
   <meta name="description" content="Escolha um álbum e avalie faixa a faixa junto com o chat: cada um dá a nota de 0 a 10 e no fim sai a nota do álbum.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800;900&family=Fraunces:ital,opsz,wght@1,9..144,600;1,9..144,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
   <link rel="stylesheet" href="/style.css">
   <link rel="icon" href="/conteudinho.svg" type="image/svg+xml">
 </head>
@@ -73,66 +73,96 @@
     </section>
 
     <section id="play" hidden>
-      <div class="aa-stage">
-        <div class="aa-left">
-          <img class="aa-cover" id="aa-cover" alt="">
-          <div class="aa-meta"><strong id="aa-title"></strong><span id="aa-artist"></span></div>
-          <div class="aa-capa" id="aa-capa">
-            <div class="aa-capa-s"><small>Capa · chat</small><b id="aa-capa-chat">–</b></div>
-            <div class="aa-capa-s"><small>Capa · você</small><b id="aa-capa-mine">–</b></div>
-            <button type="button" class="btn btn-ghost" id="aa-capa-btn">🗳 Votar na capa</button>
+      <!-- palco: é o que vai para a live (no OBS, capture a janela e corte a barra de controles de baixo) -->
+      <div class="aa-stagebox">
+        <div class="aa-screen" id="aa-screen">
+          <div class="aa-bg" id="aa-bg" aria-hidden="true"></div>
+          <p class="aa-brand">Conteudinho <span>· Avaliar álbum</span></p>
+          <div class="aa-art"><img class="aa-cover" id="aa-cover" alt=""></div>
+          <div class="aa-mid">
+            <p class="aa-kicker" id="aa-pos"></p>
+            <p class="aa-artist" id="aa-artist"></p>
+            <h2 class="aa-track" id="aa-track"></h2>
+            <ol class="aa-tl" id="aa-list"></ol>
           </div>
-          <div class="aa-player" id="aa-player"></div>
-          <p class="note" id="aa-player-note"></p>
-        </div>
-        <div class="aa-right">
-          <p class="eyebrow" id="aa-pos"></p>
-          <h2 class="aa-track" id="aa-track"></h2>
-          <div class="aa-call" id="aa-call" role="status"></div>
-          <div class="aa-scores">
-            <div class="aa-score"><small>Nota do chat</small><b id="aa-chat">–</b><span id="aa-count">nenhuma nota ainda</span></div>
-            <div class="aa-score"><label for="aa-mine"><small>Sua nota</small></label>
-              <input class="aa-mine-in" id="aa-mine" inputmode="decimal" autocomplete="off" placeholder="–" maxlength="5">
-              <input type="range" id="aa-range" min="0" max="10" step="0.1" value="5" aria-label="Sua nota para a faixa (arrastar)">
-              <span id="aa-mine-hint">clique no número e digite, ou arraste</span>
+          <div class="aa-lyrics" id="aa-lyrics" hidden></div>
+          <aside class="aa-side">
+            <div class="aa-cam" aria-label="Espaço para a câmera"><span>câmera</span></div>
+            <div class="aa-vote">
+              <p class="aa-vote-q" id="aa-vote-q"></p>
+              <p class="aa-kicker c" id="aa-vote-how">Digite 0–10 no chat</p>
+              <p class="aa-vote-st" id="aa-vote-st"></p>
+              <div class="aa-vote-nums">
+                <div><b id="aa-chat">–</b><small>média do chat</small></div>
+                <div><b id="aa-count">0</b><small>votos</small></div>
+              </div>
+              <ol class="aa-feed" id="aa-feed" aria-label="Chat"></ol>
             </div>
-          </div>
-          <div class="aa-bars" id="aa-bars" aria-hidden="true"></div>
-          <button type="button" class="btn btn-ghost" id="aa-capa-back" hidden>← Voltar para a faixa</button>
-          <div class="aa-nav" id="aa-nav">
-            <button type="button" class="btn btn-ghost" id="aa-prev">← Anterior</button>
-            <button type="button" class="btn btn-live" id="aa-next">Próxima faixa →</button>
+          </aside>
+          <footer class="aa-foot">
+            <div class="aa-ctx"><p class="aa-kicker">Contexto</p><strong id="aa-ctx"></strong><span id="aa-ctx2"></span></div>
+            <div class="aa-meter" id="aa-m-me"></div>
+            <div class="aa-meter" id="aa-m-chat"></div>
+            <div class="aa-meter fin" id="aa-m-fin"></div>
+          </footer>
+        </div>
+      </div>
+
+      <!-- controles do streamer -->
+      <div class="aa-dock">
+        <div class="aa-dock-pl" id="aa-player"></div>
+        <div class="aa-dock-box aa-dock-mine">
+          <label class="aa-dock-t" for="aa-mine">Sua nota</label>
+          <input class="aa-mine-in" id="aa-mine" inputmode="decimal" autocomplete="off" placeholder="–" maxlength="5">
+          <input type="range" id="aa-range" min="0" max="10" step="0.1" value="5" aria-label="Sua nota (arrastar)">
+        </div>
+        <div class="aa-dock-box aa-dock-vote">
+          <p class="aa-dock-t">Votação</p>
+          <div class="aa-ctl" id="aa-ctl"></div>
+          <button type="button" class="btn btn-ghost btn-sm" id="aa-capa-btn">🖼 Votar na capa</button>
+        </div>
+        <div class="aa-dock-box aa-dock-nav">
+          <div class="aa-nav">
+            <button type="button" class="btn btn-ghost btn-sm" id="aa-prev">← Anterior</button>
+            <button type="button" class="btn btn-live btn-sm" id="aa-next">Próxima →</button>
           </div>
           <button type="button" class="link-btn" id="aa-end">Encerrar e ver o resultado</button>
         </div>
+        <p class="aa-dock-note" id="aa-player-note" role="status"></p>
       </div>
-      <div class="aa-cols" aria-hidden="true"><span></span><span></span><span>Chat</span><span>Você</span></div>
-      <ol class="aa-list" id="aa-list"></ol>
     </section>
 
     <section id="final" hidden>
-      <div class="aa-final-head">
-        <img class="aa-cover" id="f-cover" alt="">
-        <div>
-          <p class="eyebrow">Resultado</p>
-          <h2 class="final-title" id="f-title"></h2>
-          <p class="lede" id="f-artist"></p>
-          <div class="aa-scores" id="f-scores"></div>
+      <!-- resultado: também é um palco para a live -->
+      <div class="aa-stagebox">
+        <div class="aa-screen aa-res" id="aa-res">
+          <div class="aa-bg" id="f-bg" aria-hidden="true"></div>
+          <p class="aa-brand">Conteudinho <span>· Resultado</span></p>
+          <div class="aa-art"><img class="aa-cover" id="f-cover" alt=""></div>
+          <div class="aa-res-head">
+            <p class="aa-kicker" id="f-kicker"></p>
+            <p class="aa-artist" id="f-artist"></p>
+            <h2 class="aa-res-title" id="f-title"></h2>
+            <div class="aa-res-scores" id="f-scores"></div>
+          </div>
+          <div class="aa-res-hl" id="f-high"></div>
+          <div class="aa-res-tracks">
+            <p class="aa-kicker">Faixas, da melhor para a pior no chat</p>
+            <ol class="aa-res-tl" id="f-list"></ol>
+          </div>
+          <aside class="aa-res-rank">
+            <p class="aa-kicker" id="f-rank-t"></p>
+            <div class="aa-res-place" id="f-rank-pos"></div>
+            <ol class="aa-res-rl" id="f-rank-list"></ol>
+          </aside>
         </div>
       </div>
-      <div class="aa-high" id="f-high"></div>
-      <div class="aa-rank" id="f-rank">
-        <p class="aa-rank-pos" id="f-rank-pos"></p>
-        <h3 class="aa-rank-t" id="f-rank-t"></h3>
-        <div class="aa-rank-by" id="f-rank-by" role="group" aria-label="Ordenar o ranking pela nota"></div>
-        <ol class="aa-hist" id="f-rank-list"></ol>
-      </div>
-      <h3 class="aa-rank-t">Faixas</h3>
-      <div class="aa-cols" aria-hidden="true"><span></span><span></span><span>Chat</span><span>Você</span></div>
-      <ol class="aa-list" id="f-list"></ol>
-      <div class="sum-actions">
-        <button type="button" class="btn btn-live" id="f-new">Avaliar outro álbum</button>
-        <a class="btn btn-ghost" href="/">Outros jogos</a>
+      <div class="aa-dock aa-res-dock">
+        <div class="aa-dock-box aa-res-by"><p class="aa-dock-t">Ranking da live pela</p><div class="aa-rank-by" id="f-rank-by" role="group" aria-label="Ordenar o ranking pela nota"></div></div>
+        <div class="aa-res-actions">
+          <a class="btn btn-ghost btn-sm" href="/">Outros jogos</a>
+          <button type="button" class="btn btn-live btn-sm" id="f-new">Avaliar outro álbum</button>
+        </div>
       </div>
     </section>
   </main>

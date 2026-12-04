@@ -4,11 +4,14 @@
  * 2) toca pelo Spotify (faixa inteira para quem tem Premium): o player do site comanda o do Spotify;
  *    a página fica nas cores da capa do álbum;
  * 3) em cada faixa o chat manda a nota de 0 a 10 (vale a última de cada um) e o streamer dá a dele;
- *    a votação da faixa só abre quando a música começa a tocar (ou quando o streamer libera);
+ *    a votação da faixa só abre quando a música começa a tocar (ou quando o streamer libera)
+ *    e continua aberta depois que ela acaba, até o streamer encerrar;
  *    a capa tem votação própria, que o streamer abre quando quiser (não entra na média do álbum);
  * 4) no fim: nota do álbum (média das faixas), melhor e pior faixa e onde o streamer e o chat discordaram;
  *    cada canal (a live conectada) tem o seu ranking de álbuns, e o resultado mostra onde o álbum entrou.
  * A nota do chat vai para a faixa que estava na tela da live quando ele viu (descontado o atraso da live).
+ * Tela da votação: um palco 16:9 para a live (capa desfocada de fundo, faixas, letra sincronizada do LRCLIB,
+ * espaço da câmera, painel de votação com o chat reconstruído) e embaixo a barra de controles do streamer.
  */
 (function () {
   const { $, el, liveBar, setting, load, save } = Kit;
@@ -36,11 +39,11 @@
 
   // cur: faixa que está tocando; sel: o que está em votação na tela (uma faixa ou a capa, CAPA = último índice)
   // switches: quando cada votação abriu (idx -1 = fechada), para saber a que item vai cada nota do chat
-  let album = null, cur = -1, sel = -1, CAPA = 0, switches = [], votes = [], mine = [], begun = [], spotifyId = null, results = [];
+  let album = null, cur = -1, sel = -1, CAPA = 0, switches = [], votes = [], mine = [], begun = [], closed = [], spotifyId = null, results = [];
   const VIEWS = ['setup', 'prep', 'play', 'final'];
   const view = (name) => {
     VIEWS.forEach((v) => { $(v).hidden = v !== name; });
-    document.body.classList.toggle('aa-voting', name === 'play'); // na votação some o topo do site
+    document.body.classList.toggle('aa-voting', name === 'play' || name === 'final'); // na votação e no resultado: tela cheia, sem o topo do site
     window.scrollTo(0, 0);
   };
 
@@ -97,6 +100,7 @@
     v.live = hsla(ah, aS, aL);
     v['live-ink'] = lum(ah, aS, aL) > 0.4 ? '#0b0b0b' : '#ffffff';
     v['aa-glow'] = hsla(ah, aS, aL, light ? 0.22 : 0.28);
+    v['aa-acc'] = acc ? hsla(ah, aS, Math.min(Math.max(al, 0.62), 0.74)) : hsla(h, Math.min(s0, 0.25), 0.86); // destaque do palco (fundo sempre escuro)
     v['aa-glow2'] = hsla(h, Math.max(s0, 0.3), light ? 0.75 : 0.35, light ? 0.35 : 0.3);
     v['aa-good'] = light ? '#1f7a12' : '#5ee35e';
     v['aa-mid'] = light ? '#946600' : '#ffc83d';
@@ -106,7 +110,7 @@
     root.style.colorScheme = light ? 'light' : 'dark';
     root.classList.add('aa-themed');
   }
-  const THEME_VARS = ['bg', 'surface', 'surface-2', 'line', 'ink', 'muted', 'live', 'live-ink', 'aa-glow', 'aa-glow2', 'aa-good', 'aa-mid', 'aa-bad'];
+  const THEME_VARS = ['bg', 'surface', 'surface-2', 'line', 'ink', 'muted', 'live', 'live-ink', 'aa-glow', 'aa-glow2', 'aa-acc', 'aa-good', 'aa-mid', 'aa-bad'];
   function clearTheme() {
     themeSeq++;
     const root = document.documentElement;
@@ -246,12 +250,15 @@
     votes = [...album.tracks, 0].map(() => new Map());
     mine = [...album.tracks, 0].map(() => null);
     begun = album.tracks.map(() => false);
+    closed = album.tracks.map(() => false);
     switches = [];
     cur = -1; sel = -1;
     $('aa-cover').src = album.cover;
     $('aa-cover').alt = 'Capa de ' + album.title;
-    $('aa-title').textContent = album.title;
-    $('aa-artist').textContent = album.artist + (album.year ? ' · ' + album.year : '');
+    $('aa-bg').style.backgroundImage = 'url("' + album.cover + '")';
+    $('aa-artist').textContent = album.artist;
+    feed.length = 0; renderFeed();
+    lyr.clear();
     view('play');
     setupPlayer();
     goTo(0, false, true); // começa pausado: o streamer escolhe quando dar o play
@@ -261,8 +268,10 @@
     if (i < 0 || i >= album.tracks.length || i === cur) return;
     cur = i;
     begun[i] = !!auto;
+    closed[i] = false;
     if (sel !== CAPA) { sel = i; setVoting(auto ? i : -1); } // votando na capa: a capa continua na tela
     if (!auto) loadTrack(i, !paused);
+    loadLyrics(i);
     renderCurrent();
     renderList();
   }
@@ -283,7 +292,7 @@
   }
   function select(i) {
     sel = i;
-    setVoting(i === CAPA || begun[i] ? i : -1);
+    setVoting(i === CAPA || (begun[i] && !closed[i]) ? i : -1);
     renderCurrent();
     renderList();
   }
@@ -301,72 +310,155 @@
   function onChat(msg) {
     if ($('play').hidden || !msg.user) return;
     const v = parseNota(msg.text);
-    if (v == null) return;
-    const idx = trackAt(Date.now() - Kit.delayMs());
-    if (idx < 0) return;
-    votes[idx].set(msg.user, { name: msg.name, v });
+    const idx = v == null ? -1 : trackAt(Date.now() - Kit.delayMs());
+    if (idx >= 0) votes[idx].set(msg.user, { name: msg.name, v });
+    feed.push({ name: msg.name, text: msg.text, vote: v != null, counted: idx >= 0, k: ++feedSeq });
+    if (feed.length > 40) feed.splice(0, feed.length - 40);
     schedule();
+  }
+  // ---------- chat reconstruído na tela ----------
+  const feed = [];
+  let feedSeq = 0, feedShown = 0;
+  const nameColor = (n) => { let h = 0; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) % 360; return 'hsl(' + h + ' 75% 68%)'; };
+  // emotes da Kick vêm como [emote:id:nome]
+  function msgNodes(text) {
+    const out = [], re = /\[emote:(\d+):([^\]]*)\]/g;
+    let last = 0, m;
+    while ((m = re.exec(text))) {
+      if (m.index > last) out.push(document.createTextNode(text.slice(last, m.index)));
+      out.push(el('img', { class: 'aa-emote', src: 'https://files.kick.com/emotes/' + m[1] + '/fullsize', alt: m[2], title: m[2] }));
+      last = re.lastIndex;
+    }
+    if (last < text.length) out.push(document.createTextNode(text.slice(last)));
+    return out;
+  }
+  function renderFeed() {
+    const box = $('aa-feed');
+    box.replaceChildren(...feed.slice(-14).map((m) => el('li', { class: (m.counted ? 'vote' : m.vote ? 'late' : '') + (m.k > feedShown ? ' new' : '') }, [
+      el('strong', { style: 'color:' + nameColor(m.name), text: m.name }),
+      el('span', {}, msgNodes(m.text))
+    ])));
+    feedShown = feedSeq;
   }
   let pending = false;
   function schedule() {
     if (pending) return;
     pending = true;
-    requestAnimationFrame(() => { pending = false; renderCurrent(); renderList(); });
+    requestAnimationFrame(() => { pending = false; renderCurrent(); renderList(); if (feedShown !== feedSeq) renderFeed(); });
   }
   const chatAvg = (i) => avg([...votes[i].values()].map((x) => x.v));
 
+  const btn = (text, cls, fn, id) => { const b = el('button', { type: 'button', class: cls, text }); if (id) b.id = id; b.addEventListener('click', fn); return b; };
+  // medidor do rodapé do palco: rótulo, nota grande, barra de 0 a 10 e um detalhe
+  function meter(box, label, v, sub) {
+    box.replaceChildren(
+      el('p', { class: 'aa-kicker', text: label }),
+      el('div', { class: 'aa-meter-row' }, [el('b', { class: tone(v), text: fmt(v) }), el('i', {}, [el('u', { style: 'width:' + (v == null ? 0 : v * 10) + '%' })])]),
+      el('small', { text: sub || '' })
+    );
+  }
   function renderCurrent() {
-    const capa = sel === CAPA, t = album.tracks[sel], n = votes[sel].size, c = chatAvg(sel);
-    $('aa-pos').textContent = capa ? 'Capa do álbum' : 'Faixa ' + (sel + 1) + ' de ' + album.tracks.length + ' · ' + mmss(t.dur);
+    const capa = sel === CAPA, t = album.tracks[sel], n = votes[sel].size, c = chatAvg(sel), open = votingOpen();
+    const over = !capa && ended && sel === cur && open; // a música acabou e a votação continua
+    // palco: o que está em votação
+    $('aa-pos').textContent = album.title + (album.year ? ' (' + album.year + ')' : '') + ' · ' + (capa ? 'a capa' : 'faixa ' + (sel + 1) + ' de ' + album.tracks.length);
     $('aa-track').textContent = capa ? album.title : t.title;
-    const call = $('aa-call');
-    if (votingOpen()) {
-      call.className = 'aa-call';
-      call.replaceChildren(document.createTextNode(capa ? 'Chat, mande a nota da ' : 'Chat, mande a nota desta '), el('strong', { text: capa ? 'capa' : 'faixa' }), document.createTextNode(' de 0 a 10 (ex.: 8 ou 7,5)'));
-    } else {
-      const go = el('button', { type: 'button', class: 'link-btn', text: 'Liberar agora' });
-      go.addEventListener('click', () => { begun[sel] = true; setVoting(sel); });
-      call.className = 'aa-call closed';
-      call.replaceChildren(el('span', { text: '⏳ A votação abre quando a música começar. ' }), go);
-    }
-    $('aa-nav').hidden = capa;
-    $('aa-capa-back').hidden = !capa;
-    $('aa-capa-back').textContent = '← Voltar para a faixa ' + (cur + 1);
-    $('aa-capa-btn').disabled = capa;
-    $('aa-capa-btn').textContent = capa ? '🗳 Votação da capa aberta' : '🗳 Votar na capa';
-    const cc = chatAvg(CAPA);
-    $('aa-capa-chat').textContent = fmt(cc); $('aa-capa-chat').className = tone(cc);
-    $('aa-capa-mine').textContent = fmt(mine[CAPA]); $('aa-capa-mine').className = tone(mine[CAPA]);
-    $('aa-capa').classList.toggle('on', capa);
+    $('aa-vote-q').textContent = capa ? 'Que nota essa capa?' : 'Que nota essa faixa?';
+    const st = $('aa-vote-st');
+    st.className = 'aa-vote-st ' + (over ? 'over' : open ? 'open' : 'shut');
+    st.textContent = over ? 'A música acabou · últimos votos!' : open ? 'Votação aberta' : !capa && closed[sel] ? 'Votação encerrada' : 'Abre quando a música começar';
+    $('aa-vote-how').hidden = !open;
     $('aa-chat').textContent = fmt(c);
     $('aa-chat').className = tone(c);
-    $('aa-count').textContent = n ? n + (n === 1 ? ' nota' : ' notas') : 'nenhuma nota ainda';
+    $('aa-count').textContent = String(n);
+    const tracks = album.tracks.map((_, i) => i);
+    const rated = tracks.filter((i) => votes[i].size || mine[i] != null).length;
+    const albChat = avg(tracks.map(chatAvg).filter((x) => x != null)), albMe = avg(tracks.map((i) => mine[i]).filter((x) => x != null));
+    $('aa-ctx').textContent = rated ? 'Já avaliaram ' + rated + ' de ' + album.tracks.length + ' faixas' : 'Começando a avaliação';
+    $('aa-ctx2').textContent = albChat != null || albMe != null ? 'Média do álbum até agora · chat ' + fmt(albChat) + ' · ' + (channel() || 'streamer') + ' ' + fmt(albMe) : album.tracks.length + ' faixas pela frente';
+    const me = mine[sel], both = [c, me].filter((x) => x != null);
+    meter($('aa-m-me'), channel() || 'Streamer', me, me == null ? 'ainda sem nota' : 'nota do streamer');
+    meter($('aa-m-chat'), 'Plateia', c, n + (n === 1 ? ' voto' : ' votos'));
+    meter($('aa-m-fin'), 'Final', avg(both), both.length === 2 ? 'média do streamer e do chat' : '');
+    // controles
+    const ctl = [];
+    if (capa) ctl.push(el('span', { class: 'aa-ctl-st', text: 'Votação da capa aberta.' }), btn('✓ Encerrar votação da capa', 'btn btn-live btn-sm', () => select(cur), 'aa-capa-back'));
+    else if (over) ctl.push(el('span', { class: 'aa-ctl-st on', text: '🎵 A música acabou. A votação segue aberta.' }), btn(closeLabel(), 'btn btn-live btn-sm aa-close', closeVoting));
+    else if (open) ctl.push(el('span', { class: 'aa-ctl-st on', text: '● Aberta' }), btn('Encerrar votação', 'btn btn-ghost btn-sm', closeVoting));
+    else if (closed[sel]) ctl.push(el('span', { class: 'aa-ctl-st', text: '✓ Encerrada' }), btn('Reabrir', 'btn btn-ghost btn-sm', () => { closed[sel] = false; setVoting(sel); }));
+    else ctl.push(el('span', { class: 'aa-ctl-st', text: '⏳ Abre quando a música começar' }), btn('Liberar agora', 'btn btn-ghost btn-sm', () => { begun[sel] = true; setVoting(sel); }));
+    $('aa-ctl').replaceChildren(...ctl);
+    $('aa-capa-btn').hidden = capa;
+    $('aa-capa-btn').textContent = votes[CAPA].size || mine[CAPA] != null ? '🖼 Reabrir votação da capa' : '🖼 Votar na capa';
     const mi = $('aa-mine');
-    if (document.activeElement !== mi) mi.value = mine[sel] == null ? '' : fmt(mine[sel]);
-    mi.className = 'aa-mine-in ' + tone(mine[sel]);
-    $('aa-range').value = mine[sel] == null ? 5 : mine[sel];
-    $('aa-range').classList.toggle('unset', mine[sel] == null);
-    $('aa-mine-hint').hidden = mine[sel] != null;
-    // distribuição das notas do chat (0 a 10)
-    const bins = Array(11).fill(0);
-    votes[sel].forEach((x) => { bins[Math.floor(x.v)]++; });
-    const max = Math.max(1, ...bins);
-    $('aa-bars').replaceChildren(...bins.map((b, k) => el('span', { class: 'aa-bar' }, [el('i', { style: 'height:' + Math.round((b / max) * 100) + '%' }), el('small', { text: String(k) })])));
+    if (document.activeElement !== mi) mi.value = me == null ? '' : fmt(me);
+    mi.className = 'aa-mine-in ' + tone(me);
+    $('aa-range').value = me == null ? 5 : me;
+    $('aa-range').classList.toggle('unset', me == null);
     $('aa-prev').disabled = cur === 0;
-    $('aa-next').textContent = cur === album.tracks.length - 1 ? 'Ver o resultado 🏁' : 'Próxima faixa →';
+    $('aa-next').textContent = cur === album.tracks.length - 1 ? 'Ver o resultado 🏁' : 'Próxima →';
   }
+  // lista de faixas do palco, em duas colunas (a capa no fim)
   function renderList() {
-    $('aa-list').replaceChildren(...album.tracks.map((t, i) => {
+    const items = album.tracks.map((t, i) => {
       const c = chatAvg(i);
-      const li = el('li', { class: (i === sel ? 'now' : '') + (i === cur && sel === CAPA ? ' playing' : '') }, [
-        el('span', { class: 'aa-n', text: String(i + 1) }),
-        el('span', { class: 'aa-t' }, [el('strong', { text: t.title }), el('small', { text: mmss(t.dur) + (t.artist && t.artist !== album.artist ? ' · ' + t.artist : '') })]),
-        el('span', { class: 'aa-s ' + tone(c), title: 'Nota do chat', text: fmt(c) }),
-        el('span', { class: 'aa-s mine ' + tone(mine[i]), title: 'Sua nota', text: fmt(mine[i]) })
+      const li = el('li', { class: (i === sel ? 'now' : '') + (i === cur ? ' playing' : '') }, [
+        el('span', { class: 'aa-tl-n', text: String(i + 1).padStart(2, '0') }),
+        el('span', { class: 'aa-tl-t', text: t.title }),
+        el('span', { class: 'aa-tl-s ' + tone(c), text: c == null ? '–' : fmt(c) })
       ]);
       li.addEventListener('click', () => { if (i === cur) return select(i); sel = i; goTo(i); }); // clicar numa faixa sai da capa
       return li;
-    }));
+    });
+    const cc = chatAvg(CAPA), capaLi = el('li', { class: 'capa' + (sel === CAPA ? ' now' : '') }, [el('span', { class: 'aa-tl-n', text: '◎' }), el('span', { class: 'aa-tl-t', text: 'Capa do álbum' }), el('span', { class: 'aa-tl-s ' + tone(cc), text: cc == null ? '–' : fmt(cc) })]);
+    capaLi.addEventListener('click', () => select(CAPA));
+    const box = $('aa-list');
+    box.classList.toggle('many', album.tracks.length > 20);
+    box.classList.toggle('lots', album.tracks.length > 30);
+    box.replaceChildren(...items, capaLi);
+  }
+
+  // ---------- letra sincronizada (LRCLIB: grátis, sem chave, com o tempo de cada verso) ----------
+  const lyr = new Map();
+  let lyrKey = '';
+  async function loadLyrics(i) {
+    if (lyr.has(i)) return renderLyrics();
+    lyr.set(i, null);
+    renderLyrics();
+    const t = album.tracks[i], artist = t.artist || album.artist;
+    const get = (path) => fetch('https://lrclib.net/api/' + path).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    let r = await get('get?' + new URLSearchParams({ artist_name: artist, track_name: t.title, album_name: album.title, duration: String(Math.round(t.dur)) }));
+    if (!r || (!r.syncedLyrics && !r.instrumental)) {
+      // pela busca: nome sem "(feat. …)", "- Remastered" etc., com duração parecida
+      const clean = t.title.replace(/\s*[([][^)\]]*[)\]]/g, '').replace(/\s+-\s+.*$/, '').trim() || t.title;
+      const list = await get('search?' + new URLSearchParams({ track_name: clean, artist_name: album.artist }));
+      if (Array.isArray(list)) r = list.filter((x) => (x.syncedLyrics || x.instrumental) && Math.abs((x.duration || 0) - t.dur) <= 6).sort((a, b) => Math.abs(a.duration - t.dur) - Math.abs(b.duration - t.dur))[0] || r;
+    }
+    const lines = [];
+    String((r && r.syncedLyrics) || '').split('\n').forEach((row) => {
+      const m = row.match(/^\[(\d+):(\d+(?:\.\d+)?)\](.*)$/);
+      if (m) lines.push({ t: (Number(m[1]) * 60 + Number(m[2])) * 1000, text: m[3].trim() });
+    });
+    lyr.set(i, { lines, instrumental: !!(r && r.instrumental) });
+    lyrKey = '';
+    renderLyrics();
+  }
+  // legenda: o verso atual (grande) e o próximo
+  function renderLyrics() {
+    const box = $('aa-lyrics'), L = lyr.get(cur);
+    const real = spMap && spMap[cur] ? spMap[cur].duration : (album.tracks[cur] ? album.tracks[cur].dur * 1000 : 0);
+    const preview = P.dur && real - P.dur > 5000; // tocando só a prévia: o tempo não é o da faixa
+    if (!L || preview || (!L.lines.length && !L.instrumental)) { if (!box.hidden) { box.hidden = true; lyrKey = ''; } return; }
+    box.hidden = false;
+    if (!L.lines.length) { if (lyrKey !== 'inst') { lyrKey = 'inst'; box.replaceChildren(el('p', { class: 'aa-ly cur', text: '♪ Instrumental' })); } return; }
+    const pos = posNow() + 250;
+    let k = -1;
+    for (let j = 0; j < L.lines.length && L.lines[j].t <= pos; j++) k = j;
+    const key = cur + ':' + k;
+    if (key === lyrKey) return;
+    lyrKey = key;
+    const line = (j, cls) => { const x = j >= 0 && L.lines[j]; return el('p', { class: 'aa-ly ' + cls + (x && !x.text ? ' wait' : ''), text: !x ? '' : x.text || '♪ ♪ ♪' }); };
+    box.replaceChildren(k < 0 ? el('p', { class: 'aa-ly cur wait', text: '♪ ♪ ♪' }) : line(k, 'cur'), line(k + 1, 'next'));
   }
 
   // ---------- player do site (o do Spotify toca por trás) ----------
@@ -425,7 +517,7 @@
       el('div', { class: 'aa-pl-now' }, [el('small', { id: 'aa-pl-src', text: 'Tocando pelo Spotify' }), el('strong', { id: 'aa-pl-title' })]),
       el('div', { class: 'aa-pl-time' }, [el('span', { id: 'aa-pl-pos', text: '0:00' }), seek, el('span', { id: 'aa-pl-dur', text: '0:00' })]),
       el('div', { class: 'aa-pl-btns' }, [prev, play, next]),
-      el('label', { class: 'aa-pl-auto' }, [auto, document.createTextNode(' Passar para a próxima faixa quando acabar')])
+      el('label', { class: 'aa-pl-auto' }, [auto, document.createTextNode(' Ao encerrar a votação, tocar a próxima')])
     ]);
     const parts = [pl];
     {
@@ -477,6 +569,7 @@
     document.querySelector('.aa-pl-btn.next').disabled = cur >= album.tracks.length - 1;
     $('aa-pl-title').textContent = album.tracks[cur] ? album.tracks[cur].title : '';
     document.querySelector('.aa-pl').classList.toggle('playing', P.playing && P.moving);
+    renderLyrics();
   }
   // toca a faixa i no player do Spotify (por trás)
   function loadTrack(i, autoplay) {
@@ -530,10 +623,20 @@
     ended = false;
     setP({ pos: ms });
   }
+  // a música acabou: a votação continua aberta até o streamer encerrar
   function trackEnded() {
     if (ended) return;
     ended = true;
-    if (autoNext() && cur < album.tracks.length - 1) goTo(cur + 1);
+    schedule();
+  }
+  const closeLabel = () => (autoNext() && cur < album.tracks.length - 1 ? '✓ Encerrar votação e tocar a próxima' : '✓ Encerrar votação');
+  // o streamer fecha a votação da faixa; se a música já acabou, passa para a próxima (com a opção ligada)
+  function closeVoting() {
+    if (sel === CAPA) return;
+    closed[sel] = true;
+    setVoting(-1);
+    if (sel === cur && ended && autoNext() && cur < album.tracks.length - 1) goTo(cur + 1);
+    renderCurrent();
   }
   function onSpotify(d) {
     if (!d) return;
@@ -577,12 +680,7 @@
   }
   function previewHelp() {
     save(COOKIE_KEY, false); // na próxima avaliação o aviso aparece de novo antes de começar
-    return [
-      el('strong', { text: '⚠ O Spotify está tocando só a prévia.' }),
-      document.createTextNode(navigator.brave ? ' O Shields do Brave está escondendo o seu login do player. Para tocar inteira:' : ' O navegador está escondendo o seu login do player. Para tocar inteira:'),
-      cookieSteps(),
-      el('small', { text: 'Depois de liberar, recarregue esta página. Enquanto isso, o Spotify toca só um trecho de cada faixa.' })
-    ];
+    return [el('strong', { text: '⚠ O Spotify está tocando só a prévia (o navegador escondeu o seu login). ' }), btn('Ver como liberar', 'link-btn', () => askCookies(false))];
   }
 
   function stopPlayer() {
@@ -594,33 +692,45 @@
     $('aa-player').replaceChildren();
   }
 
-  // ---------- resultado ----------
+  // ---------- resultado (também vai para a live: palco com animação de entrada) ----------
   function finish() {
     stopPlayer();
     const rows = album.tracks.map((t, i) => ({ t, i, chat: chatAvg(i), n: votes[i].size, mine: mine[i], spread: spread(i) }));
     const rated = rows.filter((r) => r.chat != null);
     const chat = avg(rated.map((r) => r.chat)), me = avg(rows.filter((r) => r.mine != null).map((r) => r.mine));
+    const final = avg([chat, me].filter((x) => x != null));
     const byChat = rated.slice().sort((a, b) => b.chat - a.chat);
     const both = rows.filter((r) => r.chat != null && r.mine != null).sort((a, b) => Math.abs(b.chat - b.mine) - Math.abs(a.chat - a.mine));
     const divisive = rated.filter((r) => r.n >= 3).sort((a, b) => b.spread - a.spread)[0];
-    const capaChat = chatAvg(CAPA), capaMine = mine[CAPA];
+    const capaChat = chatAvg(CAPA), capaMine = mine[CAPA], who = channel() || 'Streamer';
+    $('f-bg').style.backgroundImage = 'url("' + album.cover + '")';
     $('f-cover').src = album.cover;
+    $('f-cover').alt = 'Capa de ' + album.title;
+    $('f-kicker').textContent = ['Resultado', album.year, album.tracks.length + (album.tracks.length === 1 ? ' faixa' : ' faixas')].filter(Boolean).join(' · ');
+    $('f-artist').textContent = album.artist;
     $('f-title').textContent = album.title;
-    $('f-artist').textContent = album.artist + (album.year ? ' · ' + album.year : '');
-    $('f-scores').replaceChildren(scoreBox('Nota do chat', chat, rated.length ? votesTotal() + ' notas em ' + rated.length + (rated.length === 1 ? ' faixa' : ' faixas') : 'o chat não deu nota'), scoreBox('Sua nota', me, me == null ? 'você não deu nota' : ''));
+    const total = votesTotal();
+    $('f-scores').replaceChildren(
+      resScore('Chat', chat, total ? total + (total === 1 ? ' nota' : ' notas') + ' em ' + rated.length + (rated.length === 1 ? ' faixa' : ' faixas') : 'o chat não deu nota'),
+      resScore(who, me, me == null ? 'sem nota' : 'nota do streamer'),
+      resScore('Nota do álbum', final, chat != null && me != null ? 'média do chat e do streamer' : '', true)
+    );
     const high = [];
-    if (capaChat != null || capaMine != null) high.push(el('div', { class: 'aa-hl aa-hl-capa' }, [el('img', { src: album.coverSmall, alt: '' }), el('div', {}, [el('small', { text: '🖼 A capa' }), el('strong', {}, [el('span', { class: tone(capaChat), text: 'chat ' + fmt(capaChat) }), document.createTextNode(' · '), el('span', { class: tone(capaMine), text: 'você ' + fmt(capaMine) })]), el('span', { text: votes[CAPA].size ? votes[CAPA].size + (votes[CAPA].size === 1 ? ' nota do chat' : ' notas do chat') : 'o chat não deu nota' })])]));
-    if (byChat.length) high.push(card('🏆 Melhor faixa (chat)', byChat[0]));
-    if (byChat.length > 1) high.push(card('👎 Pior faixa (chat)', byChat[byChat.length - 1]));
-    if (both.length && Math.abs(both[0].chat - both[0].mine) >= 1.5) high.push(card('⚔️ Vocês mais discordaram', both[0], 'chat ' + fmt(both[0].chat) + ' × você ' + fmt(both[0].mine)));
-    if (divisive && divisive.spread >= 2) high.push(card('🤔 A mais polêmica', divisive, 'notas de ' + fmt(Math.min(...[...votes[divisive.i].values()].map((x) => x.v))) + ' a ' + fmt(Math.max(...[...votes[divisive.i].values()].map((x) => x.v)))));
+    const vs = (i) => [...votes[i].values()].map((x) => x.v);
+    if (byChat.length) high.push(card('🏆', 'Melhor faixa', byChat[0].t.title, 'chat ' + fmt(byChat[0].chat), tone(byChat[0].chat)));
+    if (byChat.length > 1) { const w = byChat[byChat.length - 1]; high.push(card('👎', 'Pior faixa', w.t.title, 'chat ' + fmt(w.chat), tone(w.chat))); }
+    if (both.length && Math.abs(both[0].chat - both[0].mine) >= 1.5) high.push(card('⚔️', 'Mais discordaram', both[0].t.title, 'chat ' + fmt(both[0].chat) + ' × ' + who + ' ' + fmt(both[0].mine)));
+    if (divisive && divisive.spread >= 2) high.push(card('🤔', 'A mais polêmica', divisive.t.title, 'notas de ' + fmt(Math.min(...vs(divisive.i))) + ' a ' + fmt(Math.max(...vs(divisive.i)))));
+    if (capaChat != null || capaMine != null) high.push(card('🖼', 'A capa', capaChat != null ? 'chat ' + fmt(capaChat) : who + ' ' + fmt(capaMine), (capaChat != null && capaMine != null ? who + ' ' + fmt(capaMine) + ' · ' : '') + (votes[CAPA].size ? votes[CAPA].size + (votes[CAPA].size === 1 ? ' nota do chat' : ' notas do chat') : 'o chat não deu nota'), tone(capaChat != null ? capaChat : capaMine)));
+    high.forEach((c, k) => c.style.setProperty('--d', (0.55 + k * 0.12) + 's'));
     $('f-high').replaceChildren(...high);
     const order = byChat.concat(rows.filter((r) => r.chat == null));
-    $('f-list').replaceChildren(...order.map((r, k) => el('li', {}, [
-      el('span', { class: 'aa-n', text: r.chat == null ? '–' : k + 1 + 'º' }),
-      el('span', { class: 'aa-t' }, [el('strong', { text: r.t.title }), el('small', { text: 'faixa ' + (r.i + 1) + ' · ' + (r.n ? r.n + (r.n === 1 ? ' nota' : ' notas') : 'sem nota do chat') })]),
-      el('span', { class: 'aa-s ' + tone(r.chat), title: 'Nota do chat', text: fmt(r.chat) }),
-      el('span', { class: 'aa-s mine ' + tone(r.mine), title: 'Sua nota', text: fmt(r.mine) })
+    $('f-list').classList.toggle('many', order.length > 24);
+    $('f-list').replaceChildren(...order.map((r, k) => el('li', { class: k === 0 && r.chat != null ? 'top' : '' }, [
+      el('span', { class: 'aa-res-n', text: r.chat == null ? '–' : ordinal(k + 1) }),
+      el('span', { class: 'aa-res-t', text: r.t.title }),
+      el('span', { class: 'aa-res-s ' + tone(r.chat), title: 'Nota do chat', text: fmt(r.chat) }),
+      el('span', { class: 'aa-res-s me ' + tone(r.mine), title: 'Nota do streamer', text: fmt(r.mine) })
     ])));
     // entra no ranking do canal (o mesmo álbum avaliado de novo substitui o anterior)
     const rank = loadRank().filter((h) => h.id !== album.id);
@@ -629,14 +739,43 @@
     renderFinalRank();
     Kit.sfx('revela');
     view('final');
+    revealResult();
+  }
+  // nota grande do resultado: sobe do zero até a nota, e a barra enche junto
+  function resScore(label, v, sub, fin) {
+    return el('div', { class: 'aa-res-score' + (fin ? ' fin' : '') }, [
+      el('p', { class: 'aa-kicker', text: label }),
+      el('b', { class: tone(v), 'data-v': v == null ? '' : String(v), text: fmt(v) }),
+      el('i', {}, [el('u', { 'data-w': v == null ? '0' : String(v * 10) })]),
+      el('small', { text: sub || '' })
+    ]);
+  }
+  const card = (icon, label, title, sub, cls) => el('div', { class: 'aa-res-card' }, [
+    el('p', { class: 'aa-res-card-l' }, [el('span', { 'aria-hidden': 'true', text: icon + ' ' }), document.createTextNode(label)]),
+    el('strong', { text: title }),
+    el('small', { class: cls || '', text: sub })
+  ]);
+  function revealResult() {
+    const box = $('aa-res'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    box.classList.remove('go');
+    void box.offsetWidth; // recomeça as animações
+    box.classList.add('go');
+    box.querySelectorAll('.aa-res-score').forEach((sc, k) => {
+      const b = sc.querySelector('b'), u = sc.querySelector('u'), v = b.dataset.v === '' ? null : Number(b.dataset.v), delay = 350 + k * 220;
+      u.style.width = '0%';
+      setTimeout(() => { u.style.width = u.dataset.w + '%'; }, calm ? 0 : delay);
+      if (v == null || calm) { b.textContent = fmt(v); return; }
+      b.textContent = fmt(0);
+      const t0 = performance.now() + delay, dur = 1100;
+      const step = (now) => { const p = Math.min(1, Math.max(0, (now - t0) / dur)); b.textContent = fmt(v * (1 - (1 - p) ** 3)); if (p < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    });
   }
   function spread(i) {
     const v = [...votes[i].values()].map((x) => x.v), m = avg(v);
     return v.length ? Math.sqrt(avg(v.map((x) => (x - m) ** 2))) : 0;
   }
   const votesTotal = () => votes.slice(0, album.tracks.length).reduce((s, m) => s + m.size, 0);
-  const scoreBox = (label, v, sub) => el('div', { class: 'aa-score big' }, [el('small', { text: label }), el('b', { class: tone(v), text: fmt(v) }), el('span', { text: sub || '' })]);
-  const card = (label, r, sub) => el('div', { class: 'aa-hl' }, [el('small', { text: label }), el('strong', { text: r.t.title }), el('span', { text: sub || 'nota do chat ' + fmt(r.chat) })]);
 
   // ---------- ranking de álbuns de cada canal ----------
   const channel = () => String((window.Live && Live.saved().channel) || '').toLowerCase();
@@ -692,26 +831,33 @@
     rankToggle($('aa-rank-by'), renderHist);
     $('aa-hist').replaceChildren(...list.map((h, k) => rankRow(h, k, rankBy(), { open: true, remove: true })));
   }
-  // no resultado: em que lugar o álbum entrou e o ranking (os 10 primeiros, mais ele se ficou abaixo)
+  // no resultado: em que lugar o álbum entrou no ranking da live (os 8 primeiros, mais ele se ficou abaixo)
   function renderFinalRank() {
-    const by = rankBy(), all = loadRank(), list = sortRank(all, by);
-    const place = (b) => sortRank(all, b).findIndex((h) => h.id === album.id) + 1;
-    const me = all.find((h) => h.id === album.id), n = all.length;
-    const pos = $('f-rank-pos');
-    if (n < 2) pos.replaceChildren(el('strong', { text: '🏅 Primeiro álbum do ranking' + (channel() ? ' de ' + channel() : '') + '!' }), document.createTextNode(' Os próximos que vocês avaliarem entram nessa lista.'));
+    const by = rankBy(), other = by === 'chat' ? 'me' : 'chat', all = loadRank(), list = sortRank(all, by), n = all.length;
+    const me = all.find((h) => h.id === album.id);
+    const placeBy = (b) => sortRank(all, b).findIndex((h) => h.id === album.id) + 1;
+    $('f-rank-t').textContent = channel() ? 'Ranking da live · ' + channel() : 'Ranking de álbuns';
+    const pos = $('f-rank-pos'), byName = by === 'chat' ? 'pela nota do chat' : 'pela nota do streamer';
+    if (n < 2) pos.replaceChildren(el('b', { class: 'aa-place-n top' }, [document.createTextNode('1'), el('sup', { text: 'º' })]), el('div', {}, [el('strong', { text: 'Primeiro álbum do ranking!' }), el('span', { text: 'os próximos que vocês avaliarem entram aqui' })]));
+    else if (me[by] == null) pos.replaceChildren(el('b', { class: 'aa-place-n', text: '–' }), el('div', {}, [el('strong', { text: by === 'chat' ? 'O chat não deu nota' : 'Sem nota do streamer' }), el('span', { text: 'fica no fim do ranking ' + byName })]));
     else {
-      const parts = [];
-      if (me.chat != null) parts.push(el('span', {}, [document.createTextNode('No ranking do chat entrou em '), el('strong', { text: ordinal(place('chat')) + ' lugar' }), document.createTextNode(' de ' + n + ' álbuns.')]));
-      else parts.push(el('span', { text: 'O chat não deu nota, então no ranking do chat ele fica no fim.' }));
-      if (me.me != null) parts.push(el('span', {}, [document.createTextNode(' No seu, em '), el('strong', { text: ordinal(place('me')) }), document.createTextNode('.')]));
-      pos.replaceChildren(el('span', { class: 'aa-medal', text: place(by) === 1 && me[by] != null ? '🏆 ' : '🏅 ' }), ...parts);
+      const p = placeBy(by);
+      pos.replaceChildren(el('b', { class: 'aa-place-n' + (p === 1 ? ' top' : '') }, [document.createTextNode(String(p)), el('sup', { text: 'º' })]), el('div', {}, [
+        el('strong', { text: p === 1 ? '🏆 Novo topo do ranking!' : 'lugar no ranking' }),
+        el('span', { text: 'de ' + n + ' álbuns ' + byName + (me[other] != null ? ' · ' + (by === 'chat' ? 'pelo streamer: ' : 'pelo chat: ') + ordinal(placeBy(other)) : '') })
+      ]));
     }
-    $('f-rank-t').textContent = rankName();
     rankToggle($('f-rank-by'), renderFinalRank);
-    const k = list.findIndex((h) => h.id === album.id);
-    const top = list.slice(0, 10).map((h, i) => rankRow(h, i, by, { now: album.id }));
-    if (k >= 10) top.push(el('li', { class: 'aa-rank-gap', 'aria-hidden': 'true', text: '…' }), rankRow(list[k], k, by, { now: album.id }));
-    $('f-rank-list').replaceChildren(...top);
+    const k = list.findIndex((h) => h.id === album.id), MAX = 8;
+    const row = (h, i) => el('li', { class: h.id === album.id ? 'now' : '' }, [
+      el('span', { class: 'aa-res-n', text: h[by] == null ? '–' : ordinal(i + 1) }),
+      el('img', { src: h.cover, alt: '', loading: 'lazy' }),
+      el('span', { class: 'aa-res-a' }, [el('strong', { text: h.title }), el('small', { text: h.artist + (h.year ? ' · ' + h.year : '') })]),
+      el('span', { class: 'aa-res-s ' + tone(h[by]), text: fmt(h[by]) })
+    ]);
+    const items = list.slice(0, MAX).map(row);
+    if (k >= MAX) items.push(el('li', { class: 'gap', 'aria-hidden': 'true', text: '…' }), row(list[k], k));
+    $('f-rank-list').replaceChildren(...items);
   }
 
   // chat de teste: notas em volta da "qualidade" de cada faixa
@@ -731,7 +877,6 @@
     $('aa-cookies-how').addEventListener('click', () => askCookies(false));
     $('aa-range').addEventListener('input', () => { mine[sel] = Number($('aa-range').value); renderCurrent(); renderList(); });
     $('aa-capa-btn').addEventListener('click', () => select(CAPA));
-    $('aa-capa-back').addEventListener('click', () => select(cur));
     // nota exata: digita no número grande (8,7 / 9.25 / 10); vazio = sem nota
     $('aa-mine').addEventListener('input', () => {
       const raw = $('aa-mine').value.trim(), v = raw ? parseNota(raw) : null;
@@ -741,7 +886,6 @@
       $('aa-mine').className = 'aa-mine-in ' + tone(v);
       $('aa-range').value = v == null ? 5 : v;
       $('aa-range').classList.toggle('unset', v == null);
-      $('aa-mine-hint').hidden = v != null;
       renderList();
       renderCurrent();
     });
@@ -755,7 +899,7 @@
     liveBar($('livebar'), onChat, () => { if (!$('setup').hidden) renderHist(); }, { semAtraso: true });
     Live.simulator(simMsg);
     renderHist();
-    window.__aa = { state: () => ({ album, cur, sel, open: votingOpen(), begun, votes, mine, switches, P, spMap, spFallback, ctrl: spCtrl }), chat: onChat, open: openAlbum, follow: onSpotify, parse: parseNota };
+    window.__aa = { state: () => ({ album, cur, sel, open: votingOpen(), ended, closed, begun, votes, mine, switches, P, spMap, spFallback, ctrl: spCtrl }), chat: onChat, open: openAlbum, follow: onSpotify, parse: parseNota };
   }
   init();
 })();
