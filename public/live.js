@@ -28,7 +28,8 @@
     try {
       const r = await fetch('https://web.kick.com/api/v1/realtime/connection', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ client: { id: 'conteudinho', type: 'web' }, capabilities: { accepted_providers: [{ provider: 'pusher' }] } })
+        body: JSON.stringify({ client: { id: 'conteudinho', type: 'web' }, capabilities: { accepted_providers: [{ provider: 'pusher' }] } }),
+        signal: AbortSignal.timeout(8000)
       });
       if (r.ok) {
         const b = await r.json();
@@ -39,28 +40,58 @@
     } catch { /* a Kick pode não deixar o navegador pedir: tenta pelo servidor */ }
     // 2) pelo nosso servidor
     try {
-      const r = await fetch('/api/kick/connection');
+      const r = await fetch('/api/kick/connection', { signal: AbortSignal.timeout(8000) });
       if (r.ok) { const c = pickCreds(await r.json()); if (c) return c; }
     } catch { /* usa a chave fixa */ }
     return KICK_FALLBACK;
   }
 
   function connectKick(channel, onMsg, onStatus) {
-    let ws = null, stopped = false, retry = 0, chatroomId = null, lastError = '';
+    let ws = null, stopped = false, retry = 0, chatroomId = null, lastError = '', lastIn = 0, pingAt = 0, again = null;
+    const fatal = (msg) => Object.assign(new Error(msg), { fatal: true }); // não adianta tentar de novo
     async function resolveRoom() {
       if (/^\d+$/.test(channel)) return Number(channel); // id do chat digitado direto
-      const r = await fetch('https://kick.com/api/v2/channels/' + encodeURIComponent(channel), { headers: { Accept: 'application/json' } });
-      if (r.status === 404) throw new Error('Não achei o canal "' + channel + '" na Kick.');
+      const r = await fetch('https://kick.com/api/v2/channels/' + encodeURIComponent(channel), { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
+      if (r.status === 404) throw fatal('Não achei o canal "' + channel + '" na Kick.');
       if (!r.ok) throw new Error('A Kick não respondeu (erro ' + r.status + '). Tente de novo.');
       const j = await r.json();
-      if (!j.chatroom || !j.chatroom.id) throw new Error('Não achei o chat desse canal.');
+      if (!j.chatroom || !j.chatroom.id) throw fatal('Não achei o chat desse canal.');
       return j.chatroom.id;
     }
+    // a Kick falhou de passagem (fora do ar, limite de pedidos): tenta de novo algumas vezes antes de desistir
+    async function findRoom() {
+      for (let k = 0; ; k++) {
+        try { return await resolveRoom(); } catch (e) {
+          if (e.fatal || k >= 4 || stopped) throw e;
+          onStatus('reconnecting', 'A Kick não respondeu. Tentando de novo…');
+          await new Promise((r) => setTimeout(r, 2000 * 2 ** k));
+        }
+      }
+    }
+    // reconecta já: a conexão caiu, travou calada ou a internet voltou
+    function reconnect(delay) {
+      if (stopped || again) return;
+      const old = ws; ws = null;
+      if (old) { old.onclose = old.onmessage = null; try { old.close(); } catch { /* já fechou */ } }
+      again = setTimeout(() => { again = null; if (!stopped) open(); }, delay);
+    }
+    // conexão "zumbi" (caiu sem avisar, comum quando a rede oscila): sem nada chegando por 60 s, pergunta
+    // se a Kick ainda está lá; sem resposta em 20 s, derruba e conecta de novo
+    const watchdog = setInterval(() => {
+      if (stopped || !ws || ws.readyState !== 1) return;
+      const now = Date.now();
+      if (pingAt && now - pingAt > 20000) { lastError = 'a conexão parou de responder'; onStatus('reconnecting', ''); reconnect(500); return; }
+      if (!pingAt && now - lastIn > 60000) { pingAt = now; try { ws.send(JSON.stringify({ event: 'pusher:ping', data: {} })); } catch { /* vai cair no próximo giro */ } }
+    }, 5000);
+    const online = () => { if (!stopped && chatroomId && (!ws || ws.readyState > 1)) { clearTimeout(again); again = null; reconnect(0); } }; // ainda achando o canal: o próprio começo conecta
+    addEventListener('online', online);
     async function open() {
       const creds = await kickCreds(); // a cada (re)conexão: a chave pode ter mudado
       if (stopped) return;
       ws = new WebSocket(kickWsUrl(creds));
+      lastIn = Date.now(); pingAt = 0;
       ws.onmessage = (m) => {
+        lastIn = Date.now(); pingAt = 0; // qualquer coisa chegando prova que está viva
         let d; try { d = JSON.parse(m.data); } catch { return; }
         if (d.event === 'pusher:connection_established') {
           ws.send(JSON.stringify({ event: 'pusher:subscribe', data: { auth: '', channel: 'chatrooms.' + chatroomId + '.v2' } }));
@@ -83,13 +114,18 @@
         retry++;
         // depois de algumas tentativas, mostra o motivo que a Kick deu
         onStatus('reconnecting', retry >= 3 && lastError ? 'Reconectando ao chat… (a Kick recusou: ' + lastError + ')' : '');
-        setTimeout(() => { if (!stopped) open(); }, Math.min(15000, 1000 * 2 ** retry));
+        reconnect(Math.min(15000, 1000 * 2 ** retry));
       };
     }
-    resolveRoom()
+    findRoom()
       .then((id) => { chatroomId = id; if (!stopped) open(); })
       .catch((e) => { if (!stopped) onStatus('error', e.message || 'Não deu para falar com a Kick.'); });
-    return { stop() { stopped = true; if (ws) ws.close(); } };
+    return {
+      stop() {
+        stopped = true; clearInterval(watchdog); clearTimeout(again); removeEventListener('online', online);
+        if (ws) ws.close();
+      }
+    };
   }
 
   // Canal "teste": um chat de mentira, para experimentar sem live. Cada jogo pode trocar

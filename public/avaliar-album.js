@@ -220,6 +220,50 @@
     } catch { if (my === spSeq) info.textContent = 'Link do Spotify: ' + id; }
   }
 
+  // ---------- avaliação em andamento salva no navegador ----------
+  // Se a página recarregar no meio da live (o OBS reiniciou a fonte, o navegador travou, F5 sem
+  // querer), os votos não se perdem: na volta aparece "Continuar de onde parou".
+  const SESS_KEY = 'conteudinho:aa-sessao';
+  let sessDirty = false, restoring = null;
+  function saveSess() {
+    if (!album || $('play').hidden) return;
+    const base = { v: 1, at: Date.now(), albumId: album.id, title: album.title, artist: album.artist, cover: album.coverSmall || album.cover, n: album.tracks.length, spotifyId, cur, mine, begun, closed };
+    const pack = (names) => votes.map((m) => Array.from(m, ([u, x]) => (names ? [u, x.v, x.name] : [u, x.v])));
+    try { localStorage.setItem(SESS_KEY, JSON.stringify({ ...base, votes: pack(true) })); } catch {
+      try { localStorage.setItem(SESS_KEY, JSON.stringify({ ...base, votes: pack(false) })); } catch { /* sem espaço no navegador */ }
+    }
+    sessDirty = false;
+  }
+  function loadSess() {
+    const s = load(SESS_KEY, null);
+    return s && s.v === 1 && s.albumId && Array.isArray(s.votes) && Date.now() - s.at < 24 * 3600_000 ? s : null;
+  }
+  function clearSess() { try { localStorage.removeItem(SESS_KEY); } catch { /* sem armazenamento */ } }
+  function renderResume() {
+    const s = loadSess(), box = $('aa-resume');
+    if (!s) { box.hidden = true; box.replaceChildren(); return; }
+    const nv = s.votes.reduce((a, l) => a + l.length, 0);
+    box.replaceChildren(
+      el('img', { src: s.cover || '', alt: '' }),
+      el('div', { class: 'aa-resume-t' }, [
+        el('strong', { text: 'Avaliação em andamento: ' + s.title }),
+        el('span', { text: s.artist + ' · faixa ' + (Math.max(0, s.cur) + 1) + ' de ' + s.n + ' · ' + nv + (nv === 1 ? ' voto' : ' votos') + ' do chat guardados' })
+      ]),
+      btn('Continuar de onde parou', 'btn btn-live btn-sm', resume),
+      btn('Descartar', 'btn btn-ghost btn-sm', () => { if (confirm('Descartar os votos dessa avaliação? Não dá para desfazer.')) { clearSess(); renderResume(); } })
+    );
+    box.hidden = false;
+  }
+  async function resume() {
+    const s = loadSess();
+    if (!s) return renderResume();
+    await openAlbum(s.albumId);
+    if (!album || album.id !== s.albumId) return;
+    restoring = s;
+    if (s.spotifyId) { spotifyId = s.spotifyId; $('aa-sp-link').value = 'https://open.spotify.com/album/' + s.spotifyId; }
+    begin();
+  }
+
   // ---------- avaliação ----------
   // antes de começar: o aviso dos cookies (o Spotify só revela que é prévia depois de tocar, então avisa antes)
   function start() {
@@ -259,6 +303,17 @@
     begun = album.tracks.map(() => false);
     closed = album.tracks.map(() => false);
     switches = [];
+    // continuando uma avaliação salva: volta os votos, as notas do streamer e a faixa onde parou
+    let startAt = 0;
+    const s = restoring;
+    restoring = null;
+    if (s && s.albumId === album.id && s.n === album.tracks.length) {
+      votes = votes.map((m, i) => new Map((s.votes[i] || []).map(([u, v, name]) => [u, { name: name || '', v }])));
+      mine = mine.map((x, i) => (s.mine && s.mine[i] != null ? s.mine[i] : null));
+      begun = begun.map((x, i) => !!(s.begun && s.begun[i]));
+      closed = closed.map((x, i) => !!(s.closed && s.closed[i]));
+      startAt = Math.min(Math.max(0, s.cur | 0), album.tracks.length - 1);
+    }
     cur = -1; sel = -1; lastCtl = '';
     $('aa-cover').src = album.cover;
     $('aa-cover').alt = 'Capa de ' + album.title;
@@ -270,7 +325,8 @@
     lyrKey = '';
     view('play');
     setupPlayer();
-    goTo(0, false, true); // começa pausado: o streamer escolhe quando dar o play
+    goTo(startAt, false, true); // começa pausado: o streamer escolhe quando dar o play
+    saveSess();
   }
   // auto: o próprio Spotify já trocou de faixa (e está tocando); paused: carrega sem tocar
   function goTo(i, auto, paused) {
@@ -312,7 +368,8 @@
     return -1;
   }
   function parseNota(text) {
-    const m = String(text || '').trim().toLowerCase().match(/^(?:nota\s*:?\s*)?(\d{1,2}(?:[.,]\d{1,2})?)(?:\s*\/\s*10)?$/);
+    // "9 [emote:123:KEKW]" também é voto: os emotes da Kick saem antes de ler a nota
+    const m = String(text || '').replace(/\[emote:\d+:[^\]]*\]/g, ' ').trim().toLowerCase().match(/^(?:nota\s*:?\s*)?(\d{1,2}(?:[.,]\d{1,2})?)(?:\s*\/\s*10)?$/);
     if (!m) return null;
     const v = Number(m[1].replace(',', '.'));
     return v >= 0 && v <= 10 ? Math.round(v * 10) / 10 : null;
@@ -321,7 +378,7 @@
     if ($('play').hidden || !msg.user) return;
     const v = parseNota(msg.text);
     const idx = v == null ? -1 : trackAt(Date.now() - Kit.delayMs());
-    if (idx >= 0) votes[idx].set(msg.user, { name: msg.name, v });
+    if (idx >= 0) { votes[idx].set(msg.user, { name: msg.name, v }); voteVer[idx] = (voteVer[idx] || 0) + 1; sessDirty = true; }
     feed.push({ name: msg.name, text: msg.text, vote: v != null, counted: idx >= 0, k: ++feedSeq });
     if (feed.length > 40) feed.splice(0, feed.length - 40);
     schedule();
@@ -356,7 +413,20 @@
     pending = true;
     requestAnimationFrame(() => { pending = false; renderCurrent(); renderList(); if (feedShown !== feedSeq) renderFeed(); });
   }
-  const chatAvg = (i) => avg([...votes[i].values()].map((x) => x.v));
+  // média do chat de cada item, guardada até chegar voto novo naquele item: com chat lotado, a tela
+  // é redesenhada a cada quadro e refazer a conta de todas as faixas toda vez engasgava
+  const voteVer = [], avgCache = [];
+  function chatAvg(i) {
+    const m = votes[i];
+    if (!m) return null;
+    const key = (voteVer[i] || 0) + ':' + m.size, c = avgCache[i];
+    if (c && c.m === m && c.key === key) return c.val;
+    let s = 0;
+    for (const x of m.values()) s += x.v;
+    const val = m.size ? s / m.size : null;
+    avgCache[i] = { m, key, val };
+    return val;
+  }
   // nota conjunta: média do chat com a do streamer (se só uma existe, vale ela)
   const joint = (i) => avg([chatAvg(i), mine[i]].filter((x) => x != null));
 
@@ -373,6 +443,7 @@
   }
   let lastCtl = '';
   function renderCurrent() {
+    sessDirty = true; // qualquer mudança no palco passa por aqui: a sessão salva vai junto
     const capa = sel === CAPA, t = album.tracks[sel], n = votes[sel].size, c = chatAvg(sel), open = votingOpen();
     const over = !capa && ended && sel === cur && open; // a música acabou e a votação continua
     // palco: o que está em votação
@@ -1156,6 +1227,7 @@
   }
   function finish() {
     setZoom(false, true);
+    clearSess(); // terminou: o resultado vai para o ranking, não tem mais o que continuar
     stopPlayer();
     const rows = album.tracks.map((t, i) => ({ t, i, chat: chatAvg(i), n: votes[i].size, mine: mine[i], j: joint(i), spread: spread(i) }));
     const rated = rows.filter((r) => r.chat != null);
@@ -1352,7 +1424,7 @@
   function init() {
     $('aa-search').addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(searchTimer); search($('aa-q').value); });
     $('aa-q').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => search($('aa-q').value), 450); });
-    $('aa-back').addEventListener('click', () => { clearTheme(); renderHist(); view('setup'); });
+    $('aa-back').addEventListener('click', () => { clearTheme(); renderHist(); renderResume(); view('setup'); });
     $('aa-sp-link').addEventListener('input', checkSpotify);
     $('aa-start').addEventListener('click', start);
     $('aa-cookies-how').addEventListener('click', () => askCookies(false));
@@ -1385,6 +1457,12 @@
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('aa-screen').classList.contains('zoom')) setZoom(false); });
     $('f-new').addEventListener('click', () => { clearTheme(); renderHist(); view('setup'); $('aa-q').focus(); });
     window.addEventListener('beforeunload', (e) => { if (!$('play').hidden && votes.some((m) => m.size)) { e.preventDefault(); e.returnValue = ''; } });
+    // salva a avaliação a cada 4 s (quando mudou algo), num momento folgado do navegador, e na hora de sair
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 0));
+    setInterval(() => { if (sessDirty) idle(saveSess, { timeout: 1500 }); }, 4000);
+    window.addEventListener('pagehide', saveSess);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) saveSess(); });
+    renderResume();
     liveBar($('livebar'), onChat, () => { if (!$('setup').hidden) renderHist(); }, { semAtraso: true });
     Live.simulator(simMsg);
     renderHist();
