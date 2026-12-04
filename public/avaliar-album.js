@@ -641,11 +641,15 @@
       falhou = true;
       return null;
     };
-    let r = await get('get?' + new URLSearchParams({ artist_name: artist, track_name: t.title, album_name: a.title, duration: String(Math.round(t.dur)) }));
+    // playlist: o nome dela não é o álbum da faixa (com ele o LRCLIB não acha nada), então vai sem álbum
+    const q = { artist_name: artist, track_name: t.title, duration: String(Math.round(t.dur)) };
+    if (a.kind !== 'playlist') q.album_name = a.title;
+    let r = await get('get?' + new URLSearchParams(q));
     if (!r || (!r.syncedLyrics && !r.instrumental)) {
-      // pela busca: nome sem "(feat. …)", "- Remastered" etc., com duração parecida
+      // pela busca: nome sem "(feat. …)", "- Remastered" etc., com duração parecida; pelo artista da faixa
+      // (numa playlist o "artista do álbum" é "Playlist de fulano")
       const clean = t.title.replace(/\s*[([][^)\]]*[)\]]/g, '').replace(/\s+-\s+.*$/, '').trim() || t.title;
-      const list = await get('search?' + new URLSearchParams({ track_name: clean, artist_name: a.artist }));
+      const list = await get('search?' + new URLSearchParams({ track_name: clean, artist_name: artist }));
       if (Array.isArray(list)) r = list.filter((x) => (x.syncedLyrics || x.instrumental) && Math.abs((x.duration || 0) - t.dur) <= 6).sort((x, y) => Math.abs(x.duration - t.dur) - Math.abs(y.duration - t.dur))[0] || r;
     }
     if (album !== a) return; // trocou de álbum no meio
@@ -1516,6 +1520,13 @@
     $('aa-prev').addEventListener('click', () => goTo(cur - 1, false, true));
     $('aa-next').addEventListener('click', () => (cur === album.tracks.length - 1 ? finish() : goTo(cur + 1, false, true)));
     $('aa-end').addEventListener('click', finish);
+    $('aa-home').addEventListener('click', () => {
+      if (!confirm('Voltar à tela inicial? Os votos ficam salvos: dá para continuar de onde parou.')) return;
+      saveSess(); // antes de sair do palco (depois dele a sessão não salva mais)
+      setZoom(false, true);
+      stopPlayer();
+      clearTheme(); renderHist(); renderResume(); view('setup');
+    });
     // capa ampliada: o botão no canto da capa (aparece com o mouse em cima); clicar na capa ou Esc volta
     $('aa-zoom').addEventListener('click', (e) => { e.stopPropagation(); setZoom(!$('aa-screen').classList.contains('zoom')); });
     $('aa-cover').addEventListener('click', () => { if ($('aa-screen').classList.contains('zoom')) setZoom(false); });
