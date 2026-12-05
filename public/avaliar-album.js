@@ -33,7 +33,8 @@
   }
   const TIPO = { album: 'Álbum', ep: 'EP', single: 'Single', compile: 'Coletânea' };
   const fmt = (v) => (v == null ? '–' : (Math.round(v * 10) / 10).toFixed(1).replace('.', ','));
-  const tone = (v) => (v == null ? '' : v >= 8 ? 's-hi' : v >= 6 ? 's-mid' : 's-lo');
+  // cor da nota pelo número que aparece (3,96 aparece 4,0 e pinta como 4,0): ciano, verde, amarelo, laranja, vermelho, preto
+  const tone = (v) => { if (v == null) return ''; const r = Math.round(v * 10) / 10; return r > 9 ? 's-top' : r >= 8 ? 's-hi' : r >= 6 ? 's-mid' : r >= 4 ? 's-lo' : r > 1 ? 's-red' : 's-zero'; };
   const mmss = (s) => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
   const avg = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
 
@@ -102,15 +103,17 @@
     v['aa-glow'] = hsla(ah, aS, aL, light ? 0.22 : 0.28);
     v['aa-acc'] = acc ? hsla(ah, aS, Math.min(Math.max(al, 0.62), 0.74)) : hsla(h, Math.min(s0, 0.25), 0.86); // destaque do palco (fundo sempre escuro)
     v['aa-glow2'] = hsla(h, Math.max(s0, 0.3), light ? 0.75 : 0.35, light ? 0.35 : 0.3);
+    v['aa-top'] = light ? '#007f93' : '#2ee0f7';
     v['aa-good'] = light ? '#1f7a12' : '#5ee35e';
     v['aa-mid'] = light ? '#946600' : '#ffc83d';
-    v['aa-bad'] = light ? '#c0341d' : '#ff6b4a';
+    v['aa-bad'] = light ? '#b85500' : '#ff8a3d';
+    v['aa-red'] = light ? '#c8102e' : '#ff2e2e';
     const root = document.documentElement;
     Object.entries(v).forEach(([k, val]) => root.style.setProperty('--' + k, val));
     root.style.colorScheme = light ? 'light' : 'dark';
     root.classList.add('aa-themed');
   }
-  const THEME_VARS = ['bg', 'surface', 'surface-2', 'line', 'ink', 'muted', 'live', 'live-ink', 'aa-glow', 'aa-glow2', 'aa-acc', 'aa-good', 'aa-mid', 'aa-bad'];
+  const THEME_VARS = ['bg', 'surface', 'surface-2', 'line', 'ink', 'muted', 'live', 'live-ink', 'aa-glow', 'aa-glow2', 'aa-acc', 'aa-top', 'aa-good', 'aa-mid', 'aa-bad', 'aa-red'];
   function clearTheme() {
     themeSeq++;
     const root = document.documentElement;
@@ -871,8 +874,8 @@
       el('div', { class: 'aa-pl-opts' }, [
         el('label', { class: 'aa-pl-auto' }, [auto, document.createTextNode(' Ao encerrar a votação, tocar a próxima')]),
         el('label', { class: 'aa-pl-auto', id: 'aa-tr-opt', hidden: !trServer }, [trBox, document.createTextNode(' Legenda traduzida'), el('em', { class: 'aa-tr-st', id: 'aa-tr-st' })]),
-        el('span', { class: 'aa-pl-auto aa-clip-opt' }, [el('label', {}, [clipBox, document.createTextNode(' Clipe do YouTube')]), el('em', { class: 'aa-tr-st aa-clip-st', id: 'aa-clip-st' }), btn('trocar', 'link-btn aa-clip-edit', openClipDlg)]),
-        el('span', { class: 'aa-pl-auto aa-clip-opt' }, [el('label', {}, [somBox, document.createTextNode(' Som do clipe')]), vol])
+        el('span', { class: 'aa-pl-auto aa-clip-opt', hidden: !clipLiberado }, [el('label', {}, [clipBox, document.createTextNode(' Clipe do YouTube')]), el('em', { class: 'aa-tr-st aa-clip-st', id: 'aa-clip-st' }), btn('trocar', 'link-btn aa-clip-edit', openClipDlg)]),
+        el('span', { class: 'aa-pl-auto aa-clip-opt', hidden: !clipLiberado }, [el('label', {}, [somBox, document.createTextNode(' Som do clipe')]), vol])
       ])
     ]);
     const parts = [pl];
@@ -1081,7 +1084,8 @@
   // colar outro link ou desligar o clipe da faixa (fica guardado neste navegador).
   // A versão do clipe pode ser diferente da do álbum, então ele acompanha o tempo da música de perto, sem exigir precisão.
   const CLIP_KEY = 'conteudinho:aa-clipes';
-  const clipOn = () => setting('aa-clipe', true);
+  let clipLiberado = false; // o servidor diz se o clipe está ligado (/api/clipe/status); desligado, a opção some
+  const clipOn = () => clipLiberado && setting('aa-clipe', true);
   const clips = new Map(); // faixa -> { st: 'busca' | 'ok' | 'none' | 'off' | 'erro', id, title, src: 'auto' | 'link', bad }
   let clipAlbum = null;
   let yt = null, ytReady = false, ytVid = '', ytState = -1, ytLoad = null, ytSeek = 0, clipRO = null;
@@ -1485,6 +1489,14 @@
   }
 
   function init() {
+    fetch('/api/clipe/status').then((r) => r.json()).then((j) => {
+      clipLiberado = !!(j && j.on);
+      document.querySelectorAll('.aa-clip-opt').forEach((x) => { x.hidden = !clipLiberado; });
+      const b = $('aa-clipe'), s = $('aa-clip-som');
+      if (b) b.checked = clipOn();
+      if (s) s.disabled = !clipOn();
+      if (clipLiberado && album && !$('play').hidden) { loadClip(cur); loadClip(cur + 1); renderClipStatus(); }
+    }).catch(() => { /* sem resposta: o clipe fica desligado */ });
     $('aa-search').addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(searchTimer); search($('aa-q').value); });
     $('aa-pl-form').addEventListener('submit', (e) => {
       e.preventDefault();

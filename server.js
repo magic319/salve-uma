@@ -657,7 +657,12 @@ async function pesquisarFaixa(artist, track, dur) {
   return escolherClipe(cands, artist, track, dur);
 }
 
+// Desligado por padrão: a busca gasta a cota da API do YouTube, então só liga com CLIPES_LIGADO=1 no ambiente.
+// Desligado, nem o que já está guardado é entregue, e a página esconde a opção do clipe.
+const CLIPES_LIGADO = process.env.CLIPES_LIGADO === '1';
+app.get('/api/clipe/status', (req, res) => res.json({ on: CLIPES_LIGADO }));
 app.get('/api/clipe', async (req, res) => {
+  if (!CLIPES_LIGADO) return res.json({ off: true, desligado: true });
   const artist = String(req.query.artista || '').trim().slice(0, 200), track = String(req.query.faixa || '').trim().slice(0, 200);
   const dur = Math.max(0, Math.min(7200, Number(req.query.dur) || 0));
   if (!artist || !track) return res.status(400).json({ error: 'faltou artista ou faixa' });
