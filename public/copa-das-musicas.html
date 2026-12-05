@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Copa do Mundo das Músicas 2026 · Conteudinho</title>
+  <meta name="robots" content="noindex, nofollow"><!-- fora da página inicial e das buscas: só pelo link -->
+  <meta name="description" content="Mata-mata com as 256 maiores músicas de 2026: vários streamers numa sala, o chat de todos vota junto.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="/conteudinho.svg" type="image/svg+xml">
+</head>
+<body class="hub">
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="logo" href="/" aria-label="Conteudinho, início">
+        <img class="logo-mark" src="/conteudinho.svg" alt="" width="40" height="40">
+        <span class="logo-word">Conteu<em>dinho</em></span>
+      </a>
+      <nav class="topnav"><a class="link-btn" href="/">← Jogos</a><a class="support-btn" href="https://livepix.gg/conteudinho" target="_blank" rel="noopener">💛 Apoie o projeto</a></nav>
+    </div>
+  </header>
+
+  <main class="wrap game-page cm-page">
+    <p class="eyebrow">Música</p>
+    <h1>Copa do Mundo das Músicas 2026</h1>
+    <div id="livebar"></div>
+
+    <section id="setup" class="setup">
+      <p class="lede">As <strong>256 maiores músicas de 2026</strong> num mata-mata sorteado, até sobrar uma. Vários streamers jogam juntos na mesma sala: em cada confronto o chat de todo mundo manda <strong>1</strong> ou <strong>2</strong>, e o chat inteiro vale 1 voto. Cada streamer também vale 1 voto.</p>
+
+      <div class="aa-box cm-box" id="cm-retomar" hidden></div>
+
+      <div class="cm-setup-grid">
+        <div class="aa-box cm-box">
+          <h2 class="cm-h">Criar uma sala</h2>
+          <p class="note">Você comanda: escolhe a música que toca, abre e fecha a votação e passa para o próximo confronto. Depois é só mandar o link de convite para os outros streamers.</p>
+          <button type="button" class="btn" id="cm-criar">Criar sala e sortear a chave</button>
+        </div>
+        <div class="aa-box cm-box">
+          <h2 class="cm-h">Entrar numa sala</h2>
+          <p class="note">Recebeu um link de convite? Abra o link: a sala já aparece aqui. Conecte o chat da sua live antes de entrar.</p>
+          <p class="cm-convite-info" id="cm-convite-info" role="status"></p>
+          <button type="button" class="btn" id="cm-entrar" hidden>Entrar na sala</button>
+        </div>
+      </div>
+      <p class="note error" id="cm-erro" role="alert"></p>
+
+      <details class="cm-lista-box">
+        <summary>Ver as 256 músicas</summary>
+        <p class="note" id="cm-lista-fonte"></p>
+        <ol class="cm-lista" id="cm-lista"></ol>
+      </details>
+    </section>
+
+    <section id="play" hidden>
+      <button type="button" class="aa-home" id="cm-home" title="Voltar ao início (a Copa fica salva)" aria-label="Voltar ao início">← Início</button>
+      <!-- palco: é o que vai para a live (no OBS, capture a janela e corte a barra de controles de baixo) -->
+      <div class="cm-stagebox">
+      <div class="cm-screen" id="cm-screen">
+        <div class="cm-bg" aria-hidden="true"><i id="cm-bg1"></i><i id="cm-bg2"></i></div>
+        <header class="cm-top">
+          <p class="cm-marca">Copa do Mundo das Músicas <em>2026</em></p>
+          <ol class="cm-segs" id="cm-segs" aria-hidden="true"></ol>
+          <p class="cm-pos" id="cm-salatag"></p>
+        </header>
+        <!-- câmera: fica sempre aqui (o mesmo canto do Avaliar álbum), para o streamer não mexer no OBS -->
+        <div class="cm-cam" aria-label="Espaço para a câmera"><span>câmera</span></div>
+        <aside class="cm-side">
+          <p class="cm-side-h">Votação <span class="cm-vst" id="cm-vst"></span></p>
+          <p class="cm-status" id="cm-status" role="status"></p>
+          <ul class="cm-streamers" id="cm-streamers" aria-label="Streamers na sala"></ul>
+        </aside>
+        <div class="cm-main">
+          <div class="cm-arena" id="cm-arena">
+            <article class="cm-card" id="cm-c1" data-lado="1"></article>
+            <div class="cm-vs">
+              <span class="cm-fase" id="cm-fase"></span>
+              <span class="cm-vs-t" aria-hidden="true">VS</span>
+              <span class="cm-jogo" id="cm-jogo"></span>
+            </div>
+            <article class="cm-card" id="cm-c2" data-lado="2"></article>
+            <!-- clipe: encaixado (pelo script) dentro da área da capa de quem está tocando -->
+            <div class="cm-video" id="cm-video" hidden><div id="cm-yt"></div></div>
+          </div>
+          <div class="cm-letra" id="cm-letra" hidden></div>
+        </div>
+        <div class="cm-final" id="cm-final" hidden></div>
+      </div>
+      </div>
+
+      <!-- controles (fora do palco) -->
+      <div class="cm-dock">
+        <div class="aa-dock-box cm-dock-pl">
+          <div class="cm-player" id="cm-player"></div>
+          <div class="cm-dock-opts">
+            <label class="aa-pl-auto"><input type="checkbox" id="cm-traduzir"> Legenda traduzida</label>
+            <label class="aa-pl-auto" id="cm-clipes-opt" hidden><input type="checkbox" id="cm-clipes"> Clipes do YouTube</label>
+          </div>
+        </div>
+        <div class="aa-sp-mini cm-sp" id="cm-sp"></div>
+        <div class="aa-dock-box cm-meu">
+          <p class="aa-dock-t">Seu voto</p>
+          <div class="cm-meu-btns">
+            <button type="button" class="cm-voto" id="cm-voto1" data-v="1">1</button>
+            <button type="button" class="cm-voto" id="cm-voto2" data-v="2">2</button>
+          </div>
+        </div>
+        <div class="aa-dock-box cm-dock-vote">
+          <p class="aa-dock-t">Votação</p>
+          <div class="cm-acoes" id="cm-acoes"></div>
+        </div>
+        <div class="aa-dock-box cm-dock-sala">
+          <p class="aa-dock-t">Sala</p>
+          <div class="cm-sala-btns">
+            <button type="button" class="btn btn-ghost" id="cm-ver-chave">Ver a chave</button>
+            <button type="button" class="btn btn-ghost" id="cm-convidar" hidden>Copiar convite</button>
+          </div>
+        </div>
+        <p class="aa-dock-note" id="cm-note" role="status"></p>
+      </div>
+    </section>
+
+    <dialog class="aa-dlg cm-chave-dlg" id="cm-chave-dlg" aria-labelledby="cm-chave-t">
+      <div class="cm-chave-head">
+        <h2 id="cm-chave-t">Chave da Copa</h2>
+        <form method="dialog"><button class="btn btn-ghost">Fechar</button></form>
+      </div>
+      <div class="cm-chave-tabs" id="cm-chave-tabs" role="tablist"></div>
+      <ol class="cm-chave-lista" id="cm-chave-lista"></ol>
+    </dialog>
+  </main>
+
+  <script src="/scroll.js" defer></script>
+  <script src="/live.js"></script>
+  <script src="/kit.js"></script>
+  <script src="/copa-das-musicas.js"></script>
+</body>
+</html>

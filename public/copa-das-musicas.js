@@ -1,0 +1,996 @@
+/*
+ * Conteudinho — Copa do Mundo das Músicas 2026: mata-mata com 256 músicas, vários streamers na mesma sala.
+ *
+ * O dono da sala comanda (toca a música, abre e fecha a votação, passa de confronto); a chave e os
+ * resultados ficam guardados no navegador dele. O servidor junta os votos de todos e manda a sala ao
+ * vivo para todas as páginas (lib/copa-musicas.js). Cada página lê o chat da própria live e toca a
+ * mesma música, acompanhando o dono (Spotify ou o clipe do YouTube), com a letra e a tradução.
+ *
+ * Voto: o chat de todos somado vale 1 voto ("1" ou "2"; vale a última mensagem de cada pessoa) e
+ * cada streamer vale 1 voto. Empate: o dono escolhe (regra provisória).
+ */
+(function () {
+  const { $, el, load, save, shuffle, liveBar, setting } = Kit;
+  const API = '/api/copa-musicas';
+  const KEY = 'conteudinho:copa-musicas'; // a Copa do dono: { sala, dono, convite, ordem, venc, res, jogo }
+  const KEY_EU = 'conteudinho:copa-musicas-eu'; // por sala: { sid, chave, convite }
+  const CLIP_CHAVE = 'conteudinho:aa-clipe-chave'; // a mesma chave do link especial do Avaliar álbum
+  const FASES = ['Fase de 256', 'Fase de 128', 'Fase de 64', 'Fase de 32', 'Oitavas de final', 'Quartas de final', 'Semifinal', 'Final'];
+  const JOGOS = [128, 64, 32, 16, 8, 4, 2, 1];
+  const INICIO = JOGOS.map((_, r) => JOGOS.slice(0, r).reduce((a, b) => a + b, 0)); // primeiro jogo de cada fase
+  const mmss = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const pct = (a, b) => (a + b ? Math.round((a / (a + b)) * 100) : 0);
+
+  let musicas = [];
+  let souDono = false;
+  let copa = null; // só no dono: { sala, dono, convite, ordem, venc: [0|1|2 x255], res: { jogo: {...} }, jogo }
+  let sala = '', eu = null; // eu: { sid, chave, convite } nesta sala
+  let snap = null; // a última foto da sala que chegou do servidor
+  let es = null, relogio = -Infinity; // relogio: diferença servidor - este computador (ms)
+  let pub = { jogo: -1, votacao: 'antes', escolha: 0, clipes: false, tocando: null }; // o que o dono mostra (no dono, é ele quem escreve)
+
+  // ---------- a chave ----------
+  const faseDe = (g) => { let r = 0; while (r < 7 && g >= INICIO[r + 1]) r++; return r; };
+  // a música do lado (1 ou 2) do jogo g: na 1ª fase vem do sorteio; depois, de quem venceu os dois jogos de baixo
+  function musicaDe(g, lado, ordem, venc) {
+    const r = faseDe(g), k = g - INICIO[r];
+    if (r === 0) return ordem[2 * k + (lado - 1)];
+    const filho = INICIO[r - 1] + 2 * k + (lado - 1);
+    const v = venc[filho];
+    return v ? musicaDe(filho, v, ordem, venc) : -1;
+  }
+  const chaveAtual = () => (souDono ? { ordem: copa.ordem, venc: copa.venc } : snap && snap.chave ? { ordem: snap.chave.ordem, venc: [...snap.chave.venc].map((c) => (c === '-' ? 0 : Number(c))) } : null);
+
+  // ---------- conversa com o servidor ----------
+  async function api(path, opts) {
+    const o = Object.assign({ method: 'POST', headers: {} }, opts);
+    if (o.json !== undefined) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(o.json); delete o.json; }
+    const r = await fetch(API + path, o);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(j.error || 'erro ' + r.status), { status: r.status, code: j.error });
+    return j;
+  }
+  const donoHdr = () => (souDono ? { 'X-Dono': copa.dono } : {});
+
+  // o dono manda a chave e o que está na tela (de novo a cada mudança; se a sala sumiu, recria)
+  let envioChave = null, envioEstado = null;
+  function enviarChave() {
+    if (!souDono) return;
+    clearTimeout(envioChave);
+    envioChave = setTimeout(() => {
+      const body = JSON.stringify({ ordem: copa.ordem, venc: copa.venc.map((v) => (v ? String(v) : '-')).join('') });
+      fetch(API + '/' + sala + '/chave', { method: 'POST', headers: { 'X-Dono': copa.dono, 'Content-Type': 'text/plain' }, body })
+        .then((r) => { if (r.status === 404) recriar(); })
+        .catch(() => setTimeout(enviarChave, 3000));
+    }, 50);
+  }
+  function enviarEstado() {
+    if (!souDono) return;
+    clearTimeout(envioEstado);
+    envioEstado = setTimeout(() => {
+      api('/' + sala + '/estado', { headers: { 'X-Dono': copa.dono }, json: Object.assign({}, pub, { jogo: copa.jogo }) })
+        .catch((e) => { if (e.status === 404) recriar(); else setTimeout(enviarEstado, 3000); });
+    }, 30);
+  }
+  // o servidor reiniciou (deploy): a sala some de lá; o dono recria com o mesmo código e manda tudo de novo
+  let recriando = false;
+  async function recriar() {
+    if (!souDono || recriando) return;
+    recriando = true;
+    try {
+      await api('/sala', { json: { sala: copa.sala, dono: copa.dono, convite: copa.convite } });
+      enviarChave(); enviarEstado(); entrar();
+    } catch { setTimeout(() => { recriando = false; recriar(); }, 3000); return; }
+    recriando = false;
+  }
+
+  // entra na sala como streamer (o dono também: o voto dele e o chat dele contam igual)
+  async function entrar() {
+    const canal = (Live.saved().channel || '').trim();
+    if (!canal) { note('Conecte o chat da sua live (no alto da página) para votar e contar o seu chat.'); return false; }
+    const meus = load(KEY_EU, {});
+    const m = meus[sala] || {};
+    try {
+      const j = await api('/' + sala + '/entrar', { headers: Object.assign({ 'X-Convite': (eu && eu.convite) || m.convite || '' }, donoHdr()), json: { canal, sid: m.sid, chave: m.chave } });
+      eu = { sid: j.sid, chave: j.chave, convite: (eu && eu.convite) || m.convite || '' };
+      meus[sala] = eu;
+      save(KEY_EU, meus);
+      sincronizar = true; // pega o meu voto guardado no servidor
+      return true;
+    } catch (e) {
+      if (e.code === 'sem-convite') note('Esse convite não vale mais: peça o link de novo para o dono da sala.', true);
+      else if (e.code === 'sala-cheia') note('A sala está cheia.', true);
+      else if (e.code === 'sid-em-uso') { delete meus[sala].sid; save(KEY_EU, meus); return entrar(); }
+      else setTimeout(entrar, 3000);
+      return false;
+    }
+  }
+
+  // a sala ao vivo (o navegador reconecta sozinho se cair)
+  function ouvir() {
+    if (es) es.close();
+    es = new EventSource(API + '/' + sala + '/ao-vivo');
+    es.onmessage = (ev) => {
+      let j; try { j = JSON.parse(ev.data); } catch { return; }
+      relogio = Math.max(relogio, j.agora - Date.now()); // atraso da rede só diminui: o maior visto é o mais certo
+      snap = j;
+      if (!souDono) pub = j.pub || pub;
+      // a sala reiniciou do zero (deploy): entra de novo
+      if (eu && !(j.placar.streamers || []).some((s) => s.sid === eu.sid)) entrarDeNovo();
+      aoMudarSala();
+    };
+    es.onerror = () => {
+      // sala que não existe (ainda): o dono recria; os outros esperam
+      if (souDono) recriar();
+      else note('Esperando a sala… (o dono precisa estar com a página aberta)');
+    };
+  }
+  let reentrando = 0;
+  function entrarDeNovo() { if (Date.now() - reentrando < 5000) return; reentrando = Date.now(); entrar(); }
+
+  // ---------- chat e votos ----------
+  // chatSujo: a contagem do chat mudou; meuSujo: o meu voto mudou; sincronizar: pergunta ao servidor o
+  // meu voto guardado (recarregou a página). Cada parte só vai quando muda, para não apagar o que já está lá.
+  let contJogo = -1, cont = new Map(), meuVoto = 0, chatSujo = false, meuSujo = false, sincronizar = false, fechouVi = 0;
+  function zerarVotos(jogo) { contJogo = jogo; cont = new Map(); meuVoto = 0; chatSujo = false; meuSujo = false; sincronizar = true; }
+  // "1" ou "2" (com ou sem algo depois: "1!!", "2 essa"), mas não "10", "1,5" ou "12"
+  function lerVoto(text) {
+    const t = String(text || '').replace(/\[emote:\d+:[^\]]*\]/g, ' ').trim();
+    const m = t.match(/^([12])(?![\d.,])/);
+    return m ? Number(m[1]) : 0;
+  }
+  // o chat só vota na janela que o dono abre (e uns segundos depois de fechar, porque o chat chega atrasado)
+  const chatAberto = () => pub.votacao === 'aberta' || (pub.votacao === 'fechada' && Date.now() - fechouVi < 3500);
+  // os streamers votam (e trocam o voto) a qualquer hora do confronto, até o dono revelar o resultado
+  const podeVotar = () => ['antes', 'aberta', 'fechada'].includes(pub.votacao) && jogoAtual() >= 0;
+  function onChat(msg) {
+    if (!sala || !chatAberto()) return;
+    const v = lerVoto(msg.text);
+    if (!v) return;
+    const jogo = souDono ? copa.jogo : pub.jogo;
+    if (contJogo !== jogo) zerarVotos(jogo);
+    if (cont.get(msg.user) === v) return;
+    cont.set(msg.user, v);
+    chatSujo = true;
+  }
+  function votar(v) {
+    if (!podeVotar()) return;
+    const jogo = souDono ? copa.jogo : pub.jogo;
+    if (contJogo !== jogo) zerarVotos(jogo);
+    meuVoto = meuVoto === v ? 0 : v;
+    meuSujo = true;
+    renderVotoBtns();
+    mandarVotos();
+  }
+  // manda a contagem do meu chat e o meu voto (no máximo 1 vez por segundo)
+  let mandando = false;
+  async function mandarVotos() {
+    if (mandando || !eu || !sala) return;
+    const jogo = souDono ? copa.jogo : pub.jogo;
+    if (jogo < 0) return;
+    if (contJogo !== jogo) zerarVotos(jogo);
+    if (!chatSujo && !meuSujo && !sincronizar) return;
+    const body = { jogo };
+    const iaChat = chatSujo, iaMeu = meuSujo;
+    if (iaChat) { let c1 = 0, c2 = 0; for (const v of cont.values()) if (v === 1) c1++; else c2++; body.c1 = c1; body.c2 = c2; }
+    if (iaMeu) body.meu = meuVoto;
+    chatSujo = false; meuSujo = false; sincronizar = false;
+    mandando = true;
+    try {
+      const j = await api('/' + sala + '/voto', { headers: { 'X-Streamer': eu.sid + ':' + eu.chave }, json: body });
+      // o servidor diz qual é o meu voto guardado (vale depois de recarregar a página)
+      if (!meuSujo && contJogo === jogo && j && [0, 1, 2].includes(j.meu) && j.meu !== meuVoto) { meuVoto = j.meu; renderVotoBtns(); }
+    } catch (e) {
+      chatSujo = chatSujo || iaChat; meuSujo = meuSujo || iaMeu;
+      if (e.status === 403) entrarDeNovo();
+    }
+    mandando = false;
+  }
+
+  // ---------- o dono comanda ----------
+  const jogoAtual = () => (souDono ? copa.jogo : pub.jogo);
+  // a música de cada lado do confronto (-1 se ainda não dá para saber, ou se a lista ainda não carregou)
+  const ladoMusica = (lado) => { const c = chaveAtual(), g = jogoAtual(); const i = c && g >= 0 ? musicaDe(g, lado, c.ordem, c.venc) : -1; return musicas[i] ? i : -1; };
+  function salvarCopa() { if (souDono) save(KEY, copa); }
+
+  async function criar() {
+    $('cm-erro').textContent = '';
+    if (!(Live.saved().channel || '')) { $('cm-erro').textContent = 'Conecte o chat da sua live primeiro (no alto da página).'; return; }
+    $('cm-criar').disabled = true;
+    try {
+      const j = await api('/sala', { json: {} });
+      copa = { sala: j.sala, dono: j.dono, convite: j.convite, ordem: shuffle([...Array(256).keys()]), venc: Array(255).fill(0), res: {}, jogo: 0, criada: Date.now() };
+      salvarCopa();
+      await abrirComoDono();
+    } catch { $('cm-erro').textContent = 'Não deu para criar a sala agora. Tente de novo.'; }
+    $('cm-criar').disabled = false;
+  }
+  async function abrirComoDono() {
+    souDono = true;
+    sala = copa.sala;
+    eu = Object.assign({}, load(KEY_EU, {})[sala] || {}, { convite: copa.convite });
+    pub = { jogo: copa.jogo, votacao: copa.jogo >= 255 ? 'fim' : 'antes', escolha: 0, clipes: pub.clipes, tocando: null };
+    const r = copa.res[copa.jogo];
+    if (r && copa.jogo < 255) { pub.votacao = 'revelado'; pub.escolha = r.escolha || 0; } // parou depois de revelar o resultado
+    try { await api('/sala', { json: { sala: copa.sala, dono: copa.dono, convite: copa.convite } }); }
+    catch (e) { if (e.code === 'codigo-em-uso') { $('cm-erro').textContent = 'Esse código de sala está em uso por outra pessoa. Descarte e crie outra.'; souDono = false; return; } }
+    enviarChave(); enviarEstado();
+    await entrar();
+    ouvir();
+    marcarSala();
+    view('play');
+  }
+  // a sala no endereço: recarregar a página volta direto para ela
+  function marcarSala() { const u = new URL(location.href); u.searchParams.set('sala', sala); history.replaceState(history.state, '', u.pathname + u.search); }
+  async function abrirComoConvidado(codigo, convite) {
+    souDono = false;
+    sala = codigo;
+    const meus = load(KEY_EU, {});
+    meus[sala] = Object.assign({}, meus[sala], { convite });
+    save(KEY_EU, meus);
+    eu = meus[sala];
+    if (!(await entrar())) return;
+    ouvir();
+    marcarSala();
+    view('play');
+  }
+
+  // janela do chat: abre (ou reabre) e fecha; os streamers votam por fora dela, até revelar
+  function abrirVotacao() {
+    if (!['antes', 'fechada'].includes(pub.votacao)) return;
+    pub.votacao = 'aberta'; pub.escolha = 0;
+    salvarCopa(); enviarEstado(); render();
+  }
+  // fecha o chat e espera uns segundos pelos votos que ainda estão chegando (o chat chega atrasado)
+  let apurando = null;
+  function encerrarVotacao() {
+    if (pub.votacao !== 'aberta') return;
+    pub.votacao = 'fechada';
+    enviarEstado();
+    apurando = Date.now();
+    render();
+    setTimeout(() => { apurando = null; render(); }, 4500);
+  }
+  // revela: trava os votos dos streamers, mostra todos e diz quem passou
+  function revelar() {
+    if (!['antes', 'fechada'].includes(pub.votacao) || apurando) return;
+    const verAntes = snap ? snap.ver : -1;
+    pub.votacao = 'revelado'; pub.escolha = 0;
+    enviarEstado();
+    apurando = Date.now();
+    render();
+    const t0 = Date.now();
+    (function esperar() {
+      // espera a sala voltar já revelada (aí os votos dos streamers vêm junto)
+      const ok = snap && snap.ver > verAntes && snap.pub && snap.pub.jogo === copa.jogo && snap.pub.votacao === 'revelado' && snap.placar.revelado;
+      if (!ok && Date.now() - t0 < 8000) { setTimeout(esperar, 150); return; }
+      apurando = null;
+      if (pub.votacao !== 'revelado') { render(); return; }
+      if (!ok) { pub.votacao = 'fechada'; enviarEstado(); note('A sala não respondeu: tente revelar de novo.', true); render(); return; }
+      const p = snap.placar;
+      copa.res[copa.jogo] = { c1: p.c1, c2: p.c2, chat: p.chat, v1: p.v1, v2: p.v2, vence: p.vence, votos: p.streamers.filter((s) => s.meu).map((s) => ({ canal: s.canal, meu: s.meu })), escolha: p.vence };
+      pub.escolha = p.vence;
+      salvarCopa(); enviarEstado(); render();
+    })();
+  }
+  // desfaz a revelação: os streamers podem votar de novo (e o chat pode reabrir)
+  function refazer() {
+    if (pub.votacao !== 'revelado') return;
+    delete copa.res[copa.jogo];
+    pub.votacao = 'fechada'; pub.escolha = 0;
+    salvarCopa(); enviarEstado(); render();
+  }
+  function escolher(lado) { // empate: o dono decide (provisório)
+    const r = copa.res[copa.jogo];
+    if (!r || pub.votacao !== 'revelado') return;
+    r.escolha = lado; r.desempate = true;
+    pub.escolha = lado;
+    salvarCopa(); enviarEstado(); render();
+  }
+  function proximo() {
+    const r = copa.res[copa.jogo];
+    if (!r || !r.escolha) return;
+    copa.venc[copa.jogo] = r.escolha;
+    copa.jogo++;
+    pararTudo();
+    pub = { jogo: copa.jogo, votacao: copa.jogo >= 255 ? 'fim' : 'antes', escolha: 0, clipes: pub.clipes, tocando: null };
+    salvarCopa(); enviarChave(); enviarEstado(); prepararLetras(); render();
+  }
+  function voltarUm() {
+    if (copa.jogo <= 0 || !confirm('Voltar para o confronto anterior? O resultado dele fica guardado e dá para confirmar de novo.')) return;
+    pararTudo();
+    copa.jogo--;
+    copa.venc[copa.jogo] = 0;
+    const r = copa.res[copa.jogo];
+    pub = { jogo: copa.jogo, votacao: r ? 'revelado' : 'antes', escolha: r ? r.escolha || 0 : 0, clipes: pub.clipes, tocando: null };
+    salvarCopa(); enviarChave(); enviarEstado(); prepararLetras(); render();
+  }
+
+  // ---------- tocar junto ----------
+  // alvo: o que deve estar tocando, com a posição num instante (no relógio deste computador)
+  let alvo = null, somLiberado = false;
+  const esperado = (a) => Math.max(0, a.pos + (a.tocando ? Date.now() - a.em : 0));
+  function alvoDoPub(t) {
+    if (!t) return null;
+    return { lado: t.lado, src: t.src, yt: t.yt, tocando: t.tocando, pos: t.pos, em: t.em - (Number.isFinite(relogio) ? relogio : 0) };
+  }
+  // dono: toca o lado escolhido (com o clipe, se ligado e se a música tiver)
+  async function tocar(lado) {
+    somLiberado = true;
+    const i = ladoMusica(lado);
+    if (i < 0) return;
+    let src = 'sp', yt = '';
+    if (pub.clipes) { const id = await clipeDe(i); if (id) { src = 'yt'; yt = id; } }
+    pub.tocando = { lado, src, yt, tocando: true, pos: 0 };
+    alvo = { lado, src, yt, tocando: true, pos: 0, em: Date.now() };
+    seguir();
+    enviarEstado(); render();
+  }
+  function pausarOuTocar() {
+    somLiberado = true;
+    if (!souDono) return liberarSom();
+    if (!alvo) return tocar(1);
+    const pos = posAgora();
+    alvo = Object.assign({}, alvo, { tocando: !alvo.tocando, pos, em: Date.now() });
+    pub.tocando = Object.assign({}, pub.tocando, { tocando: alvo.tocando, pos });
+    seguir(); enviarEstado(); render();
+  }
+  function irPara(ms) {
+    if (!souDono || !alvo) return;
+    alvo = Object.assign({}, alvo, { pos: ms, em: Date.now() });
+    pub.tocando = Object.assign({}, pub.tocando, { pos: ms });
+    seguir(true); enviarEstado();
+  }
+  function pararTudo() {
+    alvo = null;
+    if (souDono) pub.tocando = null;
+    spPausar(); ytPausar();
+  }
+  // a posição de verdade (a do player que está tocando)
+  function posAgora() {
+    if (alvo && alvo.src === 'yt' && !ytRuim.has(alvo.yt) && yt && ytPronto && ytVid === alvo.yt) return (yt.getCurrentTime() || 0) * 1000;
+    return SP.pos + (SP.tocando && SP.andando ? performance.now() - SP.at : 0);
+  }
+  // o dono conta onde está (de 5 em 5 s, para quem acompanha não sair do tempo)
+  setInterval(() => {
+    if (!souDono || !alvo || !alvo.tocando || !pub.tocando) return;
+    const pos = posAgora();
+    alvo = Object.assign({}, alvo, { pos, em: Date.now() });
+    pub.tocando = Object.assign({}, pub.tocando, { pos });
+    enviarEstado();
+  }, 5000);
+
+  // faz os players daqui ficarem iguais ao alvo
+  function seguir(forcarPos) {
+    if (!alvo) { spPausar(); ytPausar(); return; }
+    const i = ladoMusica(alvo.lado);
+    if (i < 0) return;
+    if (alvo.src === 'yt' && !ytRuim.has(alvo.yt)) { spPausar(); ytSeguir(alvo, forcarPos); }
+    else { ytPausar(); spSeguir('spotify:track:' + musicas[i].id, alvo, forcarPos); }
+    renderPlayer();
+  }
+
+  // Spotify (o player pequeno no rodapé é quem toca; o site comanda)
+  const SP = { ctrl: null, uri: '', pos: 0, dur: 0, tocando: false, andando: false, at: 0, novo: true, trocouEm: 0, seekEm: 0, vigia: null };
+  let spApi = null;
+  const spEspera = [];
+  window.onSpotifyIframeApiReady = (a) => { spApi = a; spEspera.splice(0).forEach((f) => f(a)); };
+  function spotifyApi() {
+    return new Promise((resolve) => {
+      if (spApi) return resolve(spApi);
+      spEspera.push(resolve);
+      if (!document.querySelector('script[data-spotify]')) document.head.append(el('script', { src: 'https://open.spotify.com/embed/iframe-api/v1', async: true, 'data-spotify': '1' }));
+    });
+  }
+  function spCriar() {
+    if (SP.criando) return;
+    SP.criando = true;
+    const holder = el('div');
+    $('cm-sp').replaceChildren(holder);
+    const primeira = ladoMusica(1) >= 0 ? ladoMusica(1) : 0;
+    spotifyApi().then((a) => a.createController(holder, { uri: 'spotify:track:' + musicas[primeira].id, width: '100%', height: 80 }, (ctrl) => {
+      SP.ctrl = ctrl;
+      SP.uri = 'spotify:track:' + musicas[primeira].id;
+      ctrl.addListener('ready', () => { SP.pronto = true; seguir(); });
+      ctrl.addListener('playback_update', (e) => spAviso(e && e.data));
+    }));
+  }
+  function spSeguir(uri, a, forcarPos) {
+    if (!SP.ctrl) return spCriar();
+    if (SP.uri !== uri) {
+      SP.uri = uri; SP.novo = false; SP.trocouEm = performance.now();
+      SP.pos = 0; SP.andando = false;
+      SP.ctrl.loadUri(uri);
+      if (a.tocando && somLiberado) { SP.ctrl.play(); spVigiar(); }
+      return;
+    }
+    if (a.tocando && somLiberado) {
+      if (!SP.tocando || !SP.andando) { (SP.pos > 1500 ? (SP.ctrl.resume || SP.ctrl.togglePlay) : SP.ctrl.play).call(SP.ctrl); spVigiar(); }
+      if (forcarPos) { SP.ctrl.seek(esperado(a) / 1000); SP.seekEm = performance.now(); }
+    } else if (SP.tocando) SP.ctrl.pause();
+  }
+  // se em 4 s não começar a andar, manda tocar de novo
+  function spVigiar() {
+    clearTimeout(SP.vigia);
+    SP.vigia = setTimeout(() => { if (alvo && alvo.tocando && alvo.src !== 'yt' && !SP.andando && SP.ctrl && somLiberado) SP.ctrl.play(); }, 4000);
+  }
+  function spPausar() { if (SP.ctrl && SP.tocando) SP.ctrl.pause(); }
+  function spAviso(d) {
+    if (!d) return;
+    const pos = d.position || 0;
+    if (!SP.novo) { if (pos < 3000) SP.novo = true; else return; } // ainda é a música anterior
+    const andando = !d.isPaused && pos > 0 && pos !== SP.pos;
+    Object.assign(SP, { tocando: !d.isPaused, andando, pos, dur: d.duration || SP.dur, at: performance.now() });
+    // prévia de 30 s: o player não achou o login do Spotify neste navegador
+    const i = alvo ? ladoMusica(alvo.lado) : -1;
+    if (i >= 0 && d.duration && d.duration <= 31500 && musicas[i].d > 40) note('O Spotify está tocando só a prévia de 30 s: entre na sua conta do Spotify neste navegador (no Avaliar álbum tem o passo a passo).', true);
+    // quem acompanha: saiu mais de 2,5 s do dono, pula para o lugar certo
+    if (!souDono && alvo && alvo.tocando && alvo.src !== 'yt' && andando && performance.now() - SP.seekEm > 4000 && performance.now() - SP.trocouEm > 2500) {
+      const quer = esperado(alvo);
+      if (Math.abs(quer - pos) > 2500 && quer < (d.duration || Infinity) - 1000) { SP.ctrl.seek(quer / 1000); SP.seekEm = performance.now(); }
+    }
+    // pediram para parar, mas o Spotify continuou (ele segue tocando ao trocar de música)
+    if (alvo && !alvo.tocando && !d.isPaused && SP.ctrl) SP.ctrl.pause();
+    if (souDono && alvo && alvo.src !== 'yt' && andando) { alvo.pos = pos; alvo.em = Date.now(); }
+  }
+
+  // YouTube (clipe): o vídeo aparece em cima da capa de quem está tocando
+  let yt = null, ytPronto = false, ytVid = '', ytCarga = null, ytEstado = -1, ytSeekEm = 0;
+  const ytRuim = new Set(); // clipes que não tocam fora do YouTube: toca pelo Spotify
+  function ytApi() {
+    if (ytCarga) return ytCarga;
+    ytCarga = new Promise((resolve) => {
+      if (window.YT && window.YT.Player) return resolve(window.YT);
+      const prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => { if (prev) prev(); resolve(window.YT); };
+      document.head.append(el('script', { src: 'https://www.youtube.com/iframe_api' }));
+    });
+    return ytCarga;
+  }
+  function ytSeguir(a, forcarPos) {
+    $('cm-video').hidden = false;
+    $('cm-video').dataset.lado = String(a.lado);
+    encaixarClipe();
+    if (!yt) {
+      ytApi().then((Y) => {
+        if (yt) return;
+        yt = new Y.Player('cm-yt', {
+          width: 1280, height: 720,
+          playerVars: { autoplay: 0, controls: 0, rel: 0, playsinline: 1, modestbranding: 1, iv_load_policy: 3, disablekb: 1 },
+          events: {
+            onReady: () => { ytPronto = true; seguir(); },
+            onStateChange: (e) => { ytEstado = e.data; },
+            onError: () => { if (ytVid) ytRuim.add(ytVid); ytVid = ''; seguir(); if (souDono && pub.tocando && pub.tocando.src === 'yt') { pub.tocando = Object.assign({}, pub.tocando, { src: 'sp', yt: '' }); alvo.src = 'sp'; enviarEstado(); } }
+          }
+        });
+      });
+      return;
+    }
+    if (!ytPronto) return;
+    const quer = esperado(a) / 1000;
+    if (ytVid !== a.yt) {
+      ytVid = a.yt;
+      if (a.tocando && somLiberado) yt.loadVideoById({ videoId: a.yt, startSeconds: quer }); else yt.cueVideoById({ videoId: a.yt, startSeconds: quer });
+      return;
+    }
+    if (a.tocando && somLiberado) {
+      if (ytEstado !== 1 && ytEstado !== 3) yt.playVideo();
+      if (forcarPos) { yt.seekTo(quer, true); ytSeekEm = performance.now(); }
+    } else if (ytEstado === 1) yt.pauseVideo();
+  }
+  function ytPausar() {
+    $('cm-video').hidden = true;
+    encaixarClipe();
+    if (yt && ytPronto && (ytEstado === 1 || ytEstado === 3)) yt.pauseVideo();
+  }
+  // quem acompanha: confere o tempo do clipe a cada segundo
+  setInterval(() => {
+    if (souDono || !alvo || alvo.src !== 'yt' || !alvo.tocando || !yt || !ytPronto || ytVid !== alvo.yt || ytEstado !== 1) return;
+    if (performance.now() - ytSeekEm < 4000) return;
+    const quer = esperado(alvo) / 1000, tem = yt.getCurrentTime();
+    if (Math.abs(quer - tem) > 2.5) { yt.seekTo(quer, true); ytSeekEm = performance.now(); }
+  }, 1000);
+
+  // clipe da música (só o dono procura: a busca gasta a cota do YouTube; quem acompanha recebe o id)
+  let clipLiberado = false;
+  const clipHdr = () => { try { const k = localStorage.getItem(CLIP_CHAVE); return k ? { 'X-Clipe-Chave': k } : {}; } catch { return {}; } };
+  const clipes = new Map();
+  async function clipeDe(i) {
+    if (clipes.has(i)) return clipes.get(i);
+    const m = musicas[i];
+    if (typeof m.y === 'string') { clipes.set(i, m.y); return m.y; } // já veio na lista (pré-carregado): não gasta busca
+    try {
+      const r = await fetch('/api/clipe?' + new URLSearchParams({ artista: m.a.split(',')[0], faixa: m.t, dur: String(m.d), v: '4' }), { headers: clipHdr() });
+      const j = r.ok ? await r.json() : {};
+      clipes.set(i, j.id || '');
+    } catch { return ''; }
+    return clipes.get(i);
+  }
+
+  // ---------- letra e tradução (LRCLIB e o tradutor do site) ----------
+  const letras = new Map(); // música -> { lines, id, tr }
+  const trOn = () => setting('cm-traduzir', true);
+  async function letraDe(i) {
+    if (letras.has(i)) return letras.get(i);
+    const L = { lines: [], id: null, tr: undefined };
+    letras.set(i, L);
+    const m = musicas[i], artista = m.a.split(',')[0].trim();
+    const get = async (path) => { try { const r = await fetch('https://lrclib.net/api/' + path); return r.ok ? r.json() : null; } catch { return null; } };
+    let r = await get('get?' + new URLSearchParams({ artist_name: artista, track_name: m.t, duration: String(m.d) }));
+    if (!r || !r.syncedLyrics) {
+      const limpo = m.t.replace(/\s*[([][^)\]]*[)\]]/g, '').replace(/\s+-\s+.*$/, '').trim() || m.t;
+      const lista = await get('search?' + new URLSearchParams({ track_name: limpo, artist_name: artista }));
+      if (Array.isArray(lista)) r = lista.filter((x) => x.syncedLyrics && Math.abs((x.duration || 0) - m.d) <= 6).sort((x, y) => Math.abs(x.duration - m.d) - Math.abs(y.duration - m.d))[0] || r;
+    }
+    String((r && r.syncedLyrics) || '').split('\n').forEach((row) => {
+      const x = row.match(/^\[(\d+):(\d+(?:\.\d+)?)\](.*)$/);
+      if (x) L.lines.push({ t: (Number(x[1]) * 60 + Number(x[2])) * 1000, text: x[3].trim() });
+    });
+    L.id = r && r.syncedLyrics ? r.id : null;
+    if (L.id && trOn()) traduzir(L);
+    return L;
+  }
+  async function traduzir(L) {
+    if (L.tr !== undefined || !L.id || !L.lines.length) return;
+    L.tr = null;
+    try {
+      const r = await fetch('/api/traduzir-letra?' + new URLSearchParams({ id: L.id, album: '', ano: '2026', genero: '', v: 'g3' }));
+      const j = r.ok ? await r.json() : {};
+      L.tr = Array.isArray(j.lines) && j.lines.length === L.lines.length && j.lines.some((x) => x) ? j.lines : false;
+    } catch { L.tr = undefined; }
+    letraKey = '';
+  }
+  // as duas músicas do confronto (e as do próximo) já vão sendo preparadas
+  function prepararLetras() {
+    for (const lado of [1, 2]) { const i = ladoMusica(lado); if (i >= 0) letraDe(i); }
+  }
+  let letraKey = '';
+  function renderLetra() {
+    const box = $('cm-letra');
+    const i = alvo ? ladoMusica(alvo.lado) : -1;
+    const L = i >= 0 ? letras.get(i) : null;
+    // com o clipe, a letra só aparece se o vídeo tiver a mesma duração da música (senão sai fora do tempo)
+    const offClip = alvo && alvo.src === 'yt' && !ytRuim.has(alvo.yt) && yt && ytPronto && Math.abs((yt.getDuration() || 0) - musicas[i].d) > 3;
+    if (!L || !L.lines.length || offClip || !alvo) { if (!box.hidden) { box.hidden = true; letraKey = ''; } return; }
+    box.hidden = false;
+    box.dataset.lado = String(alvo.lado);
+    const pos = posAgora() + 250;
+    let k = -1;
+    for (let j = 0; j < L.lines.length && L.lines[j].t <= pos; j++) k = j;
+    const tr = trOn() && Array.isArray(L.tr) ? L.tr : null;
+    const key = i + ':' + k + (tr ? ':t' : '');
+    if (key === letraKey) return;
+    letraKey = key;
+    const linha = (j, cls) => { const x = j >= 0 && L.lines[j]; return el('p', { class: 'aa-ly ' + cls + (x && !x.text ? ' wait' : ''), text: !x ? '' : x.text || '♪ ♪ ♪' }); };
+    if (k < 0) return box.replaceChildren(el('p', { class: 'aa-ly cur wait', text: '♪ ♪ ♪' }), linha(0, 'next'));
+    const t = tr && L.lines[k].text && tr[k] && Kit.norm(tr[k]) !== Kit.norm(L.lines[k].text) ? tr[k] : '';
+    if (!t) return box.replaceChildren(linha(k, 'cur'), linha(k + 1, 'next'));
+    box.replaceChildren(el('p', { class: 'aa-ly tr', text: t }), el('p', { class: 'aa-ly orig', text: L.lines[k].text }));
+  }
+
+  // ---------- tela ----------
+  function view(name) {
+    $('setup').hidden = name !== 'setup';
+    $('play').hidden = name !== 'play';
+    document.body.classList.toggle('cm-jogando', name === 'play'); // jogando: tela cheia, sem o topo do site
+    if (name === 'play') { spCriar(); prepararLetras(); render(); }
+    if (name === 'setup') renderSetup();
+  }
+  function note(text, warn) {
+    const n = $('cm-note');
+    if (!n) return;
+    n.textContent = text || '';
+    n.classList.toggle('error', !!warn);
+  }
+  const btn = (text, cls, fn, extra) => { const b = el('button', Object.assign({ type: 'button', class: cls, text }, extra)); b.addEventListener('click', fn); return b; };
+
+  // chamado a cada foto nova da sala
+  let ultimoTocando = '', ultimoJogo = -2, ultimaVotacao = '';
+  function aoMudarSala() {
+    const jogo = jogoAtual();
+    if (jogo !== ultimoJogo) { ultimoJogo = jogo; if (!souDono) { alvo = null; spPausar(); ytPausar(); } prepararLetras(); }
+    if (pub.votacao !== ultimaVotacao) { if (pub.votacao === 'fechada') fechouVi = Date.now(); ultimaVotacao = pub.votacao; }
+    if (!souDono) {
+      const t = pub.tocando;
+      const chave = t ? [t.lado, t.src, t.yt, t.tocando, t.pos, t.em].join('|') : '';
+      if (chave !== ultimoTocando) {
+        const mudouMusica = !alvo || !t || alvo.lado !== t.lado || alvo.src !== t.src || alvo.yt !== t.yt;
+        const pulou = alvo && t && Math.abs(esperado(alvoDoPub(t)) - esperado(alvo)) > 2500;
+        ultimoTocando = chave;
+        alvo = alvoDoPub(t);
+        seguir(!mudouMusica && pulou);
+      }
+    }
+    render();
+  }
+
+  function cardMusica(box, lado) {
+    const i = ladoMusica(lado);
+    const m = i >= 0 ? musicas[i] : null;
+    const tocandoAqui = alvo && alvo.lado === lado && alvo.tocando;
+    const p = snap && snap.placar && snap.pub && snap.pub.jogo === jogoAtual() ? snap.placar : null;
+    const revelado = pub.votacao === 'revelado';
+    const venceu = revelado && pub.escolha === lado, perdeu = revelado && pub.escolha && pub.escolha !== lado;
+    box.classList.toggle('tocando', !!tocandoAqui);
+    box.classList.toggle('venceu', !!venceu);
+    box.classList.toggle('perdeu', !!perdeu);
+    const k = [i, venceu].join('|');
+    if (box.dataset.k !== k) {
+      box.dataset.k = k;
+      const fundo = m && m.c ? 'background-image:url("' + m.c.replace(/["\\]/g, '') + '")' : null;
+      box.replaceChildren(
+        el('header', { class: 'cm-head' }, [
+          el('span', { class: 'cm-num', 'aria-hidden': 'true', text: String(lado) }),
+          el('div', { class: 'cm-head-t' }, [
+            el('h2', { class: 'cm-titulo', text: m ? m.t : '—' }),
+            el('p', { class: 'cm-artista', text: m ? m.a : '' })
+          ]),
+          el('span', { class: 'cm-eq', 'aria-hidden': 'true' }, [el('i'), el('i'), el('i'), el('i')])
+        ]),
+        el('div', { class: 'cm-media' }, [
+          // capa = encarte; o disco sai de trás dela (para o meio) e gira enquanto a música toca
+          el('div', { class: 'cm-art' }, [
+            el('i', { class: 'cm-halo', 'aria-hidden': 'true', style: fundo }),
+            el('div', { class: 'cm-disc', 'aria-hidden': 'true' }, [el('i', { style: fundo })]),
+            m ? el('img', { class: 'cm-capa', src: m.c, alt: '' }) : el('div', { class: 'cm-capa vazia' }),
+            venceu ? el('span', { class: 'cm-selo', text: '✓ Passou' }) : null
+          ])
+        ]),
+        el('div', { class: 'cm-meter' }, [el('span', { class: 'cm-lab', text: 'Chat de todos' }), el('b', { text: '–' }), el('small'), el('i', {}, [el('u')])])
+      );
+    }
+    // porcentagem do chat de todos (ao vivo)
+    const c = p ? (lado === 1 ? p.c1 : p.c2) : 0, tot = p ? p.c1 + p.c2 : 0;
+    const v = tot ? Math.round((c / tot) * 100) : 0;
+    const meter = box.querySelector('.cm-meter');
+    meter.classList.toggle('tem', !!tot);
+    meter.querySelector('u').style.transform = 'scaleX(' + (v / 100) + ')';
+    meter.querySelector('b').textContent = tot ? v + '%' : '–';
+    meter.querySelector('small').textContent = tot ? c + (c === 1 ? ' voto' : ' votos') : 'manda ' + lado + ' no chat';
+  }
+
+  // clipe: o vídeo fica por cima da área da capa de quem está tocando, no tamanho 16:9 que cabe dentro dela
+  // (medido aqui, porque o vídeo não pode mudar de lugar no HTML sem recarregar)
+  function encaixarClipe() {
+    const v = $('cm-video'), arena = $('cm-arena');
+    const lado = v.hidden ? 0 : Number(v.dataset.lado);
+    // a música do clipe fica com quase todo o espaço; a outra vira uma coluna estreita
+    if (lado) { if (arena.dataset.clip !== String(lado)) arena.dataset.clip = String(lado); } else if (arena.dataset.clip) delete arena.dataset.clip;
+    for (const l of [1, 2]) {
+      $('cm-c' + l).classList.toggle('clip', l === lado);
+      $('cm-c' + l).classList.toggle('mini', !!lado && l !== lado);
+    }
+    if (!lado) return;
+    const media = $('cm-c' + lado).querySelector('.cm-media');
+    if (!media) return;
+    const a = $('cm-arena').getBoundingClientRect(), r = media.getBoundingClientRect();
+    let w = r.width, h = (w * 9) / 16;
+    if (h > r.height) { h = r.height; w = (h * 16) / 9; }
+    v.style.left = (r.left - a.left + (r.width - w) / 2).toFixed(1) + 'px';
+    v.style.top = (r.top - a.top + (r.height - h) / 2).toFixed(1) + 'px';
+    v.style.width = w.toFixed(1) + 'px';
+    v.style.height = h.toFixed(1) + 'px';
+  }
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(() => encaixarClipe());
+    for (const id of ['cm-arena', 'cm-c1', 'cm-c2']) ro.observe(document.getElementById(id));
+  }
+
+  // topo: as 8 fases, a da vez com o andamento dela
+  const FASE_CURTA = ['256', '128', '64', '32', 'Oitavas', 'Quartas', 'Semi', 'Final'];
+  function renderSegs(g, fim) {
+    const ol = $('cm-segs');
+    if (ol.children.length !== 8) ol.replaceChildren(...FASE_CURTA.map((t) => el('li', { text: t })));
+    const r = fim ? 8 : faseDe(Math.max(0, g));
+    [...ol.children].forEach((li, j) => {
+      li.className = j < r ? 'feito' : j === r ? 'now' : '';
+      li.style.setProperty('--f', j === r ? String((g - INICIO[r]) / JOGOS[r]) : '');
+    });
+  }
+  // fundo: as duas capas bem desfocadas, uma de cada lado
+  let fundoK = '';
+  function renderFundo() {
+    const a = ladoMusica(1), b = ladoMusica(2);
+    const k = a + '|' + b;
+    if (k === fundoK) return;
+    fundoK = k;
+    const url = (i) => (i >= 0 && musicas[i].c ? 'url("' + musicas[i].c.replace(/["\\]/g, '') + '")' : 'none');
+    $('cm-bg1').style.backgroundImage = url(a);
+    $('cm-bg2').style.backgroundImage = url(b);
+  }
+
+  function render() {
+    if ($('play').hidden) return;
+    const g = jogoAtual();
+    const fim = pub.votacao === 'fim' || g >= 255;
+    const r = g >= 0 && g < 255 ? faseDe(g) : 7;
+    $('cm-fase').textContent = fim ? 'Fim da Copa' : FASES[r];
+    $('cm-jogo').textContent = fim || g < 0 ? '' : JOGOS[r] > 1 ? 'Confronto ' + (g - INICIO[r] + 1) + ' de ' + JOGOS[r] : 'Valendo a taça';
+    $('cm-salatag').textContent = [fim || g < 0 ? '' : 'Jogo ' + (g + 1) + ' de 255', sala ? 'Sala ' + sala : ''].filter(Boolean).join(' · ');
+    $('cm-screen').classList.toggle('fim', fim);
+    renderSegs(g, fim);
+    if (fim) { renderFinal(); renderStatus(); renderStreamers(); renderAcoes(); return; }
+    $('cm-final').hidden = true;
+    renderFundo();
+    cardMusica($('cm-c1'), 1);
+    cardMusica($('cm-c2'), 2);
+    encaixarClipe();
+    renderStatus();
+    renderStreamers();
+    renderAcoes();
+    renderVotoBtns();
+    renderPlayer();
+  }
+
+  function renderStatus() {
+    const p = snap && snap.placar && snap.pub && snap.pub.jogo === jogoAtual() ? snap.placar : null;
+    const s = $('cm-status');
+    let t = '';
+    const chatTxt = (q) => (q.chat ? 'o chat foi na ' + q.chat + ' (' + pct(q.chat === 1 ? q.c1 : q.c2, q.chat === 1 ? q.c2 : q.c1) + '%)' : q.c1 + q.c2 ? 'o chat empatou' : 'o chat não votou');
+    // quantos streamers já votaram (o voto em si só aparece na revelação)
+    const sts = p ? p.streamers : [];
+    const votaram = sts.length ? ' ' + sts.filter((x) => x.votou).length + ' de ' + sts.length + ' streamers já votaram.' : '';
+    if (pub.votacao === 'antes') t = 'Ouçam as duas: a votação do chat abre já, já.' + votaram;
+    else if (pub.votacao === 'aberta') t = 'Chat, mande 1 ou 2!';
+    else if (pub.votacao === 'fechada') t = apurando ? 'Fechando a votação do chat…' : p ? chatTxt(p).replace(/^o/, 'O') + '. Agora é com os streamers.' : 'Chat fechado.';
+    else if (pub.votacao === 'revelado') {
+      if (apurando || !p || !p.revelado) t = 'Revelando os votos…';
+      else {
+        const placar = p.v1 + ' × ' + p.v2;
+        t = pub.escolha ? 'Passou a ' + pub.escolha + ' (' + placar + '), ' + chatTxt(p) + '.' : 'Empate (' + placar + '), ' + chatTxt(p) + '. ' + (souDono ? 'Escolha quem passa.' : 'O dono da sala escolhe quem passa.');
+        const res = souDono && copa.res[copa.jogo];
+        if (res && res.desempate) t += ' Desempate do dono.';
+      }
+    } else if (pub.votacao === 'fim') t = 'Fim da Copa!';
+    if (s.textContent !== t) s.textContent = t;
+    s.dataset.votacao = pub.votacao;
+    const vst = $('cm-vst');
+    const selo = { antes: 'Esperando', aberta: 'Chat aberto', fechada: 'Chat fechado', revelado: 'Resultado', fim: 'Fim' }[pub.votacao] || '';
+    if (vst.textContent !== selo) vst.textContent = selo;
+    vst.dataset.v = pub.votacao;
+  }
+
+  function renderStreamers() {
+    const ul = $('cm-streamers');
+    const p = snap && snap.placar;
+    if (!p) { ul.replaceChildren(); return; }
+    const chatFechou = pub.votacao === 'fechada' || pub.votacao === 'revelado';
+    const revelado = pub.votacao === 'revelado' && p.revelado;
+    const chatTot = p.c1 + p.c2;
+    const itens = [el('li', { class: 'cm-st chat' + (p.chat && chatFechou ? ' v' + p.chat : '') }, [
+      el('span', { class: 'cm-st-n', text: 'Chat de todos' }),
+      el('span', { class: 'cm-st-v', text: chatFechou ? (p.chat ? '→ ' + p.chat : '—') : chatTot ? chatTot + ' votos' : '' })
+    ])];
+    for (const s of p.streamers) {
+      // os votos dos streamers só aparecem na revelação (para um não ir atrás do outro)
+      const txt = revelado ? (s.meu ? '→ ' + s.meu : '—') : s.votou ? '✓ votou' : '…';
+      const li = el('li', { class: 'cm-st' + (s.on ? '' : ' off') + (s.dono ? ' dono' : '') + (revelado && s.meu ? ' v' + s.meu : '') + (!revelado && s.votou ? ' votou' : '') }, [
+        el('span', { class: 'cm-st-n', text: s.canal + (s.dono ? ' ★' : '') }),
+        el('span', { class: 'cm-st-v', text: txt })
+      ]);
+      if (souDono && !s.dono) li.append(btn('×', 'cm-st-x', () => { if (confirm('Tirar ' + s.canal + ' da sala?')) api('/' + sala + '/remover', { headers: { 'X-Dono': copa.dono }, json: { sid: s.sid } }).catch(() => {}); }, { title: 'Tirar da sala', 'aria-label': 'Tirar ' + s.canal + ' da sala' }));
+      itens.push(li);
+    }
+    ul.replaceChildren(...itens);
+  }
+
+  function renderVotoBtns() {
+    const pode = podeVotar() && !!eu;
+    for (const v of [1, 2]) {
+      const b = $('cm-voto' + v);
+      b.disabled = !pode;
+      b.classList.toggle('on', meuVoto === v && contJogo === jogoAtual());
+      b.setAttribute('aria-pressed', String(meuVoto === v && contJogo === jogoAtual()));
+    }
+  }
+
+  function renderAcoes() {
+    const box = $('cm-acoes');
+    const k = [souDono, pub.votacao, pub.escolha, !!apurando, jogoAtual()].join('|');
+    if (box.dataset.k === k) return;
+    box.dataset.k = k;
+    if (!souDono) { box.replaceChildren(el('small', { class: 'cm-seguindo', text: 'O dono da sala abre o chat e revela o resultado. Seu voto pode mudar até a revelação.' })); return; }
+    const a = [];
+    const v = pub.votacao;
+    if (v === 'antes') a.push(btn('Abrir votação do chat', 'btn', abrirVotacao));
+    if (v === 'aberta') a.push(btn('✓ Fechar votação do chat', 'btn', encerrarVotacao));
+    if (v === 'fechada') {
+      a.push(btn(apurando ? 'Fechando o chat…' : 'Revelar resultado', 'btn btn-live', revelar, { disabled: !!apurando }));
+      if (!apurando) a.push(btn('Reabrir o chat', 'btn btn-ghost', abrirVotacao));
+    }
+    if (v === 'revelado' && apurando) a.push(btn('Revelando…', 'btn', () => {}, { disabled: true }));
+    if (v === 'revelado' && !apurando) {
+      if (!pub.escolha) { a.push(btn('Passa a 1', 'btn', () => escolher(1)), btn('Passa a 2', 'btn', () => escolher(2))); }
+      else a.push(btn(copa.jogo >= 254 ? 'Ver a campeã →' : 'Próximo confronto →', 'btn btn-live', proximo));
+      a.push(btn('Desfazer', 'btn btn-ghost', refazer, { title: 'Volta antes da revelação: os streamers podem mudar o voto' }));
+    }
+    if (copa.jogo > 0 && pub.votacao !== 'aberta') a.push(btn('↶ Voltar um', 'btn btn-ghost', voltarUm));
+    box.replaceChildren(...a);
+  }
+
+  function renderPlayer() {
+    const box = $('cm-player');
+    if (!box) return;
+    if (!box.firstChild) {
+      box.append(
+        el('div', { class: 'cm-lados', id: 'cm-lados' }, [btn('▶ 1', 'cm-lado', () => tocarLado(1), { id: 'cm-t1', title: 'Tocar a música 1 do começo' }), btn('▶ 2', 'cm-lado', () => tocarLado(2), { id: 'cm-t2', title: 'Tocar a música 2 do começo' })]),
+        btn('▶', 'aa-pl-btn aa-pl-play cm-play', pausarOuTocar, { id: 'cm-play', 'aria-label': 'Tocar' }),
+        el('div', { class: 'cm-pl-info' }, [el('small', { id: 'cm-pl-src' }), el('strong', { id: 'cm-pl-t' })]),
+        el('div', { class: 'aa-pl-time' }, [el('span', { id: 'cm-pl-pos', text: '0:00' }), el('div', { class: 'aa-pl-seek', id: 'cm-seek', role: 'slider', 'aria-label': 'Posição na música', tabindex: '0' }, [el('i'), el('b')]), el('span', { id: 'cm-pl-dur', text: '0:00' })])
+      );
+      $('cm-seek').addEventListener('click', (e) => { if (!souDono || !alvo) return; const r = $('cm-seek').getBoundingClientRect(); const i = ladoMusica(alvo.lado); irPara(((e.clientX - r.left) / r.width) * musicas[i].d * 1000); });
+    }
+    $('cm-lados').hidden = !souDono || pub.votacao === 'fim';
+    for (const l of [1, 2]) $('cm-t' + l).classList.toggle('on', !!(alvo && alvo.lado === l));
+    const i = alvo ? ladoMusica(alvo.lado) : -1;
+    const dur = i >= 0 ? musicas[i].d * 1000 : 0, pos = alvo ? Math.min(dur, posAgora()) : 0;
+    const on = !!(alvo && alvo.tocando);
+    const play = $('cm-play');
+    // quem acompanha: o botão só serve para liberar o som (o navegador pede um clique)
+    play.textContent = !souDono ? (somLiberado ? '🔊' : '🔈') : on ? '⏸' : '▶';
+    play.setAttribute('aria-label', !souDono ? 'Ouvir junto' : on ? 'Pausar' : 'Tocar');
+    play.classList.toggle('call', !somLiberado && !!alvo && alvo.tocando);
+    $('cm-pl-src').textContent = !souDono && !somLiberado ? 'Clique no 🔈 para ouvir junto' : !alvo ? 'Nada tocando' : alvo.src === 'yt' && !ytRuim.has(alvo.yt) ? 'Clipe do YouTube · música ' + alvo.lado : 'Spotify · música ' + alvo.lado;
+    $('cm-pl-t').textContent = i >= 0 ? musicas[i].t : '';
+    $('cm-pl-pos').textContent = mmss(pos);
+    $('cm-pl-dur').textContent = mmss(dur);
+    const f = dur ? Math.min(100, (pos / dur) * 100) : 0;
+    $('cm-seek').firstChild.style.width = f + '%';
+    $('cm-seek').lastChild.style.left = f + '%';
+    $('cm-seek').classList.toggle('travado', !souDono);
+  }
+  // dono: a música que já está tocando pausa/continua; a outra começa do início
+  function tocarLado(lado) { if (alvo && alvo.lado === lado) pausarOuTocar(); else tocar(lado); }
+  function liberarSom() { somLiberado = true; seguir(); renderPlayer(); }
+
+  function renderFinal() {
+    const box = $('cm-final');
+    box.hidden = false;
+    const c = chaveAtual();
+    if (!c) return;
+    const campea = musicaDe(254, c.venc[254] || 1, c.ordem, c.venc);
+    const vice = musicaDe(254, c.venc[254] === 1 ? 2 : 1, c.ordem, c.venc);
+    const semis = [252, 253].map((g) => musicaDe(g, c.venc[g] === 1 ? 2 : 1, c.ordem, c.venc));
+    const m = (i) => musicas[i] || { t: '—', a: '', c: '' };
+    const k = 'fim|' + campea;
+    if (box.dataset.k === k) return;
+    box.dataset.k = k;
+    box.replaceChildren(
+      el('div', { class: 'cm-campea' }, [
+        el('div', { class: 'cm-campea-art' }, [
+          el('i', { class: 'cm-halo', 'aria-hidden': 'true', style: m(campea).c ? 'background-image:url("' + m(campea).c.replace(/["\\]/g, '') + '")' : null }),
+          el('img', { src: m(campea).c, alt: '' })
+        ]),
+        el('div', {}, [el('small', { text: '🏆 Campeã da Copa do Mundo das Músicas 2026' }), el('strong', { text: m(campea).t }), el('span', { text: m(campea).a })])
+      ]),
+      el('ol', { class: 'cm-podio' }, [
+        el('li', {}, [el('small', { text: 'Vice' }), el('strong', { text: m(vice).t }), el('span', { text: m(vice).a })]),
+        ...semis.map((s) => el('li', {}, [el('small', { text: 'Semifinal' }), el('strong', { text: m(s).t }), el('span', { text: m(s).a })]))
+      ])
+    );
+  }
+
+  // a chave inteira, fase por fase
+  let faseVista = -1;
+  function renderChave() {
+    const c = chaveAtual();
+    if (!c) return;
+    const g = Math.min(254, Math.max(0, jogoAtual()));
+    if (faseVista < 0) faseVista = faseDe(g);
+    $('cm-chave-tabs').replaceChildren(...FASES.map((f, r) => btn(f, 'cm-tab' + (r === faseVista ? ' on' : ''), () => { faseVista = r; renderChave(); }, { role: 'tab', 'aria-selected': String(r === faseVista) })));
+    const res = souDono ? copa.res : {};
+    const itens = [];
+    for (let k = 0; k < JOGOS[faseVista]; k++) {
+      const j = INICIO[faseVista] + k;
+      const a = musicaDe(j, 1, c.ordem, c.venc), b = musicaDe(j, 2, c.ordem, c.venc), v = c.venc[j];
+      const lado = (i, n) => el('span', { class: 'cm-ch-m' + (v === n ? ' v' : v ? ' x' : '') }, [i >= 0 ? el('img', { src: musicas[i].c, alt: '', loading: 'lazy' }) : null, el('span', { text: i >= 0 ? musicas[i].t + ' · ' + musicas[i].a : 'a definir' })]);
+      const r = res[j];
+      itens.push(el('li', { class: 'cm-ch-jogo' + (j === jogoAtual() ? ' atual' : '') }, [
+        el('small', { text: '#' + (k + 1) + (r && r.c1 + r.c2 ? ' · chat ' + pct(r.c1, r.c2) + '% × ' + pct(r.c2, r.c1) + '%' : '') }),
+        lado(a, 1), lado(b, 2)
+      ]));
+    }
+    $('cm-chave-lista').replaceChildren(...itens);
+  }
+
+  // ---------- tela inicial ----------
+  function renderSetup() {
+    const salvo = load(KEY, null);
+    const box = $('cm-retomar');
+    if (salvo && salvo.sala && Array.isArray(salvo.ordem)) {
+      const g = Math.min(255, salvo.jogo || 0);
+      box.hidden = false;
+      box.replaceChildren(
+        el('h2', { class: 'cm-h', text: 'Sua Copa em andamento' }),
+        el('p', { class: 'note', text: 'Sala ' + salvo.sala + ' · ' + (g >= 255 ? 'terminou' : FASES[faseDe(g)] + ', confronto ' + (g + 1) + ' de 255') }),
+        el('div', { class: 'cm-retomar-btns' }, [
+          btn('Continuar a Copa', 'btn', () => { copa = salvo; abrirComoDono(); }),
+          btn('Descartar', 'btn btn-ghost', () => { if (confirm('Descartar essa Copa? A chave e os resultados somem.')) { localStorage.removeItem(KEY); renderSetup(); } })
+        ])
+      );
+    } else box.hidden = true;
+    $('cm-criar').textContent = salvo ? 'Criar outra sala (a de cima é descartada)' : 'Criar sala e sortear a chave';
+  }
+  function renderLista() {
+    $('cm-lista').replaceChildren(...musicas.map((m) => el('li', {}, [el('img', { src: m.c, alt: '', loading: 'lazy' }), el('span', {}, [el('strong', { text: m.t }), el('small', { text: m.a + (m.br ? ' · 🇧🇷' : '') })])])));
+  }
+
+  function init() {
+    // link especial do clipe (?clipe=chave), como no Avaliar álbum; e o convite (?sala=…&convite=…)
+    const u = new URL(location.href);
+    const ch = u.searchParams.get('clipe');
+    if (ch) { try { localStorage.setItem(CLIP_CHAVE, ch); } catch { /* nada */ } }
+    const salaUrl = String(u.searchParams.get('sala') || '').toUpperCase(), conviteUrl = u.searchParams.get('convite') || '';
+    if (ch || conviteUrl) {
+      // tira as chaves do endereço (para não aparecerem na live); a sala fica, para recarregar a página
+      u.searchParams.delete('clipe'); u.searchParams.delete('convite');
+      history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+    }
+    fetch('/api/clipe/status', { headers: clipHdr() }).then((r) => r.json()).then((j) => { clipLiberado = !!(j && j.on); $('cm-clipes-opt').hidden = !clipLiberado; }).catch(() => {});
+
+    $('cm-criar').addEventListener('click', () => {
+      if (load(KEY, null) && !confirm('Criar uma sala nova descarta a Copa que está em andamento. Continuar?')) return;
+      criar();
+    });
+    // convite: pelo link (ou guardado de antes, ao recarregar a página)
+    const conviteSalvo = salaUrl && (load(KEY_EU, {})[salaUrl] || {}).convite;
+    const convite = conviteUrl || conviteSalvo || '';
+    if (/^[A-Z0-9]{6}$/.test(salaUrl) && convite) {
+      $('cm-convite-info').textContent = 'Convite para a sala ' + salaUrl + '.';
+      $('cm-entrar').hidden = false;
+      $('cm-entrar').addEventListener('click', () => {
+        if (!(Live.saved().channel || '')) { $('cm-erro').textContent = 'Conecte o chat da sua live primeiro (no alto da página).'; return; }
+        $('cm-erro').textContent = '';
+        abrirComoConvidado(salaUrl, convite);
+      });
+    } else $('cm-convite-info').textContent = 'Nenhum convite aberto.';
+
+    $('cm-voto1').addEventListener('click', () => votar(1));
+    $('cm-voto2').addEventListener('click', () => votar(2));
+    $('cm-traduzir').checked = trOn();
+    $('cm-traduzir').addEventListener('change', () => { save('conteudinho:cm-traduzir', $('cm-traduzir').checked); if ($('cm-traduzir').checked) letras.forEach((L) => traduzir(L)); letraKey = ''; });
+    $('cm-clipes').addEventListener('change', () => { pub.clipes = $('cm-clipes').checked; enviarEstado(); });
+    $('cm-ver-chave').addEventListener('click', () => { faseVista = -1; renderChave(); $('cm-chave-dlg').showModal(); });
+    $('cm-convidar').addEventListener('click', async () => {
+      const link = location.origin + '/copa-das-musicas?sala=' + sala + '&convite=' + encodeURIComponent(copa.convite);
+      try { await navigator.clipboard.writeText(link); note('Link de convite copiado. Mande só para os streamers (quem tiver o link entra e vota como streamer).'); }
+      catch { prompt('Copie o link de convite:', link); }
+    });
+    $('cm-home').addEventListener('click', () => {
+      if (!confirm('Voltar à tela inicial?' + (souDono ? ' A Copa fica salva: dá para continuar depois.' : ''))) return;
+      pararTudo();
+      if (es) { es.close(); es = null; }
+      sala = ''; snap = null; souDono = false;
+      history.replaceState(history.state, '', location.pathname);
+      view('setup');
+    });
+    // teclas: 1 e 2 votam (fora de campos de texto)
+    document.addEventListener('keydown', (e) => {
+      if ($('play').hidden || e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test(e.target.tagName)) return;
+      if (e.key === '1' || e.key === '2') votar(Number(e.key));
+    });
+    setInterval(mandarVotos, 1000);
+    setInterval(() => { if (!$('play').hidden) { renderPlayer(); renderLetra(); renderVotoBtns(); } }, 250);
+    window.addEventListener('beforeunload', (e) => { if (souDono && pub.votacao === 'aberta') { e.preventDefault(); e.returnValue = ''; } });
+
+    liveBar($('livebar'), onChat, null, { semAtraso: true });
+    // canal "teste": chat de mentira votando 1 ou 2
+    Live.simulator(() => (Math.random() < 0.15 ? ['kkkk', 'que confronto', 'essa é fácil', '10/10'][Math.floor(Math.random() * 4)] : Math.random() < 0.58 ? '1' : '2'));
+
+    fetch('/copa-musicas-2026.json').then((r) => r.json()).then((j) => {
+      musicas = j.musicas;
+      $('cm-lista-fonte').textContent = 'Fonte: ' + j.fonte + '. Atualizada em ' + j.geradoEm.split('-').reverse().join('/') + '.';
+      renderLista();
+      renderSetup();
+      // o dono recarregou a página no meio da Copa: volta direto
+      const salvo = load(KEY, null);
+      if (salvo && salaUrl && salvo.sala === salaUrl) { copa = salvo; abrirComoDono(); }
+      else if (/^[A-Z0-9]{6}$/.test(salaUrl) && convite && (Live.saved().channel || '') && conviteSalvo) abrirComoConvidado(salaUrl, convite);
+    });
+    // a convite fica visível para o dono
+    const mostrarConvite = () => { $('cm-convidar').hidden = !souDono; $('cm-clipes').checked = !!pub.clipes; };
+    setInterval(mostrarConvite, 1000);
+    window.__cm = { estado: () => ({ souDono, sala, eu, pub, snap, copa, alvo, SP: Object.assign({}, SP, { ctrl: !!SP.ctrl }), contJogo, cont: [...cont], meuVoto }), chat: onChat, musicaDe, lerVoto, encaixarClipe };
+  }
+  init();
+})();

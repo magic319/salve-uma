@@ -657,18 +657,28 @@ async function pesquisarFaixa(artist, track, dur) {
   return escolherClipe(cands, artist, track, dur);
 }
 
-// Desligado por padrão: a busca gasta a cota da API do YouTube, então só liga com CLIPES_LIGADO=1 no ambiente.
+// Desligado por padrão: a busca gasta a cota da API do YouTube. Liga para todos com CLIPES_LIGADO=1, ou só para
+// quem abriu o link especial (/avaliar-album?clipe=<CLIPES_CHAVE>): a página guarda a chave e manda em cada pedido.
 // Desligado, nem o que já está guardado é entregue, e a página esconde a opção do clipe.
+// Trocar CLIPES_CHAVE no ambiente invalida o link antigo (a página apaga a chave velha sozinha).
 const CLIPES_LIGADO = process.env.CLIPES_LIGADO === '1';
-app.get('/api/clipe/status', (req, res) => res.json({ on: CLIPES_LIGADO }));
+const CLIPES_CHAVE = String(process.env.CLIPES_CHAVE || '');
+function clipeLiberado(req) {
+  if (CLIPES_LIGADO) return true;
+  const k = String(req.get('x-clipe-chave') || '');
+  if (CLIPES_CHAVE.length < 16 || k.length !== CLIPES_CHAVE.length) return false;
+  return require('crypto').timingSafeEqual(Buffer.from(k), Buffer.from(CLIPES_CHAVE));
+}
+app.get('/api/clipe/status', (req, res) => { res.set('Cache-Control', 'no-store'); res.json({ on: clipeLiberado(req) }); });
 app.get('/api/clipe', async (req, res) => {
-  if (!CLIPES_LIGADO) return res.json({ off: true, desligado: true });
+  if (!clipeLiberado(req)) return res.json({ off: true, desligado: true });
   const artist = String(req.query.artista || '').trim().slice(0, 200), track = String(req.query.faixa || '').trim().slice(0, 200);
   const dur = Math.max(0, Math.min(7200, Number(req.query.dur) || 0));
   if (!artist || !track) return res.status(400).json({ error: 'faltou artista ou faixa' });
   const k = CLIP_V + clipNorm(artist) + '|' + clipNorm(semVersao(track));
   const hit = clipes.get(k);
-  if (hit && !(hit.none && Date.now() - (hit.at || 0) > CLIP_TTL)) { res.set('Cache-Control', 'public, max-age=86400'); return res.json(hit); }
+  // private: a resposta depende da chave; só o navegador de quem pediu guarda
+  if (hit && !(hit.none && Date.now() - (hit.at || 0) > CLIP_TTL)) { res.set('Cache-Control', 'private, max-age=86400'); return res.json(hit); }
   if (!process.env.YOUTUBE_API_KEY) return res.json({ off: true });
   if (!clipIndo.has(k)) {
     const now = Date.now();
@@ -683,7 +693,7 @@ app.get('/api/clipe', async (req, res) => {
     if (clipes.size > 50000) clipes.clear();
     clipes.set(k, body);
     saveClipes();
-    res.set('Cache-Control', 'public, max-age=86400');
+    res.set('Cache-Control', 'private, max-age=86400');
     res.json(body);
   } catch (e) {
     if (e.cota) return res.status(429).json({ error: 'A cota do YouTube de hoje acabou: cole o link do clipe.' });
@@ -691,6 +701,9 @@ app.get('/api/clipe', async (req, res) => {
     res.status(502).json({ error: 'não deu para buscar o clipe' });
   }
 });
+
+// Copa das Músicas: salas com vários streamers votando juntos (lib/copa-musicas.js)
+require('./lib/copa-musicas')(app, express);
 
 // Modo live: chave atual do chat da Kick (Pusher). A Kick troca essa chave sem aviso, então
 // ela é pedida para a própria Kick. O navegador tenta pedir direto; esta rota é o plano B

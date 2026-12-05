@@ -1085,6 +1085,8 @@
   // A versão do clipe pode ser diferente da do álbum, então ele acompanha o tempo da música de perto, sem exigir precisão.
   const CLIP_KEY = 'conteudinho:aa-clipes';
   let clipLiberado = false; // o servidor diz se o clipe está ligado (/api/clipe/status); desligado, a opção some
+  const CLIP_CHAVE = 'conteudinho:aa-clipe-chave'; // chave do link especial, que libera o clipe só para quem tem
+  const clipHdr = () => { try { const k = localStorage.getItem(CLIP_CHAVE); return k ? { 'X-Clipe-Chave': k } : {}; } catch { return {}; } };
   const clipOn = () => clipLiberado && setting('aa-clipe', true);
   const clips = new Map(); // faixa -> { st: 'busca' | 'ok' | 'none' | 'off' | 'erro', id, title, src: 'auto' | 'link', bad }
   let clipAlbum = null;
@@ -1113,7 +1115,7 @@
     const c = { st: 'busca' };
     clips.set(i, c);
     renderClipStatus();
-    fetch('/api/clipe?' + new URLSearchParams({ artista: t.artist || album.artist, faixa: t.title, dur: String(Math.round(t.dur || 0)), v: '4' })) // v: a busca mudou, não usa resposta guardada no navegador
+    fetch('/api/clipe?' + new URLSearchParams({ artista: t.artist || album.artist, faixa: t.title, dur: String(Math.round(t.dur || 0)), v: '4' }), { headers: clipHdr() }) // v: a busca mudou, não usa resposta guardada no navegador
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((j) => { if (j.id) Object.assign(c, { st: 'ok', id: j.id, title: j.title || '', src: 'auto' }); else c.st = j.off ? 'manual' : 'none'; })
       .catch(() => { c.st = 'erro'; setTimeout(() => { if (clips.get(i) === c) clips.delete(i); }, 60000); }) // tenta de novo daqui a pouco
@@ -1489,8 +1491,18 @@
   }
 
   function init() {
-    fetch('/api/clipe/status').then((r) => r.json()).then((j) => {
+    // link especial do clipe (?clipe=chave): guarda a chave e tira do endereço, para não aparecer na live
+    try {
+      const u = new URL(location.href), ch = u.searchParams.get('clipe');
+      if (ch) {
+        localStorage.setItem(CLIP_CHAVE, ch);
+        u.searchParams.delete('clipe');
+        history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+      }
+    } catch { /* sem armazenamento: fica sem clipe */ }
+    fetch('/api/clipe/status', { headers: clipHdr() }).then((r) => r.json()).then((j) => {
       clipLiberado = !!(j && j.on);
+      if (!clipLiberado) try { localStorage.removeItem(CLIP_CHAVE); } catch { /* nada */ } // chave trocada no servidor: a velha não vale mais
       document.querySelectorAll('.aa-clip-opt').forEach((x) => { x.hidden = !clipLiberado; });
       const b = $('aa-clipe'), s = $('aa-clip-som');
       if (b) b.checked = clipOn();
