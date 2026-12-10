@@ -5,9 +5,13 @@
  * 3) fase de grupos (todos contra todos) e mata-mata (pênaltis se empatar);
  * 4) cada jogo é simulado lance a lance e animado no campinho;
  * 5) estatísticas: artilheiro, garçom, luva de ouro e craque (a Copa não dá pontos no placar da live).
+ *
+ * Multi-chat: numa sala (lib/copa-chat.js), vários streamers juntam os chats na mesma Copa. Cada um
+ * manda quem se inscreveu no próprio chat; o dono sorteia e simula tudo e manda o campeonato para a
+ * sala. Os outros mostram o mesmo jogo, no mesmo ponto da animação (seguem o relógio do dono).
  */
 window.Copa = (function () {
-  const { $, el, shuffle, liveBar, setting, seg } = Kit;
+  const { $, el, shuffle, liveBar, setting, seg, load, save } = Kit;
   // clubes europeus de verdade: nome, escudo (public/escudos) e cor da camisa
   const CLUBES = [
     ['Real Madrid', 'real-madrid', '#f2f2f2'], ['Barcelona', 'barcelona', '#a50044'], ['Manchester United', 'manchester-united', '#da291c'],
@@ -41,13 +45,50 @@ window.Copa = (function () {
   const matchColors = (m) => [m.a.color, [m.b.color, '#f4f4f4', '#1c1c1c', '#fde100'].find((c) => dist(c, m.a.color) > 150) || '#1c1c1c'];
   const isLight = (h) => { const [r, g, b] = rgb(h); return r * 0.3 + g * 0.59 + b * 0.11 > 170; };
   const AV_KEY = 'conteudinho:avatares';
-  let phase = 'none', inscritos = new Map(), regTimer = null, regEnds = 0, teams = [], reserves = [], groups = [], bracket = [], stats = {}, queue = [], current = null, anim = null, speed = Number(localStorage.getItem('conteudinho:cp-speed')) || 2;
+  let phase = 'none', inscritos = new Map(), regTimer = null, regEnds = 0, regTotal = 60000, teams = [], reserves = [], groups = [], bracket = [], stats = {}, queue = [], current = null, anim = null, speed = Number(localStorage.getItem('conteudinho:cp-speed')) || 2;
+  let nextId = 1, fimMostrado = 0, tabelaOn = false;
   const avatars = (() => { try { return new Map(Object.entries(JSON.parse(localStorage.getItem(AV_KEY) || '{}'))); } catch { return new Map(); } })();
   const images = new Map();
 
-  const VIEWS = ['setup', 'inscricao', 'times', 'jogo', 'campeao'];
-  const view = (name) => VIEWS.forEach((v) => { $(v).hidden = v !== name; });
+  // ---------- sala (multi-chat) ----------
+  const API = '/api/copa-chat';
+  const KEY_SALA = 'conteudinho:copa-chat-sala'; // a sala que eu criei: { sala, dono, convite }
+  const KEY_EU = 'conteudinho:copa-chat-eu'; // por sala: { sid, chave, convite }
+  let sala = '', souDono = false, minha = null, eu = null, es = null, snap = null, offset = -Infinity, restaurar = false, copaN = 0;
+  const multi = () => !!sala;
+  const convidado = () => !!sala && !souDono;
+  const comando = () => !convidado(); // quem comanda: no modo solo, o próprio streamer; na sala, o dono
+  const agoraServ = () => Date.now() + (Number.isFinite(offset) ? offset : 0);
+
+  // cor de cada chat (na ordem em que os streamers entraram na sala: a mesma para todo mundo)
+  const CORES = ['#ffd23f', '#3ee6ff', '#ff5ca8', '#7cff6b', '#b38cff', '#ff8f4a', '#4dd4a8', '#ff6b6b', '#6b9bff', '#f5f5f5', '#c6ff3e', '#ffb3e6'];
+  const coresCanal = new Map();
+  function corCanal(c) {
+    if (!multi() || !c) return '';
+    c = String(c).toLowerCase();
+    if (!coresCanal.has(c)) coresCanal.set(c, CORES[coresCanal.size % CORES.length]);
+    return coresCanal.get(c);
+  }
+  // sorteio repetível (a mesma animação no dono e nos outros)
+  function seeded(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function note(t, erro) { const n = $('cc-note'); n.textContent = t || ''; n.classList.toggle('aa-warn', !!erro); }
+
+  const VIEWS = ['setup', 'espera', 'inscricao', 'times', 'jogo', 'campeao'];
+  function view(name) {
+    VIEWS.forEach((v) => { $(v).hidden = v !== name; });
+    const palco = VIEWS.includes(name) && name !== 'setup';
+    $('palco').hidden = !palco;
+    document.body.classList.toggle('cc-jogando', palco);
+    $('cc-screen').dataset.v = name;
+    $('cc-chat-canal').textContent = Live.saved().channel || '';
+    document.querySelectorAll('.cc-blk[data-v]').forEach((b) => { b.hidden = !b.dataset.v.split(' ').includes(name); });
+    if (name !== 'jogo') mostrarTabela(false);
+    renderTopo();
+    renderDock();
+    renderChats();
+  }
   function onLiveChange(on) {
+    if (multi()) { if (on && !eu) entrar(); return; }
     if (!on && phase !== 'none' && phase !== 'setup') return;
     if (on) { if (phase === 'none') { phase = 'setup'; view('setup'); } } else { phase = 'none'; view('none'); }
   }
@@ -107,41 +148,154 @@ window.Copa = (function () {
   }
 
   // ---------- inscrição ----------
+  // canal "teste" (chat de mentira): as contas de mentira ganham um prefixo por página, para dois testes não se misturarem na sala
+  const TAG_TESTE = Math.random().toString(36).slice(2, 6);
+  let paraMandar = [], mandando = false, ultimoOi = 0, fechando = false;
   function openRegistration() {
     inscritos = new Map();
     phase = 'inscricao';
-    view('inscricao');
     $('cp-inscritos').replaceChildren();
+    $('cp-insc-msg').textContent = '';
+    note('');
     const secs = Number(setting('cp-insc', 60));
     regEnds = Date.now() + secs * 1000;
+    regTotal = secs * 1000;
+    view('inscricao');
+    if (multi()) {
+      paraMandar = [];
+      api('/' + sala + '/inscricao', { headers: donoHdr(), json: { aberta: true, dur: secs, limpar: true } }).catch(() => note('Não deu para abrir a inscrição na sala. Tente de novo.', true));
+      publicar();
+    }
     clearInterval(regTimer);
     regTimer = setInterval(regTick, 250);
     regTick();
-    Live.simulator(() => 'eu quero jogar');
   }
   function regTick() {
-    const left = Math.max(0, Math.ceil((regEnds - Date.now()) / 1000));
-    $('cp-insc-timer').textContent = left + ' s';
-    const n = inscritos.size;
-    $('cp-insc-count').textContent = n + (n === 1 ? ' inscrito' : ' inscritos') + ' · ' + Math.floor(n / 5) + (Math.floor(n / 5) === 1 ? ' time' : ' times');
-    $('cp-insc-close').disabled = n < 10;
-    if (left <= 0) closeRegistration();
+    let fim = regEnds;
+    if (multi() && snap && snap.insc) {
+      if (snap.insc.aberta) { fim = snap.insc.fim - (agoraServ() - Date.now()); regTotal = (snap.insc.dur || 60) * 1000; }
+      else if (convidado()) fim = 0;
+    }
+    const ms = Math.max(0, fim - Date.now());
+    const left = Math.ceil(ms / 1000);
+    $('cp-insc-timer').textContent = fechando ? '…' : String(left);
+    $('cc-timer-arc').style.strokeDashoffset = String(100 - Math.min(1, ms / regTotal) * 100);
+    $('cc-timer').classList.toggle('pouco', left <= 10);
+    const n = inscritos.size, t = Math.floor(n / 5);
+    $('cc-count-n').textContent = String(n);
+    $('cp-insc-count').textContent = (n === 1 ? 'inscrito' : 'inscritos') + ' · ' + t + (t === 1 ? ' time' : ' times');
+    $('cp-insc-close').disabled = n < 10 || fechando;
+    if (left <= 0 && comando() && !fechando && phase === 'inscricao') closeRegistration();
+  }
+  // chat ao vivo embaixo da câmera (o da live de quem está nesta página), com os emotes da Kick
+  const feed = [];
+  let feedPend = false;
+  const nameColor = (n) => { let h = 0; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) % 360; return 'hsl(' + h + ' 75% 68%)'; };
+  function msgNodes(text) {
+    const out = [], re = /\[emote:(\d+):([^\]]*)\]/g;
+    let last = 0, m;
+    while ((m = re.exec(text))) {
+      if (m.index > last) out.push(document.createTextNode(text.slice(last, m.index)));
+      out.push(el('img', { class: 'aa-emote', src: 'https://files.kick.com/emotes/' + m[1] + '/fullsize', alt: m[2], title: m[2] }));
+      last = re.lastIndex;
+    }
+    if (last < text.length) out.push(document.createTextNode(text.slice(last)));
+    return out;
+  }
+  // só as mensagens novas entram (e só elas animam); as mais velhas saem por cima
+  function noFeed(msg) {
+    feed.push({ name: String(msg.name || 'alguém'), text: String(msg.text || '').slice(0, 300) });
+    if (feed.length > 24) feed.splice(0, feed.length - 24);
+    if (feedPend) return;
+    feedPend = true;
+    requestAnimationFrame(() => {
+      feedPend = false;
+      const box = $('cc-feed');
+      box.append(...feed.splice(0).map((m) => el('li', {}, [el('strong', { style: 'color:' + nameColor(m.name), text: m.name }), el('span', {}, msgNodes(m.text))])));
+      while (box.children.length > 24) box.firstElementChild.remove();
+    });
   }
   function onChat(msg) {
-    if (phase !== 'inscricao' || !msg.user || inscritos.has(msg.user) || inscritos.size >= 160) return;
-    const p = { user: msg.user, name: msg.name, slug: msg.slug || (Live.saved().channel === 'teste' ? '' : String(msg.name).toLowerCase().replace(/_/g, '-')) };
-    inscritos.set(msg.user, p);
-    $('cp-inscritos').append(el('span', { class: 'cp-chip', 'data-slug': p.slug || '' }, [avatarEl(p), el('span', { text: p.name })]));
-    wantAvatar(p.slug);
+    noFeed(msg);
+    if (phase !== 'inscricao' || !msg.user) return;
+    const teste = Live.saved().channel === 'teste';
+    const p = { user: teste && multi() ? 't' + TAG_TESTE + '-' + msg.user : msg.user, name: msg.name, slug: msg.slug || (teste ? '' : String(msg.name).toLowerCase().replace(/_/g, '-')) };
+    if (multi()) {
+      // na sala, a inscrição vale pelo servidor (quem está em dois chats entra uma vez só)
+      if (!eu || inscritos.has(p.user) || paraMandar.some((x) => x.user === p.user)) return;
+      paraMandar.push(p);
+      return;
+    }
+    if (inscritos.has(p.user) || inscritos.size >= 160) return;
+    addInscrito(p);
   }
-  function closeRegistration() {
+  function addInscrito(p) {
+    inscritos.set(p.user, p);
+    const cor = corCanal(p.canal);
+    $('cp-inscritos').prepend(el('span', { class: 'cp-chip' + (cor ? ' tem-canal' : ''), 'data-slug': p.slug || '', style: cor ? '--cc:' + cor : '' }, [avatarEl(p), el('span', { text: p.name })]));
+    $('cp-inscritos').classList.toggle('muitos', inscritos.size > 70);
+    wantAvatar(p.slug);
+    if (!multi()) renderChats();
+  }
+  // manda para a sala quem falou no meu chat (e, de tempos em tempos, um "estou aqui")
+  async function mandarInscritos() {
+    if (!multi() || !eu || mandando) return;
+    const oi = Date.now() - ultimoOi > 10000;
+    if (!paraMandar.length && !oi) return;
+    const lista = paraMandar.splice(0, 60);
+    mandando = true;
+    ultimoOi = Date.now();
+    try {
+      const r = await fetch(API + '/' + sala + '/inscrever', { method: 'POST', headers: { 'X-Streamer': eu.sid + ':' + eu.chave, 'Content-Type': 'text/plain' }, body: JSON.stringify({ lista }) });
+      if (r.status === 403 || r.status === 404) { paraMandar.unshift(...lista); entrarDeNovo(); }
+      else if (!r.ok) throw new Error();
+    } catch { paraMandar.unshift(...lista); }
+    mandando = false;
+  }
+  function syncInscritos(list) {
+    if (phase !== 'inscricao') return;
+    list.forEach((p) => { if (!inscritos.has(p.user)) addInscrito(p); });
+  }
+  async function closeRegistration() {
+    if (fechando || !comando()) return;
+    if (multi()) {
+      // fecha na sala e espera uns segundos pelo chat atrasado; aí vale a lista da sala
+      fechando = true;
+      regTick();
+      renderDock();
+      note('Fechando a inscrição: esperando as últimas mensagens do chat…');
+      try {
+        await api('/' + sala + '/inscricao', { headers: donoHdr(), json: { aberta: false } });
+        await new Promise((r) => setTimeout(r, 3500));
+        await mandarInscritos();
+        const j = await api('/' + sala + '/inscricao', { headers: donoHdr(), json: { aberta: false } });
+        (j.inscritos || []).forEach((p) => { if (!inscritos.has(p.user)) addInscrito(p); });
+      } catch { /* fica com o que já chegou pela sala */ }
+      fechando = false;
+      note('');
+    }
     clearInterval(regTimer);
-    Live.simulator(null);
-    if (inscritos.size < 10) { $('cp-insc-msg').textContent = 'Precisa de pelo menos 10 pessoas (2 times). Abra a inscrição de novo.'; phase = 'setup'; view('setup'); return; }
+    if (inscritos.size < 10) {
+      $('cp-insc-msg').textContent = 'Precisa de pelo menos 10 pessoas (2 times). Abra a inscrição de novo.';
+      voltarAoComeco();
+      note('Precisa de pelo menos 10 pessoas (2 times). Abra a inscrição de novo.', true);
+      return;
+    }
     makeTeams();
     phase = 'times';
     renderTeams();
     view('times');
+    publicar();
+  }
+  // volta para antes da inscrição (na sala, a espera; sozinho, a tela inicial)
+  function voltarAoComeco() {
+    clearInterval(regTimer);
+    stopAnimation();
+    current = null;
+    phase = multi() ? 'espera' : 'setup';
+    if (multi() && souDono) api('/' + sala + '/inscricao', { headers: donoHdr(), json: { aberta: false } }).catch(() => {});
+    view(phase);
+    publicar();
   }
 
   // ---------- times e cartinhas ----------
@@ -192,17 +346,27 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     players.forEach((p) => { stats[p.user] = { p, gols: 0, assist: 0, defesas: 0, sofridos: 0, jogos: 0, semSofrer: 0, notaSum: 0, mvps: 0 }; });
     buildTournament();
   }
+  // os times na tela: cartões que cabem todos no palco (mais times, mais colunas)
   function renderTeams() {
-    $('cp-times-info').textContent = teams.length + ' times de 5 · ' + groups.length + (groups.length === 1 ? ' grupo' : ' grupos') + (reserves.length ? ' · ' + reserves.length + ' na reserva (' + reserves.map((p) => p.name).join(', ') + ')' : '');
-    $('cp-times').replaceChildren(...teams.map((t) => el('div', { class: 'cp-team', style: '--tc:' + t.color }, [
-      el('div', { class: 'cp-team-head' }, [el('img', { class: 'cp-crest-lg', src: t.crest, alt: '' }), el('strong', { text: t.name }), el('span', { class: 'cp-ovr', text: 'Geral ' + t.ovr })]),
-      el('ol', { class: 'cp-cards' }, t.players.map((p) => el('li', { class: 'cp-card' }, [
-        avatarEl(p, t.color),
-        el('span', { class: 'cp-card-name' }, [el('strong', { text: p.name }), el('small', { text: p.pos === 'GOL' ? 'GOL ' + p.gk + ' · DEF ' + p.def : 'FIN ' + p.fin + ' · PAS ' + p.pas + ' · DEF ' + p.def + ' · VEL ' + p.vel })]),
-        el('span', { class: 'cp-pos', text: p.pos + ' ' + p.ovr })
-      ])))
+    const n = teams.length;
+    $('cp-times-info').textContent = n + ' times de 5 · ' + groups.length + (groups.length === 1 ? ' grupo' : ' grupos') + (reserves.length ? ' · ' + reserves.length + ' na reserva' : '');
+    const cols = n <= 2 ? 2 : n <= 6 ? 3 : n <= 12 ? 4 : n <= 20 ? 5 : 6;
+    const box = $('cp-times');
+    box.style.setProperty('--cols', cols);
+    box.style.setProperty('--rows', Math.ceil(n / cols));
+    box.classList.toggle('denso', Math.ceil(n / cols) > 3);
+    box.replaceChildren(...teams.map((t, i) => el('div', { class: 'cp-team', style: '--tc:' + t.color + ';--i:' + i }, [
+      el('div', { class: 'cp-team-head' }, [el('img', { class: 'cp-crest-lg', src: t.crest, alt: '' }), el('strong', { text: t.name }), el('span', { class: 'cp-ovr', text: String(t.ovr) })]),
+      el('ol', { class: 'cp-cards' }, t.players.map((p) => {
+        const cor = corCanal(p.canal);
+        return el('li', { class: 'cp-card' + (cor ? ' tem-canal' : ''), style: cor ? '--cc:' + cor : '' }, [
+          avatarEl(p, t.color),
+          el('span', { class: 'cp-card-name' }, [el('strong', { text: p.name }), el('small', { text: p.pos === 'GOL' ? 'GOL ' + p.gk + ' · DEF ' + p.def : 'FIN ' + p.fin + ' · PAS ' + p.pas + ' · VEL ' + p.vel })]),
+          el('span', { class: 'cp-pos', text: p.pos + ' ' + p.ovr })
+        ]);
+      }))
     ])));
-    renderGroups($('cp-grupos-pre'));
+    $('cc-gmini').replaceChildren(...groups.map((gr) => el('div', { class: 'cc-gm' }, [el('strong', { text: 'Grupo ' + gr.name }), el('ul', {}, gr.teams.map((t) => el('li', {}, [teamTag(t)])))])));
   }
 
   // ---------- campeonato ----------
@@ -216,10 +380,11 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     order.forEach((t, i) => groups[i % g].teams.push(t));
     groups.forEach((gr) => gr.teams.forEach((t) => { gr.table[t.id] = { t, j: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0, pts: 0 }; }));
     queue = [];
+    nextId = 1;
     // rodadas dos grupos (todos contra todos), intercalando os grupos
     const rounds = groups.map((gr) => roundRobin(gr.teams).map((r) => r.map(([a, b]) => ({ a, b, fase: 'Grupo ' + gr.name, group: gr }))));
     const maxR = Math.max(...rounds.map((r) => r.length));
-    for (let r = 0; r < maxR; r++) rounds.forEach((gr) => (gr[r] || []).forEach((m) => queue.push(m)));
+    for (let r = 0; r < maxR; r++) rounds.forEach((gr) => (gr[r] || []).forEach((m) => { m.id = nextId++; queue.push(m); }));
     bracket = [];
   }
   function roundRobin(list) {
@@ -234,7 +399,7 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     }
     return out;
   }
-  const sorted = (gr) => Object.values(gr.table).sort((x, y) => y.pts - x.pts || (y.gp - y.gc) - (x.gp - x.gc) || y.gp - x.gp || Math.random() - 0.5);
+  const sorted = (gr) => Object.values(gr.table).sort((x, y) => y.pts - x.pts || (y.gp - y.gc) - (x.gp - x.gc) || y.gp - x.gp || x.t.id - y.t.id); // empate em tudo: ordem fixa (a mesma em todas as telas da sala)
   function nextKnockoutRound() {
     if (!bracket.length) {
       // classificados: 2 por grupo (1 grupo só: final entre os 2 primeiros)
@@ -253,7 +418,7 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     }
     const round = bracket[bracket.length - 1];
     const fase = round.length === 1 ? 'Final' : round.length === 2 ? 'Semifinal' : round.length === 4 ? 'Quartas de final' : 'Oitavas de final';
-    round.forEach((m) => { m.fase = fase; m.ko = true; queue.push(m); });
+    round.forEach((m) => { m.fase = fase; m.ko = true; m.id = nextId++; queue.push(m); });
     return true;
   }
 
@@ -264,6 +429,9 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     const score = [0, 0];
     const tally = { posse: [0, 0], chutes: [0, 0], noGol: [0, 0], faltas: [0, 0], escanteios: [0, 0] };
     const nota = {};
+    // estatísticas deste jogo: só entram na Copa no fim do jogo (applyResult)
+    const D = {};
+    const st = (pl) => D[pl.user] || (D[pl.user] = { gols: 0, assist: 0, defesas: 0, sofridos: 0, jogos: 0, semSofrer: 0, notaSum: 0, mvps: 0 });
     T.forEach((t) => t.players.forEach((pl) => { nota[pl.user] = 6; }));
     const bump = (pl, v) => { nota[pl.user] += v; };
     let pos = Math.random() < 0.5 ? 0 : 1, holder = 3 + rnd(0, 1), p = 0.5, lastPasser = null, s = 0, chain = 0, forcePass = false;
@@ -291,13 +459,13 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
         score[pos]++;
         const assist = !pen && kind !== 'falta' && lastPasser != null ? T[pos].players[lastPasser] : null;
         ev.push({ t: 'gol', team: pos, from: holder, p, minute, who: att, assist, pen, kind, score: score.slice() });
-        stats[att.user].gols++; bump(att, kind === 'falta' ? 1.6 : 1.3);
-        if (assist) { stats[assist.user].assist++; bump(assist, 0.8); }
-        stats[gk.user].sofridos++; bump(gk, -0.35);
+        st(att).gols++; bump(att, kind === 'falta' ? 1.6 : 1.3);
+        if (assist) { st(assist).assist++; bump(assist, 0.8); }
+        st(gk).sofridos++; bump(gk, -0.35);
         pos = 1 - pos; holder = 3 + rnd(0, 1); p = 0.5; lastPasser = null;
         return;
       }
-      stats[gk.user].defesas++; bump(gk, pen ? 1 : 0.45);
+      st(gk).defesas++; bump(gk, pen ? 1 : 0.45);
       // o goleiro espalma para escanteio (não em pênalti nem em sequência infinita de escanteios)
       const toCorner = !pen && chain < 2 && Math.random() < 0.32;
       ev.push({ t: 'defesa', team: pos, from: holder, p, minute, who: att, gk, pen, kind, corner: toCorner });
@@ -387,8 +555,8 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     m.score = score;
     m.tally = tally;
     // estatísticas de jogo
-    [0, 1].forEach((k) => T[k].players.forEach((pl) => { stats[pl.user].jogos++; }));
-    [0, 1].forEach((k) => { if (score[1 - k] === 0) { stats[T[k].players[0].user].semSofrer++; bump(T[k].players[0], 0.5); } });
+    [0, 1].forEach((k) => T[k].players.forEach((pl) => { st(pl).jogos++; }));
+    [0, 1].forEach((k) => { if (score[1 - k] === 0) { st(T[k].players[0]).semSofrer++; bump(T[k].players[0], 0.5); } });
     // mata-mata empatado: pênaltis
     if (m.ko && score[0] === score[1]) {
       // 5 cobranças para cada lado (acaba antes se um não alcança mais o outro); depois, alternadas até alguém errar
@@ -410,14 +578,19 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     if (m.winner) m.winner.players.forEach((pl) => bump(pl, 0.3));
     // notas de 3 a 10 e o craque do jogo
     const all = T[0].players.concat(T[1].players);
-    all.forEach((pl) => { nota[pl.user] = Math.round(Math.max(3, Math.min(10, nota[pl.user])) * 10) / 10; stats[pl.user].notaSum += nota[pl.user]; });
+    all.forEach((pl) => { nota[pl.user] = Math.round(Math.max(3, Math.min(10, nota[pl.user])) * 10) / 10; st(pl).notaSum += nota[pl.user]; });
     m.notas = nota;
     m.mvp = all.slice().sort((x, y) => nota[y.user] - nota[x.user])[0];
-    stats[m.mvp.user].mvps++;
+    st(m.mvp).mvps++;
     m.events = ev;
+    m.delta = D;
     return m;
   }
+  // o resultado só entra na tabela e nas estatísticas no fim do jogo (durante o jogo, nada de spoiler)
   function applyResult(m) {
+    if (m.done) return;
+    m.done = true;
+    Object.entries(m.delta || {}).forEach(([u, d]) => { const s = stats[u]; if (s) Object.keys(d).forEach((k) => { s[k] += d[k]; }); });
     if (m.group) {
       const A = m.group.table[m.a.id], B = m.group.table[m.b.id];
       A.j++; B.j++; A.gp += m.score[0]; A.gc += m.score[1]; B.gp += m.score[1]; B.gc += m.score[0];
@@ -427,26 +600,54 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
 
   // ---------- jogo na tela ----------
   function playNext() {
+    if (!comando()) return;
     if (!queue.length && !nextKnockoutRound()) return finishCup();
     const m = queue.shift();
-    current = simulate(m);
+    simulate(m);
+    m.seed = 1 + Math.floor(Math.random() * 2147483646);
+    m.animado = !m.group || setting('cp-grupos', 'animado') === 'animado';
+    mostrarJogo(m);
+    publicar();
+  }
+  // semAnimar: o dono voltou para a sala no meio de um jogo (aí mostra direto o resultado)
+  function mostrarJogo(m, semAnimar) {
+    current = m;
     phase = 'jogo';
+    fimMostrado = 0;
     view('jogo');
-    const animado = !m.group || setting('cp-grupos', 'animado') === 'animado';
+    const COL = matchColors(m);
     $('cp-fase').textContent = m.fase;
-    $('cp-placar').replaceChildren(teamTag(m.a), el('b', { class: 'cp-gols', id: 'cp-gols', text: '0 x 0' }), teamTag(m.b));
+    $('cc-ta').style.setProperty('--tc', COL[0]);
+    $('cc-tb').style.setProperty('--tc', COL[1]);
+    $('cc-ta').replaceChildren(el('img', { class: 'cc-team-crest', src: m.a.crest, alt: '' }), el('span', { class: 'cc-team-n', text: m.a.name }));
+    $('cc-tb').replaceChildren(el('span', { class: 'cc-team-n', text: m.b.name }), el('img', { class: 'cc-team-crest', src: m.b.crest, alt: '' }));
+    $('cp-gols').textContent = '0 x 0';
+    $('cc-pen').textContent = '';
     $('cp-relogio').textContent = "0'";
     $('cp-lances').replaceChildren();
-    $('cp-resumo').hidden = true;
-    $('cp-next').hidden = true;
-    $('cp-skip').hidden = !animado;
-    $('cp-speed').hidden = !animado;
+    renderStrip(m);
     renderSide();
-    if (animado) startAnimation(m); else endMatch(true);
+    if (m.animado && !m.done && !semAnimar) startAnimation(m); else endMatch(true);
+    renderDock();
   }
   const teamTag = (t) => el('span', { class: 'cp-tag' }, [el('img', { class: 'cp-crest', src: t.crest, alt: '' }), el('span', { text: t.name })]);
   function lance(text, cls) { $('cp-lances').prepend(el('li', { class: cls || '', text })); }
   const goalTitle = (e) => (e.pen ? 'GOL de pênalti!' : e.kind === 'falta' ? 'GOL de falta!' : e.kind === 'cabeca' ? 'GOL de cabeça!' : 'GOL!');
+  // faixa embaixo do campo: durante o jogo, a tabela do grupo (ou a rodada do mata-mata); no fim, o resumo
+  function renderStrip(m) {
+    const box = $('cc-strip');
+    box.className = 'cc-strip';
+    if (m.group) box.replaceChildren(el('p', { class: 'cc-strip-h', text: 'Grupo ' + m.group.name }), groupTable(m.group, [m.a.id, m.b.id]));
+    else {
+      const round = bracket.find((r) => r.some((x) => x.id === m.id)) || [m];
+      box.replaceChildren(el('p', { class: 'cc-strip-h', text: m.fase }), el('div', { class: 'cc-strip-ko' }, round.map((x) => koItem(x))));
+    }
+  }
+  function koItem(x) {
+    return el('p', { class: 'cp-ko' + (current && x.id === current.id ? ' now' : '') + (x.done ? ' done' : '') }, [
+      teamTag(x.a), el('b', { text: x.done ? x.score[0] + ' x ' + x.score[1] + (x.pens ? ' (' + x.pens[0] + 'x' + x.pens[1] + ')' : '') : 'x' }), teamTag(x.b)
+    ]);
+  }
 
   // posições base (fração do campo) do time que ataca para a direita: GOL, ZAG, ZAG, ATA, ATA
   const BASE = [[0.05, 0.5], [0.22, 0.3], [0.22, 0.68], [0.4, 0.4], [0.4, 0.76]];
@@ -472,6 +673,9 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
 
   function startAnimation(m) {
     stopAnimation();
+    const rand = seeded(m.seed || 1); // o mesmo sorteio no dono e nos outros (para onde vai o chute, o pulo do goleiro)
+    let prog = 0, ffwd = false, lastSync = 0; // prog: quanto da animação já passou (é o que a sala sincroniza)
+    const sfx = (k) => { if (!ffwd) Kit.sfx(k); }; // calado quando a animação corre para alcançar o dono
     const cv = $('cp-campo');
     const ctx = cv.getContext('2d');
     const W = cv.width, H = cv.height;
@@ -583,12 +787,12 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
       } else {
         // chute: gol, defesa, fora ou trave
         const gx = e.team === 0 ? 0.985 : 0.015;
-        shotTo = e.t === 'fora' ? { x: e.team === 0 ? 1.03 : -0.03, y: Math.random() < 0.5 ? 0.33 : 0.67 }
-          : e.t === 'trave' ? { x: gx, y: Math.random() < 0.5 ? 0.42 : 0.58 }
-            : { x: gx, y: 0.44 + Math.random() * 0.12 };
+        shotTo = e.t === 'fora' ? { x: e.team === 0 ? 1.03 : -0.03, y: rand() < 0.5 ? 0.33 : 0.67 }
+          : e.t === 'trave' ? { x: gx, y: rand() < 0.5 ? 0.42 : 0.58 }
+            : { x: gx, y: 0.44 + rand() * 0.12 };
         holder = [e.team, e.from];
         dive = e.t === 'defesa' ? clamp(shotTo.y, 0.38, 0.62)
-          : e.t === 'gol' ? (Math.random() < 0.45 ? 1 - shotTo.y : 0.5 + (shotTo.y - 0.5) * 0.45) // canto errado ou atrasado
+          : e.t === 'gol' ? (rand() < 0.45 ? 1 - shotTo.y : 0.5 + (shotTo.y - 0.5) * 0.45) // canto errado ou atrasado
             : 0.5 + (clamp(shotTo.y, 0.3, 0.7) - 0.5) * 0.4;
       }
       const min = e.minute + "' ";
@@ -596,9 +800,9 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
         net = { side: e.team, start: clock + evDur * GOAL_AT };
         impact = () => {
           shown = e.score;
-          burst(e.team);
+          if (!ffwd) burst(e.team);
           lance('⚽ ' + min + goalTitle(e) + ' ' + e.who.name + ' (' + T[e.team].name + ')' + (e.assist ? ' · assistência de ' + e.assist.name : ''), 'gol');
-          Kit.sfx('acerto');
+          sfx('acerto');
         };
         impact.at = clock + evDur * GOAL_AT;
       } else if (e.t === 'defesa' || e.t === 'fora' || e.t === 'trave') {
@@ -613,7 +817,7 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
         foul = { k: e.team, idx: e.from, until: clock + evDur + 500 };
         show(e.pen ? 'PÊNALTI!' : 'FALTA', e.who.name + ' em ' + e.victim.name);
         lance(e.pen ? '⚠️ ' + min + 'Pênalti! ' + e.who.name + ' derruba ' + e.victim.name : '🚫 ' + min + 'Falta de ' + e.who.name + ' em ' + e.victim.name, e.pen ? 'pen' : '');
-        Kit.sfx('tick');
+        sfx('tick');
       } else if (e.t === 'cobranca' && e.direct) {
         const kk = T[e.team].players[e.from];
         show('COBRANÇA DE FALTA', kk.name + ' vai para a bola');
@@ -621,22 +825,20 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
       } else if (e.t === 'escanteio') {
         show('ESCANTEIO', T[e.team].name);
         lance('🚩 ' + min + 'Escanteio para o ' + T[e.team].name + ', ' + T[e.team].players[e.from].name + ' vai cobrar');
-        Kit.sfx('tick');
+        sfx('tick');
       } else if (e.t === 'corte' && e.cross) lance('🧱 ' + min + e.who.name + ' afasta o cruzamento');
     }
     // um erro num quadro não pode travar o jogo na tela: segue para o próximo quadro
     function frame(now) {
       try { step(now); } catch (err) { console.error(err); if (anim && !anim.stopped) anim.raf = requestAnimationFrame(frame); }
     }
-    function step(now) {
-      if (!anim || anim.stopped) return;
-      const realDt = lastReal == null ? 16 : Math.min(50, now - lastReal);
-      lastReal = now;
-      if (!Kit.isPaused()) {
-        const dt = realDt * speed;
-        clock += dt;
-        const s = dt / 1000;
-        if (penIdx < 0) {
+    // avança a animação (realDt: ms de relógio de verdade); true = o jogo acabou
+    function advance(realDt) {
+      const dt = realDt * speed;
+      clock += dt;
+      prog += realDt * (penIdx < 0 ? speed : penSpeed());
+      const s = dt / 1000;
+      if (penIdx < 0) {
           if (clock >= INTRO && (i < 0 || clock - evStart >= evDur)) { if (!anim.done) nextEvent(); }
           if (impact && clock >= impact.at) runImpact();
           const e = ev();
@@ -702,24 +904,56 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
           $('cp-gols').textContent = shown[0] + ' x ' + shown[1];
           if (anim.done && clock - evStart >= evDur) {
             if (m.pens) { penIdx = 0; penStart = penClock = 0; $('cp-relogio').textContent = 'Pênaltis'; lance('🥅 Disputa de pênaltis!', 'gol'); }
-            else return finish();
+            else return true;
           }
-        } else {
+      } else {
           penClock += realDt * penSpeed();
           const el2 = penClock - penStart, kick = m.kicks[penIdx];
           // revela o resultado da cobrança atual
           if (kick && penShown <= penIdx && el2 >= PEN_DUR * PEN_CALL) {
             penShown = penIdx + 1;
-            Kit.sfx(kick.goal ? 'acerto' : 'tick');
+            sfx(kick.goal ? 'acerto' : 'tick');
             const tm = (kick.k === 0 ? m.a : m.b).name;
             lance(kick.goal ? '✅ ' + kick.who.name + ' (' + tm + ') converte o pênalti' : kick.saved ? '🧤 ' + kick.gk.name + ' defende o pênalti de ' + kick.who.name + ' (' + tm + ')' : '❌ ' + kick.who.name + ' (' + tm + ') chuta o pênalti para fora', kick.goal ? 'gol' : '');
           }
           if (kick && el2 >= PEN_DUR) { penIdx++; penStart = penClock; }
-          if (!kick && el2 >= PEN_END) return finish();
-        }
+          if (!kick && el2 >= PEN_END) return true;
+      }
         confetti.forEach((c) => { c.vy += 0.9 * s; c.vx *= 1 - s * 1.2; c.x += c.vx * s * 0.56; c.y += c.vy * s; c.r += c.vr * s; c.life -= s; });
         for (let n = confetti.length - 1; n >= 0; n--) if (confetti[n].life <= 0) confetti.splice(n, 1);
+      return false;
+    }
+    // na sala, quem não é o dono segue o relógio do dono: atrasado, acelera (muito atrasado, pula direto);
+    // adiantado, espera
+    function seguirDono() {
+      const R = snap && snap.relogio;
+      if (!R || R.id !== m.id) return 0; // o dono ainda não começou este jogo
+      speed = R.vel || speed;
+      const alvo = R.t + (R.pausa ? 0 : Math.max(0, agoraServ() - R.em) * (R.r || speed));
+      let diff = alvo - prog;
+      if (diff > 4000) {
+        ffwd = true;
+        for (let n = 0; n < 50000 && diff > 600; n++) {
+          const antes = prog;
+          if (advance(40)) { ffwd = false; return -1; }
+          diff -= prog - antes;
+        }
+        ffwd = false;
       }
+      return R.pausa && diff < 150 ? 0 : clamp(1 + diff / 1200, 0, 3);
+    }
+    function step(now) {
+      if (!anim || anim.stopped) return;
+      const realDt = lastReal == null ? 16 : Math.min(50, now - lastReal);
+      lastReal = now;
+      const mult = convidado() ? seguirDono() : 1;
+      if (mult < 0) return finish();
+      if (!Kit.isPaused() && mult > 0 && advance(realDt * mult)) return finish();
+      if (souDono && now - lastSync > 500) { lastSync = now; mandarRelogio(); }
+      paint();
+      anim.raf = requestAnimationFrame(frame);
+    }
+    function paint() {
       const e = ev();
       const bEl = banner ? clock - banner.start : 0;
       const nEl = net ? clock - net.start : -1;
@@ -734,15 +968,22 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
       });
       // antes de começar: os dois escudos, e a tela some revelando o campo
       if (clock < INTRO) overlayPre(ctx, W, H, m, clamp((INTRO - clock) / (INTRO * 0.3), 0, 1));
-      anim.raf = requestAnimationFrame(frame);
     }
     function finish() { runImpact(); endMatch(false); }
-    anim = { stopped: false, done: false, raf: requestAnimationFrame(frame) };
+    // o dono terminou o jogo: corre até o fim sem esperar (os lances aparecem todos)
+    function terminar() {
+      if (!anim || anim.stopped) return;
+      ffwd = true;
+      for (let n = 0; n < 50000; n++) if (advance(40)) break;
+      ffwd = false;
+      finish();
+    }
+    anim = { m, stopped: false, done: false, raf: requestAnimationFrame(frame), terminar, estado: () => ({ id: m.id, t: Math.round(prog), vel: speed, r: penIdx < 0 ? speed : penSpeed(), pausa: Kit.isPaused() }) };
   }
   function stopAnimation() { if (anim) { anim.stopped = true; cancelAnimationFrame(anim.raf); anim = null; } }
 
   function rr(ctx, x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
-  const FONT = (w, px, f) => w + ' ' + Math.round(px) + 'px ' + (f === 'd' ? '"Inter Tight", ' : 'Inter, ') + 'system-ui, sans-serif';
+  const FONT = (w, px, f) => w + ' ' + Math.round(px) + 'px ' + (f === 'd' ? 'Archivo, ' : 'Inter, ') + 'system-ui, sans-serif';
   function crestAt(ctx, t, cx, cy, size) {
     const im = crestImg(t);
     if (!im) return;
@@ -758,9 +999,9 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
   }
   function pitch(ctx, W, H, T, net) {
     const M = 26;
-    for (let s = 0; s < 12; s++) { ctx.fillStyle = s % 2 ? '#2e8b47' : '#2a8042'; ctx.fillRect(s * W / 12, 0, W / 12 + 1, H); }
+    for (let s = 0; s < 12; s++) { ctx.fillStyle = s % 2 ? '#22803f' : '#1d7339'; ctx.fillRect(s * W / 12, 0, W / 12 + 1, H); }
     const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.2, W / 2, H / 2, W * 0.7);
-    vg.addColorStop(0, 'rgba(255,255,255,0.04)'); vg.addColorStop(1, 'rgba(0,0,0,0.22)');
+    vg.addColorStop(0, 'rgba(255,255,255,0.06)'); vg.addColorStop(1, 'rgba(0,0,0,0.38)');
     ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2.5;
     ctx.strokeRect(M, M, W - 2 * M, H - 2 * M);
@@ -812,9 +1053,12 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
       if (isLight(col) || idx === 0) { ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.arc(x, y, R + 2, 0, Math.PI * 2); ctx.stroke(); }
       const name = p.name.length > 12 ? p.name.slice(0, 11) + '…' : p.name;
       ctx.font = FONT(600, R * 0.56); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const tw = ctx.measureText(name).width + 12, ty = y + R + 11;
-      ctx.fillStyle = 'rgba(10,14,12,.6)'; rr(ctx, x - tw / 2, ty - 9, tw, 18, 9); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.fillText(name, x, ty + 0.5);
+      // na sala, a bolinha na cor do chat de onde a pessoa veio
+      const cc = corCanal(p.canal), dot = cc ? 10 : 0;
+      const tw = ctx.measureText(name).width + 12 + dot, ty = y + R + 11;
+      ctx.fillStyle = 'rgba(10,14,12,.66)'; rr(ctx, x - tw / 2, ty - 9, tw, 18, 9); ctx.fill();
+      if (cc) { ctx.fillStyle = cc; ctx.beginPath(); ctx.arc(x - tw / 2 + 9, ty, 3.5, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = '#fff'; ctx.fillText(name, x + dot / 2, ty + 0.5);
       // quem sofreu a falta: balão com "!"
       if (S.foul && S.foul.k === k && S.foul.idx === idx) {
         const fx = x + R * 0.85, fy = y - R * 1.15;
@@ -977,56 +1221,57 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
   function endMatch(quick) {
     stopAnimation();
     const m = current;
-    applyResult(m);
+    if (!m) return;
+    if (comando()) applyResult(m); // na sala, os outros recebem a tabela pronta do dono
+    fimMostrado = m.id;
     Kit.sfx('revela');
-    $('cp-gols').textContent = m.score[0] + ' x ' + m.score[1] + (m.pens ? ' (pên. ' + m.pens[0] + ' x ' + m.pens[1] + ')' : '');
+    $('cp-gols').textContent = m.score[0] + ' x ' + m.score[1];
+    $('cc-pen').textContent = m.pens ? 'pênaltis ' + m.pens[0] + ' x ' + m.pens[1] : '';
     $('cp-relogio').textContent = 'Fim';
-    if (quick) m.events.filter((e) => e.t === 'gol').forEach((e) => lance('⚽ ' + e.minute + "' " + goalTitle(e) + ' ' + e.who.name + (e.assist ? ' · assistência de ' + e.assist.name : '')));
+    if (quick) m.events.filter((e) => e.t === 'gol').forEach((e) => lance('⚽ ' + e.minute + "' " + goalTitle(e) + ' ' + e.who.name + (e.assist ? ' · assistência de ' + e.assist.name : ''), 'gol'));
     if (m.pens && quick) lance('🥅 Pênaltis: ' + m.kicks.map((k) => (k.goal ? '✓ ' : '✗ ') + k.who.name).join(' · '), 'gol');
     lance('🏁 Fim de jogo: ' + m.a.name + ' ' + m.score[0] + ' x ' + m.score[1] + ' ' + m.b.name + (m.pens ? ' (pênaltis ' + m.pens[0] + ' x ' + m.pens[1] + ')' : '') + (m.winner && m.ko ? ' · ' + m.winner.name + ' avança' : ''), 'fim');
     drawEnd(m);
     renderResumo(m);
-    $('cp-skip').hidden = true;
-    $('cp-speed').hidden = true;
-    $('cp-next').hidden = false;
-    const nx = queue[0];
-    $('cp-next').textContent = nx ? 'Próximo: ' + nx.a.name + ' x ' + nx.b.name + ' →' : bracket.length && bracket[bracket.length - 1].length === 1 && bracket[bracket.length - 1][0] === m ? 'Ver o campeão 🏆' : 'Próxima fase →';
     renderSide();
+    renderDock();
+    publicar();
   }
-  // estatísticas do jogo embaixo do campo
+  // no fim do jogo, a faixa embaixo do campo vira o resumo: notas de um time, estatísticas, notas do outro
   function renderResumo(m) {
     const t = m.tally, tot = t.posse[0] + t.posse[1] || 1;
     const rows = [['Posse de bola', Math.round((t.posse[0] / tot) * 100) + '%', Math.round((t.posse[1] / tot) * 100) + '%', t.posse], ['Finalizações', t.chutes[0], t.chutes[1], t.chutes], ['No gol', t.noGol[0], t.noGol[1], t.noGol], ['Faltas', t.faltas[0], t.faltas[1], t.faltas], ['Escanteios', t.escanteios[0], t.escanteios[1], t.escanteios]];
     const notas = (team) => el('ol', { class: 'cp-notas' }, team.players.slice().sort((x, y) => m.notas[y.user] - m.notas[x.user]).map((p) => el('li', { class: p === m.mvp ? 'mvp' : '' }, [avatarEl(p, team.color), el('span', { text: p.name }), el('b', { text: m.notas[p.user].toFixed(1).replace('.', ',') })])));
-    $('cp-resumo').replaceChildren(
+    const box = $('cc-strip');
+    box.className = 'cc-strip resumo';
+    box.replaceChildren(
+      el('div', { class: 'cc-strip-notas' }, [notas(m.a)]),
       el('div', { class: 'cp-resumo-stats' }, rows.map(([label, a, b, raw]) => {
         const s = raw[0] + raw[1] || 1;
         return el('div', { class: 'cp-rs' }, [el('b', { text: String(a) }), el('span', { text: label }), el('b', { text: String(b) }),
           el('span', { class: 'cp-rs-bar' }, [el('i', { style: 'width:' + (raw[0] / s) * 100 + '%' }), el('i', { style: 'width:' + (raw[1] / s) * 100 + '%' })])]);
       })),
-      el('div', { class: 'cp-resumo-notas' }, [el('div', {}, [teamTag(m.a), notas(m.a)]), el('div', {}, [teamTag(m.b), notas(m.b)])])
+      el('div', { class: 'cc-strip-notas' }, [notas(m.b)])
     );
-    $('cp-resumo').hidden = false;
   }
-  function drawStatic(m) { drawEnd(m); }
   function skip() {
-    if (!anim || !current) return;
+    if (!anim || !current || !comando()) return;
     stopAnimation();
     $('cp-lances').replaceChildren();
     endMatch(true);
   }
 
   // ---------- tabela e estatísticas ----------
+  function groupTable(gr, destaque) {
+    return el('table', { class: 'cp-table' }, [
+      el('thead', {}, [el('tr', {}, ['Time', 'P', 'J', 'V', 'E', 'D', 'SG'].map((h) => el('th', { text: h })))]),
+      el('tbody', {}, sorted(gr).map((r, i) => el('tr', { class: (i < 2 ? 'cl' : '') + (destaque && destaque.includes(r.t.id) ? ' agora' : '') }, [
+        el('td', {}, [teamTag(r.t)]), el('td', { text: String(r.pts) }), el('td', { text: String(r.j) }), el('td', { text: String(r.v) }), el('td', { text: String(r.e) }), el('td', { text: String(r.d) }), el('td', { text: String(r.gp - r.gc) })
+      ])))
+    ]);
+  }
   function renderGroups(box) {
-    box.replaceChildren(...groups.map((gr) => el('div', { class: 'cp-group' }, [
-      el('strong', { text: 'Grupo ' + gr.name }),
-      el('table', { class: 'cp-table' }, [
-        el('thead', {}, [el('tr', {}, ['Time', 'P', 'J', 'V', 'E', 'D', 'SG'].map((h) => el('th', { text: h })))]),
-        el('tbody', {}, sorted(gr).map((r, i) => el('tr', { class: i < 2 ? 'cl' : '' }, [
-          el('td', {}, [teamTag(r.t)]), el('td', { text: String(r.pts) }), el('td', { text: String(r.j) }), el('td', { text: String(r.v) }), el('td', { text: String(r.e) }), el('td', { text: String(r.d) }), el('td', { text: String(r.gp - r.gc) })
-        ])))
-      ])
-    ])));
+    box.replaceChildren(...groups.map((gr) => el('div', { class: 'cp-group' }, [el('strong', { text: 'Grupo ' + gr.name }), groupTable(gr)])));
   }
   const top = (key, n) => Object.values(stats).filter((s) => s[key] > 0).sort((a, b) => b[key] - a[key] || b.jogos - a.jogos).slice(0, n || 5);
   const luvas = (n) => Object.values(stats).filter((s) => s.p.pos === 'GOL' && s.jogos).sort((a, b) => (b.semSofrer * 3 + b.defesas) - (a.semSofrer * 3 + a.defesas) || a.sofridos - b.sofridos).slice(0, n || 5);
@@ -1038,8 +1283,9 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     return el('div', { class: 'cp-stat' }, [el('strong', { text: title }), rows.length ? el('ol', {}, rows.map((s) => el('li', {}, [avatarEl(s.p, teams[s.p.team] && teams[s.p.team].color), el('span', { text: s.p.name }), el('b', { text: fmt(s) })]))) : el('p', { class: 'note', text: 'Ninguém ainda.' })]);
   }
   function renderSide() {
+    if (!tabelaOn) return;
     renderGroups($('cp-grupos'));
-    $('cp-chave').replaceChildren(...bracket.map((round) => el('div', { class: 'cp-round' }, [el('strong', { text: round[0].fase }), ...round.map((m) => el('p', { class: 'cp-ko' + (m === current ? ' now' : '') }, [teamTag(m.a), el('b', { text: m.score ? m.score[0] + ' x ' + m.score[1] + (m.pens ? ' (' + m.pens[0] + 'x' + m.pens[1] + ')' : '') : 'x' }), teamTag(m.b)]))])));
+    $('cp-chave').replaceChildren(...(bracket.length ? bracket.map((round) => el('div', { class: 'cp-round' }, [el('strong', { text: round[0].fase }), ...round.map(koItem)])) : [el('p', { class: 'note', text: 'Começa depois dos grupos.' })]));
     $('cp-stats').replaceChildren(
       statList('⚽ Artilharia', top('gols'), (s) => s.gols + (s.gols === 1 ? ' gol' : ' gols')),
       statList('🎯 Assistências', top('assist'), (s) => String(s.assist)),
@@ -1047,45 +1293,442 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
       statList('⭐ Melhores notas', ranqueNotas().slice(0, 5), (s) => notaFmt(media(s)) + (s.mvps ? ' · ' + s.mvps + '★' : ''))
     );
   }
+  function mostrarTabela(on) {
+    tabelaOn = !!on;
+    $('cc-tabela').hidden = !tabelaOn;
+    $('cc-tab-btn').setAttribute('aria-pressed', String(tabelaOn));
+    if (tabelaOn) renderSide();
+  }
 
   // ---------- campeão ----------
   function finishCup() {
     stopAnimation();
+    if (!bracket.length) return;
     phase = 'campeao';
     const final = bracket[bracket.length - 1][0];
     const champ = final.winner, vice = champ === final.a ? final.b : final.a;
     const art = top('gols', 1)[0], gar = top('assist', 1)[0], luva = luvas(1)[0], mvp = craque();
-    $('cp-campeao-nome').replaceChildren(teamTag(champ));
-    $('cp-campeao-elenco').replaceChildren(...champ.players.map((p) => el('span', { class: 'cp-chip' }, [avatarEl(p, champ.color), el('span', { text: p.name })])));
+    $('cc-screen').style.setProperty('--champ', champ.color);
+    $('cc-champ-crest').replaceChildren(el('img', { src: champ.crest, alt: '' }));
+    $('cp-campeao-nome').textContent = champ.name;
+    $('cp-campeao-elenco').replaceChildren(...champ.players.map((p) => {
+      const cor = corCanal(p.canal);
+      return el('span', { class: 'cp-chip' + (cor ? ' tem-canal' : ''), style: cor ? '--cc:' + cor : '' }, [avatarEl(p, champ.color), el('span', {}, [el('strong', { text: p.name }), el('small', { text: p.pos + (cor ? ' · chat de ' + p.canal : '') })])]);
+    }));
     $('cp-premios').replaceChildren(
       ...[['⚽ Artilheiro', art, art && art.gols + (art.gols === 1 ? ' gol' : ' gols')], ['🎯 Garçom', gar, gar && gar.assist + (gar.assist === 1 ? ' assistência' : ' assistências')], ['🧤 Luva de ouro', luva, luva && luva.defesas + ' defesas'], ['⭐ Craque da Copa', mvp, mvp && 'nota média ' + notaFmt(media(mvp)) + ' · ' + (mvp.p.pos === 'GOL' ? mvp.defesas + ' defesas' : mvp.gols + ' gols · ' + mvp.assist + ' assist.')]]
-        .filter(([, s]) => s).map(([t, s, info]) => el('div', { class: 'cp-premio' }, [el('small', { text: t }), avatarEl(s.p, teams[s.p.team].color), el('strong', { text: s.p.name }), el('span', { text: info })]))
+        .filter(([, s]) => s).map(([t, s, info], i) => el('div', { class: 'cp-premio', style: '--i:' + i }, [el('small', { text: t }), avatarEl(s.p, teams[s.p.team].color), el('strong', { text: s.p.name }), el('span', { text: info })]))
     );
-    $('cp-campeao-info').textContent = 'Final: ' + final.a.name + ' ' + final.score[0] + ' x ' + final.score[1] + ' ' + final.b.name + (final.pens ? ' (pênaltis ' + final.pens[0] + ' x ' + final.pens[1] + ')' : '') + '. Vice: ' + vice.name + '.';
+    $('cp-campeao-info').textContent = 'Final: ' + final.a.name + ' ' + final.score[0] + ' x ' + final.score[1] + ' ' + final.b.name + (final.pens ? ' (pênaltis ' + final.pens[0] + ' x ' + final.pens[1] + ')' : '') + ' · Vice: ' + vice.name;
+    renderRank(champ);
     Kit.sfx('revela');
     view('campeao');
-    window.scrollTo(0, 0);
+    publicar();
+  }
+  // ao lado do campeão: na sala, qual chat foi melhor; sozinho, as melhores notas da Copa
+  function renderRank(champ) {
+    const box = $('cc-rank');
+    if (!multi()) {
+      $('cc-rank-h').textContent = 'Melhores notas';
+      box.replaceChildren(...ranqueNotas().slice(0, 8).map((s) => el('li', {}, [avatarEl(s.p, teams[s.p.team] && teams[s.p.team].color), el('span', { text: s.p.name }), el('b', { text: notaFmt(media(s)) })])));
+      return;
+    }
+    $('cc-rank-h').textContent = 'O melhor chat';
+    const C = {};
+    Object.values(stats).forEach((s) => {
+      const c = s.p.canal;
+      if (!c) return;
+      const r = C[c] || (C[c] = { canal: c, gols: 0, jog: 0, camp: 0 });
+      r.gols += s.gols; r.jog++;
+      if (champ.players.includes(s.p)) r.camp++;
+    });
+    const L = Object.values(C).sort((a, b) => b.camp - a.camp || b.gols - a.gols || b.jog - a.jog);
+    box.replaceChildren(...L.map((r, i) => el('li', { class: 'cc-rk' + (i === 0 ? ' top' : ''), style: '--cc:' + corCanal(r.canal) }, [
+      el('b', { class: 'cc-rk-pos', text: String(i + 1) }),
+      el('span', { class: 'cc-rk-n' }, [el('strong', { text: r.canal }), el('small', { text: r.jog + (r.jog === 1 ? ' jogador' : ' jogadores') + ' · ' + r.gols + (r.gols === 1 ? ' gol' : ' gols') })]),
+      r.camp ? el('span', { class: 'cc-rk-camp', text: '🏆 ' + r.camp }) : null
+    ])));
+  }
+
+  // ---------- topo do palco, chats e controles ----------
+  function etapas() {
+    const g = groups.length;
+    const ko = g >= 8 ? ['Oitavas', 'Quartas', 'Semi', 'Final'] : g >= 4 ? ['Quartas', 'Semi', 'Final'] : g >= 2 ? ['Semi', 'Final'] : ['Final'];
+    return ['Inscrição', 'Times', 'Grupos'].concat(ko);
+  }
+  function renderTopo() {
+    const E = etapas();
+    let now = -1, f = 0;
+    if (phase === 'inscricao') now = 0;
+    else if (phase === 'times') now = 1;
+    else if (phase === 'campeao') now = E.length;
+    else if (phase === 'jogo' && current) {
+      if (current.group) {
+        now = 2;
+        const total = groups.reduce((s, gr) => s + (gr.teams.length * (gr.teams.length - 1)) / 2, 0) || 1;
+        const feitos = groups.reduce((s, gr) => s + Object.values(gr.table).reduce((a, r) => a + r.j, 0) / 2, 0);
+        f = feitos / total;
+      } else {
+        const nome = { 'Oitavas de final': 'Oitavas', 'Quartas de final': 'Quartas', Semifinal: 'Semi', Final: 'Final' }[current.fase];
+        now = E.indexOf(nome);
+        const round = bracket.find((r) => r.some((x) => x.id === current.id)) || [];
+        f = round.length ? round.filter((x) => x.done).length / round.length : 0;
+      }
+    }
+    $('cc-segs').replaceChildren(...E.map((t, i) => el('li', { class: i < now ? 'feito' : i === now ? 'now' : '', style: i === now ? '--f:' + f : '', text: t })));
+    $('cc-modo').textContent = multi() ? 'multi-chat' : '';
+    $('cc-modo').hidden = !multi();
+    $('cc-salatag').textContent = multi() ? 'Sala ' + sala : '';
+    $('cc-codigo').textContent = sala;
+  }
+  function renderChats() {
+    const box = $('cc-chats');
+    if (!multi()) {
+      const ch = Live.saved().channel || 'seu chat';
+      box.replaceChildren(el('li', { class: 'cc-chat', style: '--cc:var(--st-acc)' }, [el('i', { class: 'cc-chat-dot' }), el('span', { class: 'cc-chat-n', text: ch }), el('b', { text: String(inscritos.size) }), el('span', { class: 'cc-chat-bar' }, [el('i', { style: 'width:' + Math.min(100, (inscritos.size / 160) * 100) + '%' })])]));
+      $('cc-chats-n').textContent = '';
+      return;
+    }
+    const L = (snap && snap.streamers) || [];
+    L.forEach((s) => corCanal(s.canal));
+    const max = Math.max(1, ...L.map((s) => s.n));
+    box.replaceChildren(...L.map((s) => el('li', { class: 'cc-chat' + (s.on ? '' : ' off'), style: '--cc:' + corCanal(s.canal) }, [
+      el('i', { class: 'cc-chat-dot' }),
+      el('span', { class: 'cc-chat-n', text: s.canal + (s.dono ? ' · dono' : '') }),
+      el('b', { text: String(s.n) }),
+      el('span', { class: 'cc-chat-bar' }, [el('i', { style: 'width:' + (s.n / max) * 100 + '%' })]),
+      souDono && !s.dono ? tirarBtn(s) : null
+    ])));
+    $('cc-chats-n').textContent = L.length + (L.length === 1 ? ' live' : ' lives');
+    const st = $('cc-espera-st');
+    if (st) st.textContent = souDono ? (L.length > 1 ? 'Tudo pronto? Abra a inscrição na barra de baixo.' : 'Copie o convite na barra de baixo e mande para os outros streamers.') : 'Esperando o dono da sala abrir a inscrição…';
+  }
+  function tirarBtn(s) {
+    const b = el('button', { type: 'button', class: 'cc-chat-x', title: 'Tirar da sala', 'aria-label': 'Tirar ' + s.canal + ' da sala', text: '×' });
+    b.addEventListener('click', () => { if (confirm('Tirar ' + s.canal + ' da sala?')) api('/' + sala + '/remover', { headers: donoHdr(), json: { sid: s.sid } }).catch(() => {}); });
+    return b;
+  }
+  function renderDock() {
+    const v = phase, cmd = comando();
+    const show = (id, on) => { $(id).hidden = !on; };
+    show('cc-abrir', cmd && v === 'espera');
+    show('cp-insc-close', cmd && v === 'inscricao');
+    $('cp-insc-close').disabled = inscritos.size < 10 || fechando;
+    show('cp-insc-cancel', cmd && v === 'inscricao' && !fechando);
+    show('cp-comecar', cmd && v === 'times');
+    show('cp-sortear', cmd && v === 'times');
+    const rodando = v === 'jogo' && !!anim;
+    const acabou = v === 'jogo' && !!current && fimMostrado === current.id && !anim;
+    show('cp-skip', cmd && rodando);
+    show('cp-next', cmd && acabou);
+    if (acabou) {
+      const nx = queue[0], last = bracket[bracket.length - 1];
+      $('cp-next').textContent = nx ? 'Próximo: ' + nx.a.name + ' x ' + nx.b.name + ' →' : last && last.length === 1 && last[0].id === current.id ? 'Ver o campeão 🏆' : 'Próxima fase →';
+    }
+    show('cp-nova', cmd && v === 'campeao');
+    show('cc-seguindo', !cmd);
+    show('cc-dock-speed', cmd && rodando);
+    show('cc-dock-tab', v === 'jogo');
+    show('cc-dock-sala', souDono);
+    $('cc-dock-sala-cod').textContent = sala;
+    $('cc-dock-t').textContent = { espera: 'Sala', inscricao: 'Inscrição', times: 'Times', jogo: current ? current.fase : 'Jogo', campeao: 'Fim da Copa' }[v] || 'Copa';
+  }
+
+  // ---------- conversa com a sala ----------
+  async function api(path, opts) {
+    const o = Object.assign({ method: 'POST', headers: {} }, opts);
+    if (o.json !== undefined) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(o.json); delete o.json; }
+    const r = await fetch(API + path, o);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(j.error || 'erro ' + r.status), { status: r.status, code: j.error });
+    return j;
+  }
+  const donoHdr = () => (souDono && minha ? { 'X-Dono': minha.dono } : {});
+
+  // o campeonato inteiro, como está na tela do dono (os jogadores vão por id nos lances)
+  const ref = (m) => ({ id: m.id, a: m.a.id, b: m.b.id, fase: m.fase, ko: !!m.ko, g: m.group ? m.group.name : '', done: !!m.done, score: m.done ? m.score : null, pens: m.done ? m.pens || null : null, w: m.done && m.winner ? m.winner.id : null });
+  function serial() {
+    const E = { v: 1, n: ++copaN, fase: phase, nextId };
+    if (!['times', 'jogo', 'campeao'].includes(phase)) { E.fase = phase === 'inscricao' ? 'inscricao' : 'espera'; return E; }
+    const u = (p) => (p ? p.user : null);
+    E.jogadores = teams.flatMap((t) => t.players).concat(reserves).map((p) => ({ user: p.user, name: p.name, slug: p.slug || '', canal: p.canal || '', fin: p.fin, pas: p.pas, def: p.def, vel: p.vel, gk: p.gk, pos: p.pos || '', team: p.team == null ? -1 : p.team, ovr: p.ovr || 0 }));
+    E.times = teams.map((t) => ({ id: t.id, name: t.name, crest: t.crest, color: t.color, ovr: t.ovr, p: t.players.map(u) }));
+    E.reservas = reserves.map(u);
+    E.grupos = groups.map((g) => ({ name: g.name, times: g.teams.map((t) => t.id), tab: Object.values(g.table).map((r) => [r.t.id, r.j, r.v, r.e, r.d, r.gp, r.gc, r.pts]) }));
+    E.chave = bracket.map((r) => r.map(ref));
+    E.fila = queue.map(ref);
+    E.stats = Object.values(stats).map((s) => [s.p.user, s.gols, s.assist, s.defesas, s.sofridos, s.jogos, s.semSofrer, Math.round(s.notaSum * 10) / 10, s.mvps]);
+    if (current && (phase === 'jogo' || phase === 'campeao')) {
+      const m = current;
+      E.jogo = Object.assign(ref(m), {
+        score: m.score, pens: m.pens || null, w: m.winner ? m.winner.id : null, tally: m.tally, notas: m.notas, mvp: u(m.mvp), seed: m.seed || 1, animado: !!m.animado,
+        delta: m.done ? null : m.delta,
+        kicks: (m.kicks || []).map((k) => ({ k: k.k, who: u(k.who), gk: u(k.gk), goal: k.goal, saved: k.saved })),
+        events: m.events.map((e) => { const o = Object.assign({}, e); ['who', 'assist', 'gk', 'victim'].forEach((f) => { if (o[f]) o[f] = o[f].user; }); return o; })
+      });
+    }
+    return E;
+  }
+  let envio = null;
+  function publicar() {
+    if (!souDono || !sala) return;
+    clearTimeout(envio);
+    envio = setTimeout(async () => {
+      try {
+        const r = await fetch(API + '/' + sala + '/copa', { method: 'POST', headers: { 'X-Dono': minha.dono, 'Content-Type': 'text/plain' }, body: JSON.stringify(serial()) });
+        if (r.status === 404) recriar(); else if (!r.ok) throw new Error();
+      } catch { setTimeout(publicar, 3000); }
+    }, 40);
+  }
+  function mandarRelogio() {
+    if (!souDono || !sala || !anim || !anim.estado) return;
+    api('/' + sala + '/relogio', { headers: donoHdr(), json: anim.estado() }).catch(() => {});
+  }
+  // o campeonato que chegou da sala; comoDono: o dono voltou (recarregou a página) e continua daqui
+  function aplicar(E, comoDono) {
+    if (!E || E.v !== 1) return;
+    if (E.fase === 'espera') { if (phase !== 'espera') { clearInterval(regTimer); stopAnimation(); current = null; phase = 'espera'; view('espera'); } return; }
+    if (E.fase === 'inscricao') {
+      if (phase !== 'inscricao') {
+        stopAnimation(); current = null;
+        inscritos = new Map();
+        $('cp-inscritos').replaceChildren();
+        phase = 'inscricao';
+        regTotal = ((snap && snap.insc && snap.insc.dur) || 60) * 1000;
+        view('inscricao');
+        clearInterval(regTimer);
+        regTimer = setInterval(regTick, 250);
+      }
+      if (snap) syncInscritos(snap.inscritos || []);
+      return;
+    }
+    clearInterval(regTimer);
+    const P = new Map(E.jogadores.map((o) => [o.user, Object.assign({}, o, { canal: o.canal || undefined })]));
+    P.forEach((p) => wantAvatar(p.slug));
+    teams = E.times.map((t) => ({ id: t.id, name: t.name, crest: t.crest, color: t.color, ovr: t.ovr, players: t.p.map((x) => P.get(x)) }));
+    reserves = E.reservas.map((x) => P.get(x));
+    stats = {};
+    E.stats.forEach((r) => { if (P.has(r[0])) stats[r[0]] = { p: P.get(r[0]), gols: r[1], assist: r[2], defesas: r[3], sofridos: r[4], jogos: r[5], semSofrer: r[6], notaSum: r[7], mvps: r[8] }; });
+    groups = E.grupos.map((g) => { const gr = { name: g.name, teams: g.times.map((id) => teams[id]), table: {} }; g.tab.forEach((r) => { gr.table[r[0]] = { t: teams[r[0]], j: r[1], v: r[2], e: r[3], d: r[4], gp: r[5], gc: r[6], pts: r[7] }; }); return gr; });
+    const M = new Map();
+    const mk = (o) => {
+      const m = M.get(o.id) || { id: o.id };
+      M.set(o.id, m);
+      return Object.assign(m, { a: teams[o.a], b: teams[o.b], fase: o.fase, ko: o.ko, group: o.g ? groups.find((x) => x.name === o.g) : null, done: o.done, score: o.score, pens: o.pens || null, winner: o.w != null ? teams[o.w] : null });
+    };
+    bracket = E.chave.map((r) => r.map(mk));
+    queue = E.fila.map(mk);
+    nextId = E.nextId || nextId;
+    let jogo = null;
+    if (E.jogo) {
+      const J = E.jogo;
+      jogo = mk(J);
+      Object.assign(jogo, {
+        tally: J.tally, notas: J.notas, mvp: P.get(J.mvp), seed: J.seed, animado: J.animado, delta: J.delta || null,
+        kicks: J.kicks.map((k) => ({ k: k.k, who: P.get(k.who), gk: P.get(k.gk), goal: k.goal, saved: k.saved })),
+        events: J.events.map((e) => { const o = Object.assign({}, e); ['who', 'assist', 'gk', 'victim'].forEach((f) => { if (o[f]) o[f] = P.get(o[f]); }); return o; })
+      });
+      if (!jogo.pens) delete jogo.pens;
+    }
+    if (E.fase === 'times') { stopAnimation(); current = null; phase = 'times'; renderTeams(); view('times'); return; }
+    if (E.fase === 'campeao') { current = jogo; if (phase !== 'campeao') finishCup(); return; }
+    if (E.fase !== 'jogo' || !jogo) return;
+    if (!(current && current.id === jogo.id && phase === 'jogo')) { mostrarJogo(jogo, comoDono); return; }
+    // o mesmo jogo de antes: chegou o fim (a tabela já vem com o resultado)
+    current = jogo;
+    if (jogo.done && anim && anim.m.id === jogo.id) anim.terminar();
+    else if (jogo.done && fimMostrado !== jogo.id) endMatch(true);
+    else if (fimMostrado === jogo.id) renderResumo(jogo);
+    renderSide();
+    renderTopo();
+    renderDock();
+  }
+  // o servidor reiniciou (deploy): o dono recria a sala com o mesmo código e manda tudo de novo
+  let recriando = false;
+  async function recriar() {
+    if (!souDono || recriando) return;
+    recriando = true;
+    try { await api('/sala', { json: minha }); eu = null; await entrar(); publicar(); }
+    catch { setTimeout(() => { recriando = false; recriar(); }, 3000); return; }
+    recriando = false;
+  }
+  async function entrar() {
+    const canal = (Live.saved().channel || '').trim();
+    if (!canal) { note('Conecte o chat da sua live para entrar na sala (no alto da página, antes de começar).', true); return false; }
+    const meus = load(KEY_EU, {});
+    const m = meus[sala] || {};
+    try {
+      const j = await api('/' + sala + '/entrar', { headers: Object.assign({ 'X-Convite': m.convite || '' }, donoHdr()), json: { canal, sid: m.sid, chave: m.chave } });
+      eu = { sid: j.sid, chave: j.chave, convite: m.convite || '' };
+      meus[sala] = eu;
+      save(KEY_EU, meus);
+      note('');
+      return true;
+    } catch (e) {
+      if (e.code === 'sem-convite') note('Esse convite não vale mais: peça o link de novo para o dono da sala.', true);
+      else if (e.code === 'sala-cheia') note('A sala está cheia.', true);
+      else if (e.code === 'sid-em-uso') { delete meus[sala].sid; save(KEY_EU, meus); return entrar(); }
+      else if (e.status === 404 && !souDono) note('Esperando a sala… (o dono precisa estar com a página aberta)');
+      else setTimeout(entrar, 3000);
+      return false;
+    }
+  }
+  let reentrando = 0;
+  function entrarDeNovo() { if (Date.now() - reentrando < 5000) return; reentrando = Date.now(); eu = null; entrar(); }
+  function ouvir() {
+    if (es) es.close();
+    es = new EventSource(API + '/' + sala + '/ao-vivo');
+    es.addEventListener('copa', (ev) => {
+      let j; try { j = JSON.parse(ev.data); } catch { return; }
+      if (!souDono) aplicar(j);
+      else if (restaurar) { restaurar = false; aplicar(j, true); publicar(); }
+    });
+    es.onmessage = (ev) => {
+      let j; try { j = JSON.parse(ev.data); } catch { return; }
+      offset = Math.max(offset, j.agora - Date.now()); // atraso da rede só diminui: o maior visto é o mais certo
+      snap = j;
+      (j.streamers || []).forEach((s) => corCanal(s.canal));
+      if (souDono && restaurar && !j.copaVer) { restaurar = false; publicar(); } // a sala estava vazia (reiniciou)
+      if (eu && !(j.streamers || []).some((s) => s.sid === eu.sid)) entrarDeNovo();
+      if (phase === 'inscricao') syncInscritos(j.inscritos || []);
+      renderChats();
+      if (phase === 'espera' || phase === 'inscricao') renderDock();
+      if (!souDono && $('cc-note').textContent.startsWith('Esperando a sala')) note('');
+    };
+    es.onerror = () => {
+      if (souDono) recriar();
+      else note('Esperando a sala… (o dono precisa estar com a página aberta)');
+    };
+  }
+  function marcarSala() { const u = new URL(location.href); u.searchParams.set('sala', sala); history.replaceState(history.state, '', u.pathname + u.search); }
+  async function criarSala() {
+    $('cp-insc-msg').textContent = '';
+    if (!(Live.saved().channel || '')) { $('cp-insc-msg').textContent = 'Conecte o chat da sua live primeiro (no alto da página).'; return; }
+    $('cc-criar').disabled = true;
+    try {
+      const j = await api('/sala', { json: {} });
+      minha = { sala: j.sala, dono: j.dono, convite: j.convite };
+      save(KEY_SALA, minha);
+      const meus = load(KEY_EU, {});
+      meus[j.sala] = { convite: j.convite };
+      save(KEY_EU, meus);
+      await abrirComoDono(true);
+    } catch { $('cp-insc-msg').textContent = 'Não deu para criar a sala agora. Tente de novo.'; }
+    $('cc-criar').disabled = false;
+  }
+  async function abrirComoDono(nova) {
+    souDono = true;
+    sala = minha.sala;
+    eu = null;
+    try { await api('/sala', { json: minha }); }
+    catch (e) {
+      if (e.code === 'codigo-em-uso') { $('cp-insc-msg').textContent = 'Esse código de sala está em uso por outra pessoa. Crie outra sala.'; souDono = false; sala = ''; save(KEY_SALA, null); renderRetomar(); return; }
+    }
+    restaurar = !nova;
+    phase = 'espera';
+    view('espera');
+    if (nova) publicar();
+    await entrar();
+    ouvir();
+    marcarSala();
+  }
+  async function abrirComoConvidado(cod, convite) {
+    souDono = false;
+    sala = cod;
+    minha = null;
+    const meus = load(KEY_EU, {});
+    meus[sala] = Object.assign({}, meus[sala], { convite });
+    save(KEY_EU, meus);
+    eu = null;
+    phase = 'espera';
+    view('espera');
+    await entrar();
+    ouvir();
+    marcarSala();
+  }
+  function sairDaSala() {
+    stopAnimation();
+    clearInterval(regTimer);
+    if (es) { es.close(); es = null; }
+    sala = ''; souDono = false; eu = null; snap = null; current = null; minha = null; restaurar = false;
+    coresCanal.clear();
+    history.replaceState(history.state, '', location.pathname);
+  }
+  function renderRetomar() {
+    const salva = load(KEY_SALA, null), box = $('cc-retomar');
+    box.hidden = !(salva && salva.sala);
+    if (box.hidden) return;
+    const b = el('button', { type: 'button', class: 'btn btn-ghost', text: 'Voltar para a sala ' + salva.sala });
+    b.addEventListener('click', () => {
+      if (!(Live.saved().channel || '')) { $('cp-insc-msg').textContent = 'Conecte o chat da sua live primeiro (no alto da página).'; return; }
+      minha = salva; abrirComoDono(false);
+    });
+    box.replaceChildren(el('small', { text: 'Sua sala de antes continua aberta enquanto o site não reiniciar.' }), b);
   }
 
   function start() {
     seg('opt-insc', [30, 60, 90, 120].map((n) => [n, n + ' s']), 'cp-insc', 60);
     seg('opt-grupos', [['animado', 'Todos animados'], ['rapido', 'Grupos só resultado']], 'cp-grupos', 'animado');
-    $('start').addEventListener('click', openRegistration);
+    // convite (?sala=…&convite=…): a chave sai do endereço (para não aparecer na live); a sala fica, para recarregar
+    const u = new URL(location.href);
+    const salaUrl = String(u.searchParams.get('sala') || '').toUpperCase(), conviteUrl = u.searchParams.get('convite') || '';
+    if (conviteUrl) { u.searchParams.delete('convite'); history.replaceState(history.state, '', u.pathname + u.search); }
+    const conviteSalvo = /^[A-Z0-9]{6}$/.test(salaUrl) ? (load(KEY_EU, {})[salaUrl] || {}).convite : '';
+    const convite = conviteUrl || conviteSalvo || '';
+    const salva = load(KEY_SALA, null);
+    const souEuODono = salva && salva.sala === salaUrl;
+    if (/^[A-Z0-9]{6}$/.test(salaUrl) && convite && !souEuODono) {
+      $('cc-convite-info').textContent = 'Você recebeu um convite para a sala ' + salaUrl + '.';
+      $('cc-entrar').hidden = false;
+      $('cc-entrar').addEventListener('click', () => {
+        if (!(Live.saved().channel || '')) { $('cp-insc-msg').textContent = 'Conecte o chat da sua live primeiro (no alto da página).'; return; }
+        abrirComoConvidado(salaUrl, convite);
+      });
+    }
+    renderRetomar();
+
+    $('start').addEventListener('click', () => { if (multi()) sairDaSala(); openRegistration(); });
+    $('cc-criar').addEventListener('click', criarSala);
+    $('cc-abrir').addEventListener('click', openRegistration);
     $('cp-insc-close').addEventListener('click', closeRegistration);
-    $('cp-insc-cancel').addEventListener('click', () => { clearInterval(regTimer); Live.simulator(null); phase = 'setup'; view('setup'); });
+    $('cp-insc-cancel').addEventListener('click', voltarAoComeco);
     $('cp-comecar').addEventListener('click', playNext);
-    $('cp-sortear').addEventListener('click', () => { makeTeams(); renderTeams(); });
-    $('cp-next').addEventListener('click', () => { window.scrollTo(0, 0); playNext(); });
+    $('cp-sortear').addEventListener('click', () => { makeTeams(); renderTeams(); renderTopo(); publicar(); });
+    $('cp-next').addEventListener('click', playNext);
     $('cp-skip').addEventListener('click', skip);
+    $('cc-tab-btn').addEventListener('click', () => mostrarTabela(!tabelaOn));
     $('cp-speed').replaceChildren(...[1, 2, 4].map((n) => {
       const b = el('button', { type: 'button', class: 'seg-btn', 'aria-pressed': String(n === speed), text: n + 'x' });
-      b.addEventListener('click', () => { speed = n; try { localStorage.setItem('conteudinho:cp-speed', String(n)); } catch { /* */ } $('cp-speed').querySelectorAll('.seg-btn').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); });
+      b.addEventListener('click', () => { speed = n; try { localStorage.setItem('conteudinho:cp-speed', String(n)); } catch { /* */ } $('cp-speed').querySelectorAll('.seg-btn').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); mandarRelogio(); });
       return b;
     }));
-    $('cp-nova').addEventListener('click', () => { phase = 'setup'; view('setup'); });
+    $('cp-nova').addEventListener('click', voltarAoComeco);
+    $('cc-convidar').addEventListener('click', async () => {
+      const link = location.origin + '/copa-do-chat?sala=' + sala + '&convite=' + encodeURIComponent(minha.convite);
+      try { await navigator.clipboard.writeText(link); note('Convite copiado. Mande só para os streamers: quem tem o link entra na sala com o chat dele.'); }
+      catch { prompt('Copie o convite:', link); }
+    });
+    $('cc-home').addEventListener('click', () => {
+      const meio = ['inscricao', 'times', 'jogo'].includes(phase);
+      if (!confirm(multi() ? (souDono ? 'Sair da sala? Ela continua aberta e dá para voltar pela tela inicial.' : 'Sair da sala?') : meio ? 'Voltar ao início? A Copa em andamento acaba.' : 'Voltar ao início?')) return;
+      if (multi()) sairDaSala();
+      stopAnimation();
+      clearInterval(regTimer);
+      phase = 'setup';
+      renderRetomar();
+      view('setup');
+    });
+    setInterval(mandarInscritos, 800);
+    Live.simulator(() => 'eu quero jogar'); // canal "teste": todo mundo do chat de mentira se inscreve
     view('none');
     liveBar($('livebar'), onChat, onLiveChange, { semAtraso: true }); // sem palpite, o atraso não muda nada aqui
-    window.__cp = { state: () => ({ phase, teams, groups, bracket, queue, current, stats, inscritos }), chat: (m) => onChat(m), close: closeRegistration, skip, sim: (a, b, ko) => simulate({ a, b, ko }) };
+    // o dono recarregou a página: volta direto para a sala; o convidado, se já tinha entrado
+    if (souEuODono) { minha = salva; abrirComoDono(false); }
+    else if (/^[A-Z0-9]{6}$/.test(salaUrl) && conviteSalvo && (Live.saved().channel || '')) abrirComoConvidado(salaUrl, convite);
+    window.__cp = {
+      state: () => ({ phase, teams, groups, bracket, queue, current, stats, inscritos, sala, souDono, eu, snap, fimMostrado, anim: anim ? anim.estado() : null }),
+      chat: (m) => onChat(m), close: closeRegistration, skip, sim: (a, b, ko) => simulate({ a, b, ko }), serial
+    };
   }
   return { start };
 })();

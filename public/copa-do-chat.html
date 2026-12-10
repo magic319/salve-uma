@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Copa do Chat · Conteudinho</title>
-  <meta name="description" content="Campeonato de futebol de 5 com os viewers do chat: times sorteados, jogos simulados no campinho, artilheiro e craque da Copa.">
+  <meta name="description" content="Campeonato de futebol de 5 com os viewers do chat: times sorteados, jogos simulados no campinho, artilheiro e craque da Copa. Dá para juntar o chat de vários streamers numa Copa só.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
@@ -28,70 +28,167 @@
     <div id="livebar"></div>
 
     <section id="setup" class="setup" hidden>
-      <p class="lede">Um campeonato de <strong>futebol de 5</strong> em que os jogadores são o seu chat. Abra a inscrição: <strong>todo mundo que mandar mensagem entra</strong>. Os inscritos viram times de 5 (1 goleiro e 4 na linha), com atributos sorteados, e a Copa tem fase de grupos e mata-mata. Cada time ganha o escudo de um clube europeu, e todos têm o mesmo geral. Cada jogo é simulado e aparece no campinho, com a foto de cada viewer, com faltas, cobranças de falta, escanteios e pênaltis, e todo mundo recebe uma nota. No fim saem o campeão, o artilheiro, o garçom, a luva de ouro e o craque da Copa.</p>
+      <p class="lede">Um campeonato de <strong>futebol de 5</strong> em que os jogadores são o chat. Quem mandar mensagem na inscrição entra, os inscritos viram times de 5 com o escudo de um clube europeu, e a Copa tem fase de grupos e mata-mata. Cada jogo é simulado no campinho, com a foto de cada viewer, faltas, escanteios e pênaltis. No fim saem o campeão, o artilheiro, o garçom, a luva de ouro e o craque da Copa.</p>
+
       <div class="setup-grid">
         <fieldset class="seg"><legend>Tempo de inscrição</legend><div id="opt-insc"></div></fieldset>
         <fieldset class="seg"><legend>Jogos da fase de grupos</legend><div id="opt-grupos"></div></fieldset>
       </div>
-      <p class="note" id="cp-insc-msg">Precisa de pelo menos 10 pessoas no chat (2 times).</p>
-      <button type="button" class="btn btn-live btn-big" id="start">Abrir inscrição</button>
+
+      <div class="cc-modos">
+        <article class="cc-modo">
+          <p class="cc-modo-tag">Só o seu chat</p>
+          <h2>Copa do seu chat</h2>
+          <p class="note">Você abre a inscrição e o seu chat vira os times. Precisa de pelo menos 10 pessoas (2 times).</p>
+          <button type="button" class="btn btn-live btn-big" id="start">Abrir inscrição</button>
+        </article>
+        <article class="cc-modo cc-modo-multi">
+          <p class="cc-modo-tag">Novo · multi-chat</p>
+          <h2>Copa de vários chats</h2>
+          <p class="note">Crie uma sala e mande o convite para outros streamers. O chat de todo mundo se inscreve junto, os times misturam viewers de todas as lives e todo mundo vê o mesmo jogo, na mesma hora.</p>
+          <div class="cc-modo-btns">
+            <button type="button" class="btn btn-big" id="cc-criar">Criar sala</button>
+            <button type="button" class="btn btn-ghost btn-big" id="cc-entrar" hidden>Entrar na sala</button>
+          </div>
+          <p class="cc-convite-info" id="cc-convite-info" role="status"></p>
+          <div class="cc-retomar" id="cc-retomar" hidden></div>
+        </article>
+      </div>
+      <p class="note error" id="cp-insc-msg" role="alert"></p>
     </section>
 
-    <section id="inscricao" hidden>
-      <div class="round-top"><span class="progress" id="cp-insc-count">0 inscritos</span><span class="q-timer" id="cp-insc-timer"></span></div>
-      <p class="p-call">Chat, mande qualquer mensagem para entrar na Copa!</p>
-      <div class="cp-inscritos" id="cp-inscritos"></div>
-      <div class="sum-actions">
-        <button type="button" class="btn btn-live" id="cp-insc-close" disabled>Fechar inscrição e sortear os times</button>
-        <button type="button" class="btn btn-ghost" id="cp-insc-cancel">Cancelar</button>
+    <!-- palco: é o que vai para a live (no OBS, capture a janela e corte a barra de controles de baixo) -->
+    <section id="palco" class="cc-palco" hidden>
+      <button type="button" class="aa-home" id="cc-home" title="Voltar ao início" aria-label="Voltar ao início">← Início</button>
+      <div class="cc-stagebox">
+        <div class="cc-screen" id="cc-screen">
+          <div class="cc-bg" aria-hidden="true"></div>
+          <header class="cc-top">
+            <p class="cc-marca">Copa do Chat <em id="cc-modo"></em></p>
+            <ol class="cc-segs" id="cc-segs" aria-hidden="true"></ol>
+            <p class="cc-pos" id="cc-salatag"></p>
+          </header>
+          <!-- câmera: sempre no mesmo canto (como no Avaliar álbum), para o streamer não mexer no OBS -->
+          <div class="cc-cam" aria-label="Espaço para a câmera"><span>câmera</span></div>
+
+          <aside class="cc-side">
+            <!-- o chat da live, em tempo real, logo embaixo da câmera -->
+            <div class="cc-blk cc-blk-chat">
+              <p class="cc-side-h">Chat ao vivo <span class="cc-pill" id="cc-chat-canal"></span></p>
+              <ul class="aa-feed cc-feed" id="cc-feed" aria-live="off"></ul>
+            </div>
+            <div class="cc-blk" data-v="espera inscricao">
+              <p class="cc-side-h">Chats <span class="cc-pill" id="cc-chats-n"></span></p>
+              <ul class="cc-chats" id="cc-chats"></ul>
+            </div>
+            <div class="cc-blk" data-v="times">
+              <p class="cc-side-h">Grupos</p>
+              <div class="cc-gmini" id="cc-gmini"></div>
+            </div>
+            <div class="cc-blk cc-blk-lances" data-v="jogo">
+              <p class="cc-side-h">Lance a lance <span class="cc-pill" id="cp-relogio"></span></p>
+              <ol class="cp-lances" id="cp-lances"></ol>
+            </div>
+            <div class="cc-blk" data-v="campeao">
+              <p class="cc-side-h" id="cc-rank-h">Os chats</p>
+              <ol class="cc-rank" id="cc-rank"></ol>
+            </div>
+          </aside>
+
+          <div class="cc-main">
+            <section id="espera" class="cc-view" hidden>
+              <div class="cc-hero">
+                <p class="cc-kicker">Sala multi-chat</p>
+                <p class="cc-codigo" id="cc-codigo"></p>
+                <ol class="cc-passos">
+                  <li><b>1</b><span>O dono manda o convite para os outros streamers</span></li>
+                  <li><b>2</b><span>Cada streamer abre o link e conecta o próprio chat</span></li>
+                  <li><b>3</b><span>Na inscrição, o chat de todo mundo entra na mesma Copa</span></li>
+                </ol>
+                <p class="cc-espera-st" id="cc-espera-st"></p>
+              </div>
+            </section>
+
+            <section id="inscricao" class="cc-view" hidden>
+              <div class="cc-insc-top">
+                <div class="cc-call">
+                  <p class="cc-kicker">Inscrição aberta</p>
+                  <p class="cc-call-t">Mande <em>qualquer mensagem</em> no chat para jogar a Copa</p>
+                </div>
+                <div class="cc-timer" id="cc-timer"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44"/><circle class="cc-timer-arc" id="cc-timer-arc" cx="50" cy="50" r="44" pathLength="100"/></svg><b id="cp-insc-timer"></b></div>
+                <div class="cc-count"><b id="cc-count-n">0</b><span id="cp-insc-count">inscritos</span></div>
+              </div>
+              <div class="cp-inscritos cc-wall" id="cp-inscritos"></div>
+            </section>
+
+            <section id="times" class="cc-view" hidden>
+              <div class="cc-view-h"><p class="cc-kicker">Sorteio</p><p class="cc-h" id="cp-times-info"></p></div>
+              <div class="cp-times cc-teams" id="cp-times"></div>
+            </section>
+
+            <section id="jogo" class="cc-view" hidden>
+              <div class="cc-board" id="cc-board">
+                <div class="cc-team" id="cc-ta"></div>
+                <div class="cc-score"><span class="cc-fase" id="cp-fase"></span><b id="cp-gols">0 x 0</b><span class="cc-pen" id="cc-pen"></span></div>
+                <div class="cc-team cc-team-b" id="cc-tb"></div>
+              </div>
+              <div class="cc-pitch"><canvas class="cp-campo" id="cp-campo" width="1000" height="560" aria-label="Campinho com o jogo"></canvas></div>
+              <div class="cc-strip" id="cc-strip"></div>
+              <!-- tabela, chave e estatísticas: cobre o jogo quando alguém aperta "Tabela" -->
+              <div class="cc-tabela" id="cc-tabela" hidden>
+                <div class="cc-tab-col"><p class="cc-side-h">Grupos</p><div class="cp-groups" id="cp-grupos"></div></div>
+                <div class="cc-tab-col"><p class="cc-side-h">Mata-mata</p><div id="cp-chave"></div></div>
+                <div class="cc-tab-col cc-tab-stats"><p class="cc-side-h">Estatísticas</p><div class="cp-stats" id="cp-stats"></div></div>
+              </div>
+            </section>
+
+            <section id="campeao" class="cc-view" hidden>
+              <div class="cc-champ">
+                <div class="cc-champ-crest" id="cc-champ-crest"></div>
+                <div class="cc-champ-txt">
+                  <p class="cc-kicker">Campeão da Copa do Chat</p>
+                  <h2 class="cc-champ-nome" id="cp-campeao-nome"></h2>
+                  <p class="cc-champ-info" id="cp-campeao-info"></p>
+                  <div class="cc-elenco" id="cp-campeao-elenco"></div>
+                </div>
+              </div>
+              <div class="cp-premios cc-premios" id="cp-premios"></div>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <!-- controles (fora do palco) -->
+      <div class="cc-dock">
+        <div class="aa-dock-box cc-dock-main">
+          <p class="aa-dock-t" id="cc-dock-t">Copa</p>
+          <div class="cc-acoes">
+            <button type="button" class="btn btn-live" id="cc-abrir" hidden>Abrir inscrição</button>
+            <button type="button" class="btn btn-live" id="cp-insc-close" hidden disabled>Fechar inscrição e sortear os times</button>
+            <button type="button" class="btn btn-ghost" id="cp-insc-cancel" hidden>Cancelar</button>
+            <button type="button" class="btn btn-live" id="cp-comecar" hidden>Começar a Copa ▶</button>
+            <button type="button" class="btn btn-ghost" id="cp-sortear" hidden>Sortear de novo</button>
+            <button type="button" class="btn btn-ghost" id="cp-skip" hidden>Pular para o resultado</button>
+            <button type="button" class="btn btn-live" id="cp-next" hidden>Próximo jogo →</button>
+            <button type="button" class="btn btn-live" id="cp-nova" hidden>Nova Copa</button>
+            <small class="cc-seguindo" id="cc-seguindo" hidden>O dono da sala comanda a Copa: aqui aparece o mesmo jogo, na mesma hora.</small>
+          </div>
+        </div>
+        <div class="aa-dock-box cc-dock-speed" id="cc-dock-speed" hidden>
+          <p class="aa-dock-t">Velocidade</p>
+          <div class="cp-speed" id="cp-speed" aria-label="Velocidade"></div>
+        </div>
+        <div class="aa-dock-box cc-dock-tab" id="cc-dock-tab" hidden>
+          <p class="aa-dock-t">Na tela</p>
+          <button type="button" class="btn btn-ghost" id="cc-tab-btn" aria-pressed="false">📊 Tabela</button>
+        </div>
+        <div class="aa-dock-box cc-dock-sala" id="cc-dock-sala" hidden>
+          <p class="aa-dock-t">Sala <span id="cc-dock-sala-cod"></span></p>
+          <button type="button" class="btn btn-ghost" id="cc-convidar">Copiar convite</button>
+        </div>
+        <p class="aa-dock-note" id="cc-note" role="status"></p>
       </div>
     </section>
-
-    <section id="times" hidden>
-      <h2 class="c-ask">Os times</h2>
-      <p class="note" id="cp-times-info"></p>
-      <div class="cp-times" id="cp-times"></div>
-      <h2 class="c-ask">Os grupos</h2>
-      <div class="cp-groups" id="cp-grupos-pre"></div>
-      <div class="sum-actions">
-        <button type="button" class="btn btn-live btn-big" id="cp-comecar">Começar a Copa ▶</button>
-        <button type="button" class="btn btn-ghost" id="cp-sortear">Sortear de novo</button>
-      </div>
-    </section>
-
-    <section id="jogo" hidden>
-      <p class="eyebrow" id="cp-fase"></p>
-      <div class="cp-board">
-        <div class="cp-placar" id="cp-placar"></div>
-        <span class="q-timer" id="cp-relogio"></span>
-      </div>
-      <canvas class="cp-campo" id="cp-campo" width="1000" height="560" aria-label="Campinho com o jogo"></canvas>
-      <div class="cp-controls">
-        <div class="cp-speed" id="cp-speed" aria-label="Velocidade"></div>
-        <button type="button" class="btn btn-ghost" id="cp-skip">Pular para o resultado</button>
-        <button type="button" class="btn btn-live" id="cp-next" hidden>Próximo jogo →</button>
-      </div>
-      <div class="cp-resumo" id="cp-resumo" hidden></div>
-      <ol class="cp-lances" id="cp-lances"></ol>
-      <div class="cp-side">
-        <div><h3>Grupos</h3><div class="cp-groups" id="cp-grupos"></div></div>
-        <div><h3>Mata-mata</h3><div id="cp-chave"><p class="note">Começa depois dos grupos.</p></div></div>
-        <div><h3>Estatísticas</h3><div class="cp-stats" id="cp-stats"></div></div>
-      </div>
-    </section>
-
-    <section id="campeao" hidden>
-      <p class="eyebrow">Campeão da Copa do Chat 🏆</p>
-      <h2 class="final-title" id="cp-campeao-nome"></h2>
-      <div class="cp-inscritos" id="cp-campeao-elenco"></div>
-      <p class="lede" id="cp-campeao-info"></p>
-      <div class="cp-premios" id="cp-premios"></div>
-      <div class="sum-actions">
-        <button type="button" class="btn btn-live" id="cp-nova">Nova Copa</button>
-        <a class="btn btn-ghost" href="/">Outros jogos</a>
-      </div>
-    </section>
-
   </main>
 
   <script src="/scroll.js" defer></script>

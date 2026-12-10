@@ -37,7 +37,7 @@
       { name: 'Capitais', desc: 'Aparece o país e o chat digita a capital.', href: '/capitais', live: true }
     ] },
     { key: 'futebol', name: 'Futebol', icon: '⚽', games: [
-      { name: 'Copa do Chat', desc: 'Campeonato de futebol de 5 com o seu chat: times sorteados, jogos simulados no campinho, artilheiro e craque.', href: '/copa-do-chat', live: true },
+      { name: 'Copa do Chat', desc: 'Campeonato de futebol de 5 com o seu chat (ou com o chat de vários streamers juntos): times sorteados, jogos simulados no campinho, artilheiro e craque.', href: '/copa-do-chat', live: true },
       { name: 'Quem é o jogador?', desc: 'As dicas vão aparecendo e o chat tenta acertar o jogador.', href: '/quem-e-o-jogador', live: true },
       { name: 'Que ano foi?', desc: 'Um fato do futebol e o chat chuta o ano.', href: '/que-ano-foi', live: true },
       { name: 'Qual é o time?', desc: 'Dicas sobre o clube e o chat digita o time.', href: '/qual-e-o-time', live: true },

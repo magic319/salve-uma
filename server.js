@@ -704,6 +704,8 @@ app.get('/api/clipe', async (req, res) => {
 
 // Copa das Músicas: salas com vários streamers votando juntos (lib/copa-musicas.js)
 require('./lib/copa-musicas')(app, express);
+// Copa do Chat multi-chat: vários streamers, os chats de todos na mesma Copa (lib/copa-chat.js)
+require('./lib/copa-chat')(app, express);
 
 // Modo live: chave atual do chat da Kick (Pusher). A Kick troca essa chave sem aviso, então
 // ela é pedida para a própria Kick. O navegador tenta pedir direto; esta rota é o plano B
