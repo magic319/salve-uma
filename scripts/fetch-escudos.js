@@ -38,9 +38,11 @@ const TITLE = {
   'Criciúma': 'Criciúma Esporte Clube', 'Figueirense': 'Figueirense FC', 'Leicester City': 'Leicester City F.C.',
   'Nottingham Forest': 'Nottingham Forest F.C.', 'Aston Villa': 'Aston Villa F.C.', 'Steaua Bucareste': 'FCSB', 'Estrela Vermelha': 'Red Star Belgrade',
   'Olimpia': 'Club Olimpia', 'Once Caldas': 'Once Caldas', 'LDU': 'L.D.U. Quito', 'Vélez Sarsfield': 'Club Atlético Vélez Sarsfield',
-  'Nacional': 'Club Nacional de Football'
+  'Nacional': 'Club Nacional de Football',
+  'América Mineiro': 'América Futebol Clube (MG)', 'Avaí': 'Avaí FC', 'Atlético Nacional': 'Atlético Nacional', 'Bayer Leverkusen': 'Bayer 04 Leverkusen',
+  'Feyenoord': 'Feyenoord', 'Newcastle': 'Newcastle United F.C.', 'Al-Hilal': 'Al Hilal SFC', 'Racing': 'Racing Club de Avellaneda', 'Estudiantes': 'Estudiantes de La Plata',
 };
-const BRASIL = new Set(['Flamengo', 'Corinthians', 'Palmeiras', 'São Paulo', 'Santos', 'Vasco', 'Fluminense', 'Botafogo', 'Grêmio', 'Internacional', 'Cruzeiro', 'Atlético Mineiro', 'Bahia', 'Athletico Paranaense', 'Sport', 'Fortaleza', 'Ceará', 'Vitória', 'Goiás', 'Coritiba', 'Red Bull Bragantino', 'Chapecoense', 'Ponte Preta', 'Guarani', 'Bangu', 'Portuguesa', 'Paysandu', 'Remo', 'Náutico', 'Santa Cruz', 'Juventude', 'Criciúma', 'Figueirense']);
+const BRASIL = new Set(['Flamengo', 'Corinthians', 'Palmeiras', 'São Paulo', 'Santos', 'Vasco', 'Fluminense', 'Botafogo', 'Grêmio', 'Internacional', 'Cruzeiro', 'Atlético Mineiro', 'Bahia', 'Athletico Paranaense', 'Sport', 'Fortaleza', 'Ceará', 'Vitória', 'Goiás', 'Coritiba', 'Red Bull Bragantino', 'Chapecoense', 'Ponte Preta', 'Guarani', 'Bangu', 'Portuguesa', 'Paysandu', 'Remo', 'Náutico', 'Santa Cruz', 'Juventude', 'Criciúma', 'Figueirense', 'América Mineiro', 'Avaí']);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const slug = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

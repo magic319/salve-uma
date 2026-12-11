@@ -121,5 +121,23 @@ window.PRECOS = [
   { emoji: "🃏", q: "Carta de Pokémon \"Pikachu Illustrator\" comprada pelo youtuber Logan Paul", ref: "Compra em 2022", v: 5.275, cur: "US$", scale: "milhões" },
   { emoji: "⚾", q: "Card de beisebol do Mickey Mantle de 1952, o mais caro já vendido", ref: "Leilão em 2022", v: 12.6, cur: "US$", scale: "milhões" },
   { emoji: "🐦", q: "O primeiro tweet da história, vendido como NFT", ref: "Venda em 2021", v: 2.9, cur: "US$", scale: "milhões" },
-  { emoji: "🎬", q: "Orçamento estimado do filme Avatar", ref: "Filme de 2009", v: 237, cur: "US$", scale: "milhões" }
+  { emoji: "🎬", q: "Orçamento estimado do filme Avatar", ref: "Filme de 2009", v: 237, cur: "US$", scale: "milhões" },
+  // mais preços (dezembro de 2026)
+  { emoji: '🎮', q: 'Xbox Series X no lançamento no Brasil', ref: 'Preço oficial em 2020', v: 4599, cur: 'R$' },
+  { emoji: '🎮', q: 'Xbox Series S no lançamento no Brasil', ref: 'Preço oficial em 2020', v: 2799, cur: 'R$' },
+  { emoji: '🕹️', q: 'Xbox 360 (com HD de 20 GB) nos Estados Unidos', ref: 'Preço de lançamento em 2005', v: 399, cur: 'US$' },
+  { emoji: '🕹️', q: 'Atari 2600 nos Estados Unidos', ref: 'Preço de lançamento em 1977', v: 199, cur: 'US$' },
+  { emoji: '🕹️', q: 'Sega Dreamcast nos Estados Unidos', ref: 'Preço de lançamento em 1999', v: 199, cur: 'US$' },
+  { emoji: '🕹️', q: 'Nintendo Wii U (básico) nos Estados Unidos', ref: 'Preço de lançamento em 2012', v: 299.99, cur: 'US$' },
+  { emoji: '👾', q: 'Nintendo 3DS nos Estados Unidos', ref: 'Preço de lançamento em 2011', v: 249.99, cur: 'US$' },
+  { emoji: '👾', q: 'PlayStation Vita (Wi-Fi) nos Estados Unidos', ref: 'Preço de lançamento em 2012', v: 249.99, cur: 'US$' },
+  { emoji: '💻', q: 'Quanto a Microsoft pagou pelo GitHub', ref: 'Compra anunciada em 2018', v: 7.5, cur: 'US$', scale: 'bilhões' },
+  { emoji: '🎮', q: 'Quanto a Microsoft pagou pela Bethesda (dona de Fallout e The Elder Scrolls)', ref: 'Compra anunciada em 2020', v: 7.5, cur: 'US$', scale: 'bilhões' },
+  { emoji: '🎮', q: 'Quanto a Sony pagou pela Bungie (criadora de Halo e Destiny)', ref: 'Compra anunciada em 2022', v: 3.6, cur: 'US$', scale: 'bilhões' },
+  { emoji: '🎮', q: 'Quanto a Take-Two (dona do GTA) pagou pela Zynga', ref: 'Compra anunciada em 2022', v: 12.7, cur: 'US$', scale: 'bilhões' },
+  { emoji: '📱', q: 'Quanto o Google pagou pela Motorola', ref: 'Compra concluída em 2012', v: 12.5, cur: 'US$', scale: 'bilhões' },
+  { emoji: '🎬', q: 'Quanto a Amazon pagou pela MGM (estúdio do 007)', ref: 'Compra concluída em 2022', v: 8.45, cur: 'US$', scale: 'bilhões' },
+  { emoji: '⚽', q: 'Dembélé, do Borussia Dortmund para o Barcelona', ref: 'Valor fixo anunciado em 2017 (sem os bônus)', v: 105, cur: '€', scale: 'milhões' },
+  { emoji: '⚽', q: 'Rodrygo, do Santos para o Real Madrid', ref: 'Valor anunciado em 2018', v: 45, cur: '€', scale: 'milhões' },
+  { emoji: '⚽', q: 'Casemiro, do Real Madrid para o Manchester United', ref: 'Valor fixo anunciado em 2022 (sem os bônus)', v: 70, cur: '€', scale: 'milhões' }
 ];

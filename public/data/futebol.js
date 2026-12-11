@@ -93,7 +93,22 @@ window.JOGADORES = [
   ["Eden Hazard", ["Hazard"], ["Nasceu na Bélgica.", "Brilhou no Lille, da França.", "Foi para o Real Madrid em 2019.", "Foi eleito o melhor da Premier League duas vezes.", "Ídolo do Chelsea."]],
   ["Antoine Griezmann", ["Griezmann"], ["Nasceu em Mâcon, na França.", "Começou na Real Sociedad.", "Jogou no Barcelona.", "Foi campeão do mundo em 2018.", "Ídolo do Atlético de Madrid."]],
   ["Karim Benzema", ["Benzema"], ["Nasceu em Lyon e foi revelado pelo clube da cidade.", "Ganhou a Bola de Ouro de 2022.", "Foi para o Al-Ittihad em 2023.", "Atacante francês.", "Jogou 14 temporadas no Real Madrid."]],
-  ["Gareth Bale", ["Bale"], ["Nasceu em Cardiff.", "Foi revelado pelo Southampton.", "Brilhou no Tottenham.", "Fez um gol de bicicleta na final da Champions de 2018.", "Galês, jogou no Real Madrid."]]
+  ["Gareth Bale", ["Bale"], ["Nasceu em Cardiff.", "Foi revelado pelo Southampton.", "Brilhou no Tottenham.", "Fez um gol de bicicleta na final da Champions de 2018.", "Galês, jogou no Real Madrid."]],
+  // mais jogadores (dezembro de 2026)
+  ['Alexandre Pato', ['Pato'], ['Nasceu em Pato Branco, no Paraná.', 'Foi campeão mundial de clubes pelo Internacional em 2006, com 17 anos.', 'Foi vendido para o Milan e jogou lá de 2007 a 2013.', 'Também jogou no Corinthians, no São Paulo e na China.', 'O apelido vem da cidade onde nasceu e é o nome de uma ave.']],
+  ['Ederson', ['Ederson Moraes'], ['Nasceu em Osasco, São Paulo.', 'Começou a carreira profissional em Portugal, no Ribeirense e no Rio Ave.', 'Saiu do Benfica para o Manchester City em 2017.', 'Já deu assistência para gol com um chutão de goleiro na Premier League.', 'Goleiro da Seleção famoso pelo chute longo e pelas tatuagens.']],
+  ['Gabriel Jesus', ['Jesus'], ['Cresceu no Jardim Peri, na zona norte de São Paulo.', 'Foi campeão brasileiro pelo Palmeiras em 2016.', 'Ganhou o ouro olímpico de 2016, no Maracanã.', 'Foi para o Manchester City em 2017 e depois para o Arsenal.', 'Atacante da Seleção com sobrenome de personagem bíblico.']],
+  ['Bruno Guimarães', ['Bruno'], ['Começou no Audax, de São Paulo.', 'Ganhou a Copa do Brasil de 2019 pelo Athletico Paranaense.', 'Jogou no Lyon, da França.', 'Ganhou o ouro olímpico em Tóquio, em 2021.', 'Volante da Seleção, ídolo do Newcastle, da Inglaterra.']],
+  ['Willian', ['Willian Borges'], ['Foi revelado pelo Corinthians.', 'Jogou no Shakhtar Donetsk e no Anzhi, da Rússia.', 'Ficou sete temporadas no Chelsea.', 'Também jogou no Arsenal e no Fulham.', 'Ponta da Seleção que voltou ao Corinthians em 2021.']],
+  ['Diego Costa', ['Diego'], ['Nasceu em Lagarto, Sergipe.', 'Foi para Portugal sem ter jogado como profissional no Brasil.', 'Jogou a Copa de 2014 pela seleção da Espanha.', 'Foi campeão inglês pelo Chelsea.', 'Centroavante brigão que jogou no Atlético de Madrid e no Atlético Mineiro.']],
+  ['Deco', ['Anderson Luís de Souza'], ['Nasceu em São Bernardo do Campo, São Paulo.', 'Ganhou a Champions de 2004 com o Porto de Mourinho.', 'Ganhou a Champions de novo, em 2006, pelo Barcelona.', 'Jogou pela seleção de Portugal.', 'Encerrou a carreira no Fluminense e virou diretor do Barcelona.']],
+  ['Pepe', ['Kepler Laveran'], ['Nasceu em Maceió, Alagoas.', 'Foi jovem para Portugal e jogou no Marítimo.', 'Ganhou três Champions pelo Real Madrid.', 'Foi campeão da Euro 2016 pela seleção de Portugal.', 'Zagueiro raçudo que jogou até os 41 anos, no Porto.']],
+  ['Luís Fabiano', ['Luis Fabiano', 'Fabuloso'], ['Foi revelado pela Ponte Preta.', 'Ganhou a Copa da UEFA duas vezes pelo Sevilla.', 'Foi artilheiro da Copa das Confederações de 2009.', 'Fez um gol na Copa de 2010 ajeitando a bola com o braço, contra a Costa do Marfim.', 'Centroavante chamado de "Fabuloso", ídolo do São Paulo.']],
+  ['Gabriel Martinelli', ['Martinelli'], ['Nasceu em Guarulhos, São Paulo.', 'Jogou futsal no Corinthians quando era criança.', 'Foi revelado pelo Ituano.', 'Foi para o Arsenal em 2019, com 18 anos.', 'Atacante brasileiro, camisa 11 do Arsenal.']],
+  ['Kevin De Bruyne', ['De Bruyne', 'KDB'], ['Foi revelado pelo Genk, da Bélgica.', 'Passou pelo Chelsea sem conseguir espaço.', 'Brilhou no Wolfsburg, da Alemanha.', 'Foi o cérebro do Manchester City de Guardiola por dez anos.', 'Meia belga que foi para o Napoli em 2025.']],
+  ['Virgil van Dijk', ['Van Dijk'], ['Começou no Groningen, da Holanda.', 'Jogou no Celtic e no Southampton.', 'Virou o zagueiro mais caro do mundo ao ir para o Liverpool.', 'Ficou em 2º lugar na Bola de Ouro de 2019.', 'Zagueiro holandês, capitão do Liverpool.']],
+  ['Rodri', ['Rodrigo Hernández'], ['Foi revelado pelo Villarreal.', 'Jogou no Atlético de Madrid.', 'Fez o gol do título da Champions de 2023 pelo Manchester City.', 'Ganhou a Euro 2024 pela Espanha.', 'Volante espanhol que ganhou a Bola de Ouro de 2024.']],
+  ['Pedro', ['Pedro Guilherme'], ['Foi revelado pelo Fluminense.', 'Jogou na Fiorentina, da Itália.', 'Foi o artilheiro da Libertadores de 2022.', 'Foi campeão da Libertadores de 2022 pelo Flamengo.', 'Centroavante do Flamengo, camisa 9.']]
 ];
 
 window.TIMES = [
@@ -153,7 +168,17 @@ window.TIMES = [
   ["Peñarol", ["Penarol"], ["Foi fundado em 1891 por ferroviários ingleses.", "Joga de amarelo e preto.", "Ganhou cinco Libertadores.", "Grande rival do Nacional.", "Gigante de Montevidéu."]],
   ["Colo-Colo", ["Colo Colo"], ["Fica em Santiago.", "O estádio é o Monumental.", "O escudo tem um cacique indígena.", "É o único chileno campeão da Libertadores, em 1991.", "Maior clube do Chile."]],
   ["Galatasaray", ["Gala"], ["Fica em Istambul.", "Joga de amarelo e vermelho.", "Taffarel foi goleiro lá.", "Foi o primeiro clube turco a ganhar um título europeu, a Copa da Uefa de 2000.", "Gigante da Turquia."]],
-  ["Sporting", ["Sporting CP", "Sporting Lisboa"], ["Fica em Lisboa.", "O estádio é o José Alvalade.", "Revelou Cristiano Ronaldo e Figo.", "O símbolo é um leão.", "Joga de verde e branco."]]
+  ["Sporting", ["Sporting CP", "Sporting Lisboa"], ["Fica em Lisboa.", "O estádio é o José Alvalade.", "Revelou Cristiano Ronaldo e Figo.", "O símbolo é um leão.", "Joga de verde e branco."]],
+  // mais times (dezembro de 2026)
+  ['América Mineiro', ['America-MG', 'America Mineiro', 'Coelho'], ['Foi fundado em 1912.', 'Ganhou 10 Campeonatos Mineiros seguidos, de 1916 a 1925.', 'Manda os jogos no Independência.', 'O mascote é o coelho.', 'Time verde e preto de Belo Horizonte.']],
+  ['Avaí', ['Avai'], ['Foi fundado em 1923.', 'Manda os jogos na Ressacada.', 'O mascote é o leão.', 'O grande rival é o Figueirense.', 'Time azul e branco de Florianópolis.']],
+  ['Atlético Nacional', ['Nacional de Medellin', 'Atletico Nacional', 'Verdolaga'], ['Foi o primeiro time colombiano campeão da Libertadores, em 1989.', 'Ganhou a Libertadores de 2016.', 'Pediu que a Chapecoense recebesse o título da Sul-Americana de 2016, depois do acidente aéreo.', 'É de Medellín.', 'Time verde e branco da Colômbia, chamado de "Verdolaga".']],
+  ['Bayer Leverkusen', ['Leverkusen', 'Bayer'], ['Foi fundado em 1904 por funcionários de uma fábrica de remédios.', 'Ganhou a Copa da UEFA de 1988.', 'Perdeu a final da Champions de 2002 para o Real Madrid.', 'Foi campeão alemão invicto em 2023/24, com Xabi Alonso.', 'Ganhou o apelido "Neverkusen" por perder tantas finais.']],
+  ['Feyenoord', ['Feyenoord Rotterdam'], ['Foi o primeiro time holandês campeão europeu, em 1970.', 'Ganhou a Copa da UEFA de 2002 jogando a final em casa.', 'Manda os jogos no estádio De Kuip.', 'É de Roterdã.', 'Grande rival do Ajax.']],
+  ['Newcastle', ['Newcastle United'], ['Foi fundado em 1892.', 'Alan Shearer é o maior artilheiro da história do clube.', 'Foi comprado por um fundo da Arábia Saudita em 2021.', 'Manda os jogos no St James\' Park.', 'Time alvinegro do norte da Inglaterra, apelidado de "Magpies".']],
+  ['Al-Hilal', ['Al Hilal'], ['É o maior campeão da Champions da Ásia.', 'Ganhou do Flamengo na semifinal do Mundial de Clubes de 2023.', 'Contratou Neymar em 2023.', 'Eliminou o Manchester City no Mundial de Clubes de 2025.', 'Time azul de Riad, na Arábia Saudita.']],
+  ['Racing', ['Racing Club', 'Academia'], ['Foi o primeiro time argentino campeão mundial, em 1967.', 'É chamado de "Academia".', 'Ganhou a Sul-Americana de 2024 contra o Cruzeiro.', 'É de Avellaneda e rival do Independiente.', 'Time argentino azul-celeste e branco.']],
+  ['Estudiantes', ['Estudiantes de La Plata', 'Pincha'], ['Ganhou três Libertadores seguidas, de 1968 a 1970.', 'Ganhou a Libertadores de 2009 contra o Cruzeiro, no Mineirão.', 'Teve Juan Sebastián Verón como jogador e como presidente.', 'É chamado de "Pincha".', 'Time alvirrubro de La Plata, na Argentina.']]
 ];
 
 window.FATOS_FUTEBOL = [
@@ -282,7 +307,31 @@ window.FATOS_FUTEBOL = [
   [2023,"Messi ganha a oitava Bola de Ouro."],
   [2024,"O Real Madrid ganha a 15ª Champions, contra o Borussia Dortmund."],
   [2024,"Vini Jr. é eleito o melhor do mundo pela FIFA."],
-  [2024,"A Argentina ganha a Copa América nos Estados Unidos."]
+  [2024,"A Argentina ganha a Copa América nos Estados Unidos."],
+  // mais anos (dezembro de 2026)
+  [2007, 'O Milan de Kaká ganha a Champions contra o Liverpool, em Atenas.'],
+  [2011, 'O Barcelona ganha do Santos por 4 a 0 na final do Mundial de Clubes.'],
+  [2016, 'O Atlético Nacional pede que a Chapecoense seja declarada campeã da Sul-Americana.'],
+  [2017, 'O Real Madrid é o primeiro bicampeão seguido da Champions no formato atual.'],
+  [2019, 'O Athletico Paranaense ganha a Copa do Brasil contra o Internacional.'],
+  [2022, 'Pelé morre, aos 82 anos.'],
+  [2023, 'O São Paulo ganha a primeira Copa do Brasil, contra o Flamengo.'],
+  [2023, 'A Espanha ganha a Copa do Mundo feminina.'],
+  [2024, 'O Flamengo ganha a Copa do Brasil contra o Atlético Mineiro.'],
+  [2025, 'Carlo Ancelotti vira técnico da seleção brasileira.'],
+  [2025, 'Dembélé ganha a Bola de Ouro.'],
+  [1997, 'O Vasco de Edmundo é campeão brasileiro.'],
+  [2012, 'O Fluminense é campeão brasileiro, com Fred como artilheiro.'],
+  [2014, 'O Cruzeiro ganha o segundo Brasileiro seguido.'],
+  [2015, 'O Corinthians de Tite é campeão brasileiro.'],
+  [2016, 'O Palmeiras volta a ser campeão brasileiro depois de 22 anos.'],
+  [1998, 'Zidane faz dois gols de cabeça na final da Copa contra o Brasil.'],
+  [2010, 'Suárez tira com a mão uma bola em cima da linha contra Gana, nas quartas da Copa.'],
+  [2014, 'James Rodríguez é o artilheiro da Copa do Mundo no Brasil.'],
+  [2018, 'Modrić ganha a Bola de Ouro e quebra a sequência de Messi e Cristiano Ronaldo.'],
+  [2022, 'Mbappé faz três gols na final da Copa, e mesmo assim a França perde.'],
+  [1970, 'Carlos Alberto Torres faz o quarto gol do Brasil na final da Copa contra a Itália.'],
+  [1993, 'Ronaldo estreia como profissional pelo Cruzeiro, aos 16 anos.']
 ];
 
 // Perguntas difíceis (aparecem no nível "Difícil" e no "Misturado")
