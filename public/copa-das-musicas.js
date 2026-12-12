@@ -522,7 +522,8 @@
       const lista = await get('search?' + new URLSearchParams({ track_name: limpo, artist_name: artista }));
       if (Array.isArray(lista)) r = lista.filter((x) => x.syncedLyrics && Math.abs((x.duration || 0) - m.d) <= 6).sort((x, y) => Math.abs(x.duration - m.d) - Math.abs(y.duration - m.d))[0] || r;
     }
-    String((r && r.syncedLyrics) || '').split('\n').forEach((row) => {
+    String((r && r.syncedLyrics) || '').split(/\r?\n/).forEach((row) => {
+      row = row.replace(/^\[(\d+):(\d+):(\d+)\]/, '[$1:$2.$3]'); // algumas letras do LRCLIB vêm com [mm:ss:cc]
       const x = row.match(/^\[(\d+):(\d+(?:\.\d+)?)\](.*)$/);
       if (x) L.lines.push({ t: (Number(x[1]) * 60 + Number(x[2])) * 1000, text: x[3].trim() });
     });

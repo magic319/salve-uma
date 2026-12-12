@@ -429,6 +429,9 @@ const traducoes = new Map(); // "g3:" + id do LRCLIB -> { lang, lines }
 // a versão do prompt no começo da chave: quando o glossário melhora, as letras são traduzidas de novo (na próxima vez que abrirem)
 const TRAD_V = 'g3:';
 try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(tradFile, 'utf8')))) if (k.startsWith(TRAD_V)) traducoes.set(k, v); } catch { /* ainda não tem */ }
+// as letras da Copa das Músicas 2026 já vêm traduzidas no repositório (data/ não vai para o deploy e pode
+// se apagar a cada deploy): carregam por cima, e nenhuma delas gasta tradução nova
+try { for (const [k, v] of Object.entries(require('./lib/traducoes-copa.json'))) if (k.startsWith(TRAD_V)) traducoes.set(k, v); } catch { /* sem o arquivo */ }
 let tradSaveTimer = null;
 function saveTraducoes() {
   clearTimeout(tradSaveTimer);
@@ -457,7 +460,8 @@ async function traduzirLetra(id, ctx) {
   const rec = await r.json();
   // os mesmos versos, na mesma ordem, que o navegador mostra
   const verses = [];
-  String(rec.syncedLyrics || '').split('\n').forEach((row) => {
+  String(rec.syncedLyrics || '').split(/\r?\n/).forEach((row) => {
+    row = row.replace(/^\[(\d+):(\d+):(\d+)\]/, '[$1:$2.$3]'); // algumas letras do LRCLIB vêm com [mm:ss:cc]
     const m = row.match(/^\[(\d+):(\d+(?:\.\d+)?)\](.*)$/);
     if (m) verses.push(m[3].trim());
   });

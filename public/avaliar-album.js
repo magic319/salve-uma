@@ -657,7 +657,8 @@
     }
     if (album !== a) return; // trocou de álbum no meio
     const lines = [];
-    String((r && r.syncedLyrics) || '').split('\n').forEach((row) => {
+    String((r && r.syncedLyrics) || '').split(/\r?\n/).forEach((row) => {
+      row = row.replace(/^\[(\d+):(\d+):(\d+)\]/, '[$1:$2.$3]'); // algumas letras do LRCLIB vêm com [mm:ss:cc]
       const m = row.match(/^\[(\d+):(\d+(?:\.\d+)?)\](.*)$/);
       if (m) lines.push({ t: (Number(m[1]) * 60 + Number(m[2])) * 1000, text: m[3].trim() });
     });
