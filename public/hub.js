@@ -10,7 +10,7 @@
     return n;
   }
 
-  // live: precisa do chat conectado. href: página do jogo (sem href = ainda não existe).
+  // live: precisa do chat conectado. href: página do jogo (sem href = ainda não existe). novo: borda acesa e a faixa "Novo".
   const CATEGORIES = [
     { key: 'diario', name: 'Desafio do dia', icon: '📅', games: [
       { name: 'Desafio do dia', desc: 'Todo dia um desafio novo de 10 rodadas, só do seu canal. Os seus pontos entram no ranking do dia entre os streamers.', href: '/desafio-do-dia', live: true }
@@ -19,8 +19,8 @@
       { name: 'Salve Uma', desc: 'Um ano por rodada: salve uma música, as outras vão embora. O chat vota pelo número.', href: '/salve-uma', live: false, chat: true },
       { name: 'Qual é a música?', desc: 'Toca um trechinho e o chat tenta acertar a música.', href: '/qual-e-a-musica', live: true },
       { name: 'Que ano é?', desc: 'Toca a música e o chat chuta o ano. Ganha quem chegar mais perto.', href: '/que-ano-e', live: true },
-      { name: 'Avaliar álbum', desc: 'Escolha um álbum (ou uma playlist do Spotify) e ouçam juntos, faixa a faixa. Você e o chat dão a nota de 0 a 10 e no fim sai a nota do álbum.', href: '/avaliar-album', chat: true }
-      // "Copa do Mundo das Músicas" (/copa-das-musicas) ainda fica fora da lista: só abre por quem tem o link
+      { name: 'Avaliar álbum', desc: 'Escolha um álbum (ou uma playlist do Spotify) e ouçam juntos, faixa a faixa. Você e o chat dão a nota de 0 a 10 e no fim sai a nota do álbum.', href: '/avaliar-album', chat: true },
+      { name: 'Copa das Músicas 2026', desc: 'As 256 maiores músicas de 2026 num mata-mata até sobrar uma. O chat vota em cada confronto, e dá para juntar vários streamers na mesma Copa.', href: '/copa-das-musicas', live: true, novo: true }
     ] },
     { key: 'geral', name: 'Geral', icon: '💬', games: [
       { name: 'Você conhece seu chat?', desc: 'Dilemas de "você prefere". Você tenta adivinhar o que o chat vai escolher.', href: '/voce-conhece-seu-chat', live: true },
@@ -29,7 +29,9 @@
       { name: 'Pesquisa do chat', desc: 'Uma pergunta, o chat responde e sai o top 5. Você adivinha antes.', href: '/pesquisa-do-chat', live: true },
       { name: 'Desenha aí', desc: 'Você recebe uma palavra secreta e desenha na tela. O chat tenta adivinhar.', href: '/desenha-ai', live: true },
       { name: 'Mímica', desc: 'Você recebe uma palavra secreta e faz a mímica na câmera. O chat tenta adivinhar.', href: '/mimica', live: true },
-      { name: 'Quem disse isso?', desc: 'Aparece uma frase famosa e o chat diz quem disse.', href: '/quem-disse-isso', live: true }
+      { name: 'Quem disse isso?', desc: 'Aparece uma frase famosa e o chat diz quem disse.', href: '/quem-disse-isso', live: true },
+      { name: 'Impostor', desc: 'Todo mundo recebe a mesma palavra, menos o impostor. Cada um dá uma dica e no fim todos votam. O chat entra pelo link.', href: '/impostor', live: false, novo: true },
+      { name: 'Cidade Dorme', desc: 'Cada um recebe um papel secreto pelo link: assassinos, médico, detetive e cidadãos. À noite os assassinos atacam; de dia o chat discute e vota.', href: '/cidade-dorme', live: false, novo: true }
     ] },
     { key: 'geografia', name: 'Geografia', icon: '🌎', games: [
       { name: 'Onde é isso?', desc: 'Aparece a foto de um lugar e o chat tenta adivinhar o país.', href: '/onde-e-isso', live: true },
@@ -62,9 +64,11 @@
         else if (locked) tag = el('span', { class: 'badge badge-lock', text: 'Conecte o chat' });
         else if (g.live || g.chat) tag = el('span', { class: 'badge badge-chat', text: 'Com o chat' }); // chat: tem modo com o chat, mas abre sem ele
         const inner = [el('span', { class: 'game-name', text: g.name }), el('span', { class: 'game-desc', text: g.desc }), tag];
+        if (g.novo) inner.unshift(el('span', { class: 'game-novo', text: 'Novo' }));
+        const cls = 'game' + (g.novo ? ' game-is-novo' : '');
         const card = ready && !locked
-          ? el('a', { class: 'game', href: g.href }, inner)
-          : el('div', { class: 'game is-off', 'aria-disabled': 'true' }, inner);
+          ? el('a', { class: cls, href: g.href }, inner)
+          : el('div', { class: cls + ' is-off', 'aria-disabled': 'true' }, inner);
         grid.append(card);
       });
       box.append(el('section', { class: 'cat-section game-cat', id: 'cat-' + cat.key }, [

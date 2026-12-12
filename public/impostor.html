@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Impostor · Conteudinho</title>
+  <meta name="description" content="Todo mundo recebe a mesma palavra, menos o impostor. Cada um escreve uma dica na sua vez e no fim todos votam em quem é o impostor. O chat entra pelo link, cada um no celular ou no computador.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="/conteudinho.svg" type="image/svg+xml">
+</head>
+<body class="hub">
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="logo" href="/" aria-label="Conteudinho, início">
+        <img class="logo-mark" src="/conteudinho.svg" alt="" width="40" height="40">
+        <span class="logo-word">Conteu<em>dinho</em></span>
+      </a>
+      <nav class="topnav"><a class="link-btn" href="/">← Jogos</a><a class="support-btn" href="https://livepix.gg/conteudinho" target="_blank" rel="noopener">💛 Apoie o projeto</a></nav>
+    </div>
+  </header>
+
+  <main class="wrap game-page im-page">
+    <p class="eyebrow">Geral</p>
+    <h1>Impostor</h1>
+
+    <!-- criar ou entrar -->
+    <section id="inicio" hidden>
+      <p class="lede">Todo mundo recebe a <strong>mesma palavra</strong>, menos o impostor: ele só recebe uma dica que serve para várias palavras. Na sua vez, cada um escreve <strong>uma palavra</strong> sobre a dele, sem entregar demais (o impostor tem que fingir que sabe). No fim, todos votam em quem é o impostor. O chat entra pelo link ou pelo código, cada um no celular ou numa aba do navegador.</p>
+      <div class="im-inicio">
+        <div class="im-box">
+          <p class="im-box-tag">Para o streamer</p>
+          <h2>Criar uma sala</h2>
+          <p class="note">Você recebe um código e um link para mostrar na live. Escolhe as categorias, quantos impostores e se também vai jogar.</p>
+          <button type="button" class="btn btn-live btn-big" id="criar">Criar sala</button>
+          <button type="button" class="btn btn-ghost" id="voltar-host" hidden></button>
+          <p class="note error" id="criar-erro" role="alert"></p>
+        </div>
+        <form class="im-box" id="f-entrar" autocomplete="off">
+          <p class="im-box-tag">Para quem vai jogar</p>
+          <h2>Entrar numa sala</h2>
+          <label class="im-campo"><span>Código da sala</span>
+            <input id="e-codigo" class="im-input im-input-codigo" maxlength="6" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="ABC123" required></label>
+          <label class="im-campo"><span>Seu nome</span>
+            <input id="e-nome" class="im-input" maxlength="18" spellcheck="false" placeholder="Como o chat te conhece" required></label>
+          <button type="submit" class="btn btn-big">Entrar</button>
+          <p class="note error" id="entrar-erro" role="alert"></p>
+        </form>
+      </div>
+    </section>
+
+    <!-- a sala -->
+    <section id="sala" hidden>
+      <div class="im-barra">
+        <div class="im-codigo" id="codigo-box">
+          <span class="im-codigo-rot">Código</span>
+          <strong id="codigo"></strong>
+          <span class="im-link" id="link"></span>
+        </div>
+        <div class="im-barra-acoes">
+          <button type="button" class="btn btn-ghost im-mini" id="copiar">Copiar link</button>
+          <button type="button" class="btn btn-ghost im-mini" id="esconder-codigo" hidden aria-pressed="false">Esconder código</button>
+          <button type="button" class="btn btn-ghost im-mini" id="sons" aria-pressed="true">🔊 Sons</button>
+          <button type="button" class="btn btn-ghost im-mini" id="sair">Sair</button>
+        </div>
+      </div>
+
+      <div class="im-status" id="status" role="status"></div>
+
+      <div class="im-grade">
+        <div class="im-principal">
+          <!-- a carta: virada para baixo até a pessoa pedir para ver -->
+          <div class="im-carta-area" id="carta-area" hidden>
+            <div class="im-carta" id="carta" data-aberta="false">
+              <button type="button" class="im-carta-verso" id="carta-ver" aria-label="Ver minha carta">
+                <span class="im-carta-logo">?</span>
+                <span class="im-carta-chamada">Toque para ver sua carta</span>
+                <span class="im-carta-aviso">Streamer: tire a tela antes</span>
+              </button>
+              <div class="im-carta-frente" id="carta-frente" aria-live="polite">
+                <span class="im-carta-cat" id="carta-cat"></span>
+                <span class="im-carta-papel" id="carta-papel"></span>
+                <strong class="im-carta-palavra" id="carta-palavra"></strong>
+                <span class="im-carta-obs" id="carta-obs"></span>
+                <button type="button" class="btn btn-ghost im-mini" id="carta-esconder">Esconder</button>
+                <span class="im-carta-tempo"><span id="carta-tempo"></span></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- a sua vez -->
+          <form class="im-vez" id="f-dica" autocomplete="off" hidden>
+            <label for="dica-txt">É a sua vez! Escreva uma palavra sobre a sua carta</label>
+            <div class="im-vez-linha">
+              <input id="dica-txt" class="im-input" maxlength="40" spellcheck="false" placeholder="Sua dica" enterkeyhint="send">
+              <button type="submit" class="btn btn-live">Mandar</button>
+            </div>
+            <p class="note error" id="dica-erro" role="alert"></p>
+          </form>
+
+          <!-- votação -->
+          <div class="im-votar" id="votar" hidden>
+            <p class="im-votar-tit" id="votar-tit"></p>
+            <div class="im-votar-grade" id="votar-grade"></div>
+            <p class="note" id="votar-info" role="status"></p>
+          </div>
+
+          <!-- última chance do impostor -->
+          <form class="im-vez im-chute" id="f-chute" autocomplete="off" hidden>
+            <label for="chute-txt">Te pegaram! Última chance: qual era a palavra?</label>
+            <div class="im-vez-linha">
+              <input id="chute-txt" class="im-input" maxlength="40" spellcheck="false" placeholder="A palavra" enterkeyhint="send">
+              <button type="submit" class="btn btn-sun">Chutar</button>
+            </div>
+            <p class="note error" id="chute-erro" role="alert"></p>
+          </form>
+
+          <div class="im-ultima" id="ultima" aria-hidden="true"></div>
+          <div id="resultado"></div>
+          <div id="quadro"></div>
+
+          <!-- sala de espera -->
+          <div id="im-espera"></div>
+        </div>
+
+        <aside class="im-lado">
+          <!-- só o host vê -->
+          <div class="im-host" id="host" hidden>
+            <div class="im-host-acoes" id="host-acoes"></div>
+            <details class="im-config" id="config" open>
+              <summary>Configurações</summary>
+              <fieldset class="seg"><legend>Impostores</legend><div id="o-impostores"></div></fieldset>
+              <fieldset class="seg"><legend>Voltas de dicas</legend><div id="o-voltas"></div></fieldset>
+              <fieldset class="seg"><legend>Tempo para escrever</legend><div id="o-tempo"></div></fieldset>
+              <fieldset class="seg"><legend>Tempo para votar</legend><div id="o-voto"></div></fieldset>
+              <fieldset class="seg"><legend>O impostor recebe</legend><div id="o-dica"></div></fieldset>
+              <fieldset class="seg"><legend>Impostor pego chuta a palavra</legend><div id="o-chute"></div></fieldset>
+              <fieldset class="seg im-cats"><legend>Categorias <button type="button" class="im-todas" id="cats-todas">todas</button></legend><div id="o-cats"></div></fieldset>
+              <details class="im-proprias">
+                <summary>Palavras da sala (opcional)</summary>
+                <p class="note">Uma por linha: <code>palavra = dica do impostor</code>. Entram junto com as categorias marcadas (sem nenhuma marcada, só as suas).</p>
+                <textarea id="proprias" class="im-input" rows="5" maxlength="6000" spellcheck="false" placeholder="Pastel = Feira&#10;Kick = Live"></textarea>
+                <button type="button" class="btn btn-ghost im-mini" id="proprias-salvar">Salvar palavras</button>
+                <span class="note" id="proprias-info"></span>
+              </details>
+            </details>
+            <div class="im-eu" id="eu-host"></div>
+          </div>
+
+          <div class="im-placar">
+            <p class="im-lado-tit">Jogadores <span id="n-jogadores"></span></p>
+            <ol class="im-jogadores" id="jogadores"></ol>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <script src="/scroll.js" defer></script>
+  <script src="/kit.js"></script>
+  <script src="/impostor.js"></script>
+</body>
+</html>

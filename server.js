@@ -707,6 +707,12 @@ require('./lib/copa-musicas')(app, express);
 // Copa do Chat multi-chat: vários streamers, os chats de todos na mesma Copa (lib/copa-chat.js)
 require('./lib/copa-chat')(app, express);
 
+// Impostor: salas por link ou código, cada um no seu celular (lib/impostor.js)
+require('./lib/impostor')(app, express);
+
+// Cidade Dorme: papéis secretos no celular, a discussão no chat da live (lib/cidade.js)
+require('./lib/cidade')(app);
+
 // Modo live: chave atual do chat da Kick (Pusher). A Kick troca essa chave sem aviso, então
 // ela é pedida para a própria Kick. O navegador tenta pedir direto; esta rota é o plano B
 // caso a Kick não deixe o navegador fazer o pedido. Guarda a resposta por 10 min.
