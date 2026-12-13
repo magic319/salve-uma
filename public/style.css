@@ -2309,6 +2309,10 @@ body[data-fase="noite"] .im-relogio { color: var(--noite); }
 .cd-cant-tit { font-weight: 800; font-size: .95rem; }
 .cd-cant-txt { color: #b9c3e6; }
 .cd-cantinho-ajuste .btn { margin-top: 4px; }
+.im-cant-palavra { color: #fff; font-size: 1.35rem; overflow-wrap: anywhere; }
+.im-voto-tecla { cursor: default; }
+.im-voto-tecla:hover { border-color: var(--line-strong); }
+.im-voto-tecla .cd-tecla { flex: none; }
 .cd-cant-alca { position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 50%, var(--acc) 50%); border-bottom-right-radius: 10px; }
 
 /* modos novos na página inicial: borda acesa e a faixa "Novo" na diagonal */

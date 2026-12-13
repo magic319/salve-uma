@@ -33,8 +33,10 @@
         <div class="im-box">
           <p class="im-box-tag">Para o streamer</p>
           <h2>Criar uma sala</h2>
-          <p class="note">Você recebe um código e um link para mostrar na live. O site narra a partida sozinho, então você também pode jogar.</p>
-          <button type="button" class="btn btn-live btn-big" id="criar">Criar sala</button>
+          <p class="note">Você recebe um código e um link para mostrar na live e já entra no jogo: o site narra a partida sozinho, e seu papel aparece num cantinho debaixo da sua câmera, que a live não vê.</p>
+          <label class="im-campo"><span>Seu nome na Kick</span>
+            <input id="c-nome" class="im-input" maxlength="25" spellcheck="false" placeholder="O mesmo nome do chat"></label>
+          <button type="button" class="btn btn-live btn-big" id="criar">Criar sala e jogar</button>
           <button type="button" class="btn btn-ghost" id="voltar-host" hidden></button>
           <p class="note error" id="criar-erro" role="alert"></p>
         </div>

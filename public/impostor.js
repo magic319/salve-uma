@@ -61,6 +61,7 @@
     $('e-codigo').value = codigo;
     const salvo = load('imp:nome', '');
     if (salvo) $('e-nome').value = salvo;
+    $('c-nome').value = salvo || canalKick();
     (codigo ? $('e-nome') : $('e-codigo')).focus();
     const h = load('imp:host', null);
     if (h && h.sala) {
@@ -74,10 +75,15 @@
     }
   }
 
+  // o nome do canal da Kick (do modo live dos outros jogos), para já vir preenchido
+  function canalKick() { try { return String((JSON.parse(localStorage.getItem('conteudinho:live')) || {}).channel || '').slice(0, 18); } catch { return ''; } }
+  // criar a sala já coloca o streamer no jogo: ele joga nesta janela e a carta vai para o cantinho debaixo da câmera
   $('criar').addEventListener('click', async () => {
     const b = $('criar');
-    b.disabled = true;
+    const nome = $('c-nome').value.trim();
     $('criar-erro').textContent = '';
+    if (nome.replace(/[^\p{L}\p{N}]/gu, '').length < 2) { $('criar-erro').textContent = erroTxt({ error: 'nome-invalido' }); $('c-nome').focus(); return; }
+    b.disabled = true;
     try {
       const r = await post('/sala');
       host = { sala: r.sala, dono: r.dono };
@@ -85,7 +91,9 @@
       eu = null;
       salvarHost();
       await mandarConfig(configLocal());
+      try { await entrar(nome); } catch (e) { $('criar-erro').textContent = erroTxt(e); }
       abrirSala();
+      if (eu && !load(CANT_KEY, null)) abrirAjuste();
     } catch (e) { $('criar-erro').textContent = erroTxt(e); }
     b.disabled = false;
   });
@@ -248,9 +256,9 @@
   function renderCarta() {
     const area = $('carta-area');
     const mostra = souJogador() && ['dicas', 'votacao', 'chute'].includes(st.fase);
-    area.hidden = !mostra;
-    if (!mostra) return;
-    if (st.r.n !== cartaN && !cartaPedindo) pedirCarta();
+    area.hidden = !mostra || !!host; // o host (a tela da live) vê a carta só no cantinho debaixo da câmera
+    if (mostra && st.r.n !== cartaN && !cartaPedindo) pedirCarta();
+    renderCant();
   }
   async function pedirCarta() {
     cartaPedindo = true;
@@ -258,6 +266,7 @@
       carta = await api('/' + codigo + '/carta');
       cartaN = carta.n;
       preencherCarta();
+      renderCant();
     } catch { cartaN = -1; }
     cartaPedindo = false;
   }
@@ -333,6 +342,12 @@
     const r = st.r, N = r.nVotos;
     $('votar-tit').textContent = N === 1 ? 'Quem é o impostor?' : `Quem são os ${N} impostores? Escolha ${N}.`;
     const grade = $('votar-grade');
+    if (host) {
+      // a tela da live: os nomes com a tecla de cada um, sem marcar nada
+      grade.replaceChildren(...opcoesVoto().map((id) => el('span', { class: 'im-voto im-voto-tecla', style: '--c:' + corDe(id) }, [el('kbd', { class: 'cd-tecla', text: teclaDe(id) }), el('span', { text: nomeDe(id) })])));
+      $('votar-info').textContent = votoEnviado && escolha.length === N ? 'Você votou ●●●●● ✔ (aperte de novo para trocar)' : escolha.length ? `Marcou ${escolha.length} de ${N}…` : (N === 1 ? 'Aperte a tecla de quem você acha que é o impostor.' : `Aperte as teclas dos ${N} que você acha que são impostores.`);
+      return;
+    }
     grade.replaceChildren(...r.ordem.filter((id) => id !== eu.id).map((id) => {
       const marcado = escolha.includes(id);
       const b = el('button', { type: 'button', class: 'im-voto' + (marcado ? ' im-voto-on' : ''), 'aria-pressed': String(marcado), style: '--c:' + corDe(id) }, [el('i'), el('span', { text: nomeDe(id) })]);
@@ -342,6 +357,18 @@
     const falta = N - escolha.length;
     $('votar-info').textContent = votoEnviado && escolha.length === N ? 'Voto enviado ✔ Dá para trocar até acabar o tempo.' : falta > 0 && escolha.length ? `Falta escolher ${falta}.` : 'Toque no nome para votar.';
   }
+  const TECLAS = '1234567890QWERTYUIOP';
+  const opcoesVoto = () => st.r.ordem.filter((id) => id !== eu.id);
+  const teclaDe = (id) => TECLAS[opcoesVoto().indexOf(id)] || '';
+  document.addEventListener('keydown', (e) => {
+    if (!host || !st || st.fase !== 'votacao' || !souJogador() || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName)) return;
+    const i = TECLAS.indexOf(e.key.toUpperCase());
+    const id = i < 0 ? null : opcoesVoto()[i];
+    if (!id) return;
+    e.preventDefault();
+    votar(id);
+  });
   async function votar(id) {
     const N = st.r.nVotos;
     if (escolha.includes(id)) escolha = escolha.filter((x) => x !== id);
@@ -456,7 +483,8 @@
     if (st.fase !== 'lobby') { box.replaceChildren(); return; }
     const filhos = [];
     if (eu) filhos.push(el('p', { class: 'im-espera-eu' }, ['Você está na sala como ', chip(eu.id), '. ', host ? '' : 'Quando o host começar, sua carta aparece aqui.']));
-    else if (host) filhos.push(el('p', { class: 'note', text: 'Mostre o código ou o link na live: o chat entra pelo link (no celular ou numa aba do navegador). Para jogar também, entre por outro aparelho (seu celular, por exemplo), como o chat: assim sua carta nunca aparece na live.' }));
+    else if (host) filhos.push(el('p', { class: 'note', text: 'Mostre o código ou o link na live: o chat entra pelo link. Você está só apresentando; para jogar, use o "Voltar a jogar" no painel ao lado.' }));
+    if (host && eu) filhos.push(el('p', { class: 'note', text: 'Mostre o código ou o link na live: o chat entra pelo link. Sua carta aparece só no cantinho debaixo da sua câmera.' }));
     // quem já entrou, grande (é o que a live quer ver enquanto espera)
     const on = st.jogadores.filter((p) => p.on);
     filhos.push(el('div', {}, [
@@ -530,6 +558,9 @@
         mandarConfig({ [k]: val });
       });
     }
+    const bCant = el('button', { type: 'button', class: 'btn btn-ghost im-mini', text: 'Posicionar debaixo da câmera' });
+    bCant.addEventListener('click', abrirAjuste);
+    $('host').insertBefore(el('div', { class: 'im-eu' }, [el('p', { class: 'im-lado-tit', text: 'Cantinho secreto' }), el('p', { class: 'note', text: 'Sua carta aparece num cantinho que fica debaixo da sua câmera: na live, a câmera cobre.' }), bCant]), $('eu-host'));
     $('proprias').value = load('imp:proprias', '');
     $('proprias-salvar').addEventListener('click', async () => {
       save('imp:proprias', $('proprias').value);
@@ -619,21 +650,87 @@
         eu = null;
         conectar();
       });
-      box.replaceChildren(el('p', { class: 'note error', text: 'Você está jogando nesta tela: se a live estiver mostrando, cuidado ao abrir sua carta.' }), b);
+      box.replaceChildren(el('p', { class: 'im-lado-tit', text: 'Você está jogando' }), el('p', { class: 'note', text: 'Sua carta aparece só no cantinho debaixo da câmera. Na votação, aperte a tecla da pessoa: a tela só mostra "Você votou ●●●●●".' }), b);
     } else {
-      const inp = el('input', { class: 'im-input', maxlength: '18', placeholder: 'Seu nome no jogo', value: load('imp:nome', '') });
+      const inp = el('input', { class: 'im-input', maxlength: '18', placeholder: 'Seu nome no jogo', value: load('imp:nome', '') || canalKick() });
       const err = el('p', { class: 'note error', role: 'alert' });
-      const b = el('button', { type: 'button', class: 'btn btn-ghost im-mini', text: 'Jogar nesta tela' });
+      const b = el('button', { type: 'button', class: 'btn im-mini', text: 'Voltar a jogar' });
       b.addEventListener('click', async () => {
-        try { await entrar(inp.value.trim()); conectar(); } catch (e) { err.textContent = erroTxt(e); }
+        try { await entrar(inp.value.trim()); conectar(); if (!load(CANT_KEY, null)) abrirAjuste(); } catch (e) { err.textContent = erroTxt(e); }
       });
-      // o jeito certo é jogar por outro aparelho: esta tela é a da live, e a carta não pode passar por ela
-      box.replaceChildren(
-        el('p', { class: 'im-lado-tit', text: 'Vai jogar também?' }),
-        el('p', { class: 'note' }, ['Entre por ', el('strong', { text: 'outro aparelho' }), ' (seu celular, por exemplo)', ', com o código ', el('strong', { text: codigo }), ', como o chat. Assim sua carta nunca aparece na live.']),
-        el('details', { class: 'im-aqui' }, [el('summary', { text: 'Não tenho outro aparelho' }), el('p', { class: 'note error', text: 'Sua carta vai aparecer nesta tela quando você abrir. Se a live estiver mostrando, todo mundo vê.' }), el('div', { class: 'im-vez-linha' }, [inp, b]), err])
-      );
+      box.replaceChildren(el('p', { class: 'im-lado-tit', text: 'Você está só apresentando' }), el('div', { class: 'im-vez-linha' }, [inp, b]), err);
     }
+  }
+
+  // ---------- cantinho secreto ----------
+  // O host joga na janela que vai para a live. A carta dele aparece num cantinho que ele arrasta para debaixo
+  // da câmera: no monitor dele dá para ler, e na live a câmera (que fica por cima no OBS) cobre.
+  const CANT_KEY = 'conteudinho:cam-box'; // a mesma caixinha do Cidade Dorme, da Mímica e do Desenha aí
+  const cant = el('div', { class: 'cd-cantinho', id: 'cantinho' });
+  cant.hidden = true;
+  document.body.append(cant);
+  let cantAjuste = false, arrasto = null;
+  function posCant() {
+    const p = load(CANT_KEY, null) || { x: innerWidth - 340, y: innerHeight - 230, w: 300, h: 170 };
+    const w = Math.min(p.w, innerWidth), h = Math.min(p.h, innerHeight);
+    Object.assign(cant.style, { width: w + 'px', height: h + 'px', left: Math.max(0, Math.min(innerWidth - w, p.x)) + 'px', top: Math.max(0, Math.min(innerHeight - h, p.y)) + 'px' });
+  }
+  function salvarCant() {
+    const r = cant.getBoundingClientRect();
+    save(CANT_KEY, { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) });
+  }
+  addEventListener('resize', () => { if (!cant.hidden) posCant(); });
+  function abrirAjuste() {
+    cantAjuste = true;
+    posCant();
+    cant.hidden = false;
+    cant.classList.add('cd-cantinho-ajuste');
+    const pronto = el('button', { type: 'button', class: 'btn im-mini', text: 'Pronto' });
+    pronto.addEventListener('click', () => { salvarCant(); cantAjuste = false; cant.classList.remove('cd-cantinho-ajuste'); renderCant(); });
+    cant.replaceChildren(
+      el('p', { class: 'cd-cant-tit', text: '📷 Arraste para debaixo da sua câmera' }),
+      el('p', { class: 'cd-cant-txt', text: 'Sua carta (a palavra, ou se você é o impostor) aparece aqui durante a rodada. Na live, a câmera cobre este cantinho. Puxe a ponta de baixo para mudar o tamanho.' }),
+      pronto,
+      el('span', { class: 'cd-cant-alca', 'aria-hidden': 'true' })
+    );
+  }
+  cant.addEventListener('pointerdown', (e) => {
+    if (!cantAjuste || e.target.closest('button')) return;
+    arrasto = { tam: e.target.classList.contains('cd-cant-alca'), x: e.clientX, y: e.clientY, r: cant.getBoundingClientRect() };
+    cant.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  cant.addEventListener('pointermove', (e) => {
+    if (!arrasto) return;
+    const dx = e.clientX - arrasto.x, dy = e.clientY - arrasto.y, r = arrasto.r, W = innerWidth, H = innerHeight;
+    if (arrasto.tam) {
+      cant.style.width = Math.min(Math.max(140, r.width + dx), W - r.left) + 'px';
+      cant.style.height = Math.min(Math.max(80, r.height + dy), H - r.top) + 'px';
+    } else {
+      cant.style.left = Math.min(Math.max(0, r.left + dx), W - r.width) + 'px';
+      cant.style.top = Math.min(Math.max(0, r.top + dy), H - r.height) + 'px';
+    }
+  });
+  const soltar = () => { if (arrasto) { arrasto = null; salvarCant(); } };
+  cant.addEventListener('pointerup', soltar);
+  cant.addEventListener('pointercancel', soltar);
+  function renderCant() {
+    if (cantAjuste) return;
+    const mostra = !!(host && st && souJogador() && ['dicas', 'votacao', 'chute'].includes(st.fase) && carta && carta.n === st.r.n);
+    cant.hidden = !mostra;
+    if (!mostra) return;
+    posCant();
+    const imp = carta.papel === 'impostor';
+    const linhas = [el('p', { class: 'cd-cant-velho', text: (carta.emoji || '') + ' ' + (carta.cat || '') })];
+    if (imp) {
+      linhas.push(el('p', { class: 'cd-cant-papel cd-cant-assassino', text: '🕵️ Você é o impostor' }));
+      linhas.push(el('p', { class: 'cd-cant-esc', text: carta.dica ? 'Dica: ' + carta.dica : 'Sem dica!' }));
+      if (carta.outros) linhas.push(el('p', { class: 'cd-cant-velho', text: `Tem mais ${carta.outros} impostor${carta.outros > 1 ? 'es' : ''} (vocês não sabem quem).` }));
+    } else {
+      linhas.push(el('p', { class: 'cd-cant-velho', text: 'A palavra é' }));
+      linhas.push(el('p', { class: 'cd-cant-papel im-cant-palavra', text: carta.palavra }));
+    }
+    cant.replaceChildren(...linhas);
   }
 
   // ---------- barra ----------

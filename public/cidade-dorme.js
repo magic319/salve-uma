@@ -59,6 +59,7 @@
     $('e-codigo').value = codigo;
     const salvo = load('cd:nome', '');
     if (salvo) $('e-nome').value = salvo;
+    $('c-nome').value = salvo || canalKick();
     (codigo ? $('e-nome') : $('e-codigo')).focus();
     const h = load('cd:host', null);
     if (h && h.sala) {
@@ -71,9 +72,14 @@
       }).catch(() => {});
     }
   }
+  // o nome do canal da Kick (do modo live dos outros jogos), para já vir preenchido
+  function canalKick() { try { return String((JSON.parse(localStorage.getItem('conteudinho:live')) || {}).channel || '').slice(0, 25); } catch { return ''; } }
+  // criar a sala já coloca o streamer no jogo: ele joga nesta janela, com o papel no cantinho debaixo da câmera
   $('criar').addEventListener('click', async () => {
-    $('criar').disabled = true;
+    const nome = $('c-nome').value.trim();
     $('criar-erro').textContent = '';
+    if (nome.replace(/[^\p{L}\p{N}]/gu, '').length < 2) { $('criar-erro').textContent = erroTxt({ error: 'nome-invalido' }); $('c-nome').focus(); return; }
+    $('criar').disabled = true;
     try {
       const r = await post('/sala');
       host = { sala: r.sala, dono: r.dono };
@@ -81,7 +87,9 @@
       cred = null;
       save('cd:host', host);
       await post('/' + codigo + '/config', configLocal());
+      try { await entrar(nome); } catch (e) { $('criar-erro').textContent = erroTxt(e); }
       abrirSala();
+      if (cred && !load(CANT_KEY, null)) abrirAjuste();
     } catch (e) { $('criar-erro').textContent = erroTxt(e); }
     $('criar').disabled = false;
   });
@@ -531,7 +539,8 @@
     if (st.fase !== 'lobby') { box.replaceChildren(); return; }
     const on = st.jogadores.filter((p) => p.on);
     box.replaceChildren(
-      cred ? el('p', { class: 'im-espera-eu' }, ['Você está na sala como ', chip(cred.id), '. ', host ? '' : 'Quando o host começar, seu papel aparece aqui.']) : host ? el('p', { class: 'note', text: 'Mostre o código ou o link na live: o chat entra pelo link (no celular ou numa aba do navegador), com o mesmo nome da Kick. Para jogar também, use o "Vai jogar também?" no painel ao lado: seu papel aparece só no cantinho debaixo da sua câmera.' }) : '',
+      cred ? el('p', { class: 'im-espera-eu' }, ['Você está na sala como ', chip(cred.id), '. ', host ? '' : 'Quando o host começar, seu papel aparece aqui.']) : host ? el('p', { class: 'note', text: 'Mostre o código ou o link na live: o chat entra pelo link, com o mesmo nome da Kick. Você está só apresentando; para jogar, use o "Voltar a jogar" no painel ao lado.' }) : '',
+      cred && host ? el('p', { class: 'note', text: 'Mostre o código ou o link na live: o chat entra pelo link, com o mesmo nome da Kick. Seu papel aparece só no cantinho debaixo da sua câmera.' }) : '',
       el('div', {}, [el('p', { class: 'im-lado-tit', text: `Na sala (${on.length})` }), on.length ? el('div', { class: 'im-na-sala-grade' }, on.map((p) => chip(p.id))) : el('p', { class: 'im-na-sala-vazio', text: 'Ninguém entrou ainda.' })]),
       el('div', { class: 'im-regras' }, [
         el('p', { class: 'im-lado-tit', text: 'Como joga' }),
@@ -591,7 +600,7 @@
     post('/' + codigo + '/config', configLocal()).catch(() => {});
     const bCant = el('button', { type: 'button', class: 'btn btn-ghost im-mini', text: 'Posicionar debaixo da câmera' });
     bCant.addEventListener('click', abrirAjuste);
-    $('host').insertBefore(el('div', { class: 'im-eu' }, [el('p', { class: 'im-lado-tit', text: 'Cantinho secreto' }), el('p', { class: 'note', text: 'Se você joga nesta janela, seu papel (e o resultado, se for detetive) aparece num cantinho que fica debaixo da sua câmera: na live, a câmera cobre.' }), bCant]), $('eu-host'));
+    $('host').insertBefore(el('div', { class: 'im-eu' }, [el('p', { class: 'im-lado-tit', text: 'Cantinho secreto' }), el('p', { class: 'note', text: 'Seu papel (e o resultado, se for detetive) aparece num cantinho que fica debaixo da sua câmera: na live, a câmera cobre.' }), bCant]), $('eu-host'));
     if (url.searchParams.get('teste') === '1') {
       const b = (txt, body) => { const x = el('button', { type: 'button', class: 'btn btn-ghost im-mini', text: txt }); x.addEventListener('click', () => post('/' + codigo + '/robos', body).catch(() => {})); return x; };
       $('host').append(el('div', { class: 'im-eu' }, [el('p', { class: 'im-lado-tit', text: 'Teste: robôs que jogam sozinhos' }), el('div', { class: 'im-barra-acoes' }, [b('+1 robô', { n: 1 }), b('+3 robôs', { n: 3 }), b('+6 robôs', { n: 6 }), b('Tirar robôs', { tirar: true })])]));
@@ -631,18 +640,14 @@
         cred = null;
         conectar();
       });
-      box.replaceChildren(el('p', { class: 'note', text: 'Você está jogando nesta janela. Seu papel aparece só no cantinho debaixo da câmera. À noite e na votação, aperte a tecla da pessoa: a tela só mostra "Você escolheu ●●●●●".' }), b);
+      box.replaceChildren(el('p', { class: 'im-lado-tit', text: 'Você está jogando' }), el('p', { class: 'note', text: 'Seu papel aparece só no cantinho debaixo da câmera. À noite e na votação, aperte a tecla da pessoa: a tela só mostra "Você escolheu ●●●●●".' }), b);
     } else {
       // o host joga nesta janela (que é a da live): o papel vai para o cantinho debaixo da câmera, e as escolhas pelas teclas
-      const inp = el('input', { class: 'im-input', maxlength: '25', placeholder: 'Seu nome na Kick', value: load('cd:nome', '') });
+      const inp = el('input', { class: 'im-input', maxlength: '25', placeholder: 'Seu nome na Kick', value: load('cd:nome', '') || canalKick() });
       const err = el('p', { class: 'note error', role: 'alert' });
-      const b = el('button', { type: 'button', class: 'btn im-mini', text: 'Jogar nesta janela' });
+      const b = el('button', { type: 'button', class: 'btn im-mini', text: 'Voltar a jogar' });
       b.addEventListener('click', async () => { try { await entrar(inp.value.trim()); conectar(); if (!load(CANT_KEY, null)) abrirAjuste(); } catch (e) { err.textContent = erroTxt(e); } });
-      box.replaceChildren(
-        el('p', { class: 'im-lado-tit', text: 'Vai jogar também?' }),
-        el('p', { class: 'note', text: 'Seu papel aparece num cantinho que você arrasta para debaixo da sua câmera (na live, a câmera cobre). À noite e na votação, você escolhe pelas teclas e a tela só mostra "Você escolheu ●●●●●".' }),
-        el('div', { class: 'im-vez-linha' }, [inp, b]), err
-      );
+      box.replaceChildren(el('p', { class: 'im-lado-tit', text: 'Você está só apresentando' }), el('div', { class: 'im-vez-linha' }, [inp, b]), err);
     }
   }
 
