@@ -1261,7 +1261,7 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
   // ---------- a torcida é o chat: quem escreve vira torcedor (com o nick) do lado do seu time ----------
   // !ola: a ola dá a volta no estádio · !sinalizador: fumaça na cor do time, no setor de quem pediu
   const fas = new Map(); // user → torcedor { user, name, h (o assento), lado, ultimo }
-  const OLA_VOLTA = 4200, OLA_VOLTAS = 2, SIN_VIDA = 5200, FUMACA = 3600, MOS_DUR = 3800;
+  const OLA_VOLTA = 4200, OLA_VOLTAS = 2, SIN_VIDA = 7000, FUMACA = 4600, MOS_DUR = 3800;
   const palavras = (s) => ' ' + Kit.norm(s) + ' ';
   function torcedor(msg) {
     if (!msg || !msg.user) return;
@@ -1278,7 +1278,10 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     if (!f.h || f.lado !== lado || f.m !== current.id) sentar(f, lado, false);
     if (POUCO_MOV) return;
     const txt = String(msg.text || '');
-    if (/^\s*!ola\b/i.test(txt)) ola(f);
+    if (/^\s*!ol[aá](\s|!|$)/i.test(txt)) ola(f);
+    else if (/^\s*!bandeir[aã]o/i.test(txt)) bandeirao(f);
+    else if (/^\s*!vaia/i.test(txt)) vaia(f);
+    else if (/^\s*!roj[aã]o/i.test(txt)) rojao(f);
     else if (/^\s*!sinalizador/i.test(txt)) sinalizador(f);
   }
   // o time do torcedor: quem joga torce pelo próprio time; quem cita um dos times na mensagem vira torcedor dele;
@@ -1312,12 +1315,126 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     T.ola = { ini: agora, quem: f.name };
     T.led = { txt: '🌊 OLA DO CHAT · PUXADA POR ' + f.name.toUpperCase() + '   ', ate: agora + OLA_VOLTA * OLA_VOLTAS, cor: '#3ee6ff' };
   }
+  // bandeirão: uma bandeira gigante do time desce pela arquibancada do setor, balança e depois enrola de volta
+  const BAND_DUR = 8000, BAND_W = 124, BAND_H = 360;
+  function bandeirao(f) {
+    const T = torcida, agora = performance.now();
+    if (!f.h || agora < (f.bandAte || 0) || T.band.some((b) => b.lado === f.lado && agora < b.ini + BAND_DUR)) return; // um por lado de cada vez
+    f.bandAte = agora + 20000;
+    const { W, H, fx, fw, o } = EST, l = f.lado;
+    const x = l === 0 ? o + 4 : fx + fw + 34, y = clamp(f.h.y - BAND_H / 2, o + 10, H - o - 10 - BAND_H);
+    T.band = T.band.filter((b) => agora < b.ini + BAND_DUR);
+    T.band.push({ lado: l, x, y, ini: agora, tex: texturaBandeira(T.times[l], T.COL[l]), s: Math.random() * 10 });
+    T.led = { txt: '🚩 BANDEIRÃO DO ' + T.times[l].name.toUpperCase() + ' · PUXADO POR ' + f.name.toUpperCase() + '   ', ate: agora + 5000, cor: T.COL[l] };
+  }
+  // o pano: a cor do time com faixas diagonais, a sigla em cima e embaixo e o escudo no meio
+  function texturaBandeira(t, cor) {
+    const c = document.createElement('canvas'); c.width = BAND_W; c.height = BAND_H;
+    const g = c.getContext('2d'), outra = isLight(cor) ? tom(cor, -0.62) : '#f4f4f4';
+    g.fillStyle = cor; g.fillRect(0, 0, BAND_W, BAND_H);
+    g.save(); g.globalAlpha = 0.85; g.strokeStyle = outra; g.lineWidth = 14;
+    for (let k = -BAND_H; k < BAND_W + BAND_H; k += 64) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k - BAND_H * 0.55, BAND_H); g.stroke(); }
+    g.restore();
+    g.fillStyle = isLight(cor) ? '#1c2026' : '#f4f4f4'; g.beginPath(); g.arc(BAND_W / 2, BAND_H / 2, 52, 0, 6.2832); g.fill();
+    g.strokeStyle = cor; g.lineWidth = 4; g.stroke();
+    crestAt(g, t, BAND_W / 2, BAND_H / 2, 78);
+    g.fillStyle = outra; g.font = FONT(900, 30, 'd'); g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 5; g.strokeStyle = cor;
+    [44, BAND_H - 44].forEach((y) => { g.strokeText(sigla(t), BAND_W / 2, y); g.fillText(sigla(t), BAND_W / 2, y); });
+    g.strokeStyle = outra; g.lineWidth = 6; g.strokeRect(3, 3, BAND_W - 6, BAND_H - 6);
+    return c;
+  }
+  function desenharBandeiras(ctx, T, now, t) {
+    T.band = T.band.filter((b) => now < b.ini + BAND_DUR);
+    T.band.forEach((b) => {
+      const el2 = now - b.ini;
+      // desenrola de cima para baixo em 1,3 s; no fim, enrola de volta em 0,9 s
+      const abre = Math.min(easeOut(clamp(el2 / 1300, 0, 1)), clamp((BAND_DUR - el2) / 900, 0, 1)), hv = BAND_H * abre;
+      if (hv < 2) return;
+      ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(b.x + 5, b.y + 6, BAND_W, hv);
+      // o pano balança: cada faixa horizontal anda um pouco para o lado e fica mais clara ou mais escura
+      for (let sy = 0; sy < hv; sy += 6) {
+        const hh = Math.min(6, hv - sy), fase = sy * 0.045 + t * 3.2 + b.s, off = Math.sin(fase) * 3.5 * (0.35 + sy / BAND_H);
+        ctx.drawImage(b.tex, 0, sy, BAND_W, hh, b.x + off, b.y + sy, BAND_W, hh);
+        const luz = Math.cos(fase);
+        ctx.fillStyle = luz > 0 ? 'rgba(255,255,255,' + (0.12 * luz).toFixed(3) + ')' : 'rgba(0,0,0,' + (-0.2 * luz).toFixed(3) + ')';
+        ctx.fillRect(b.x + off, b.y + sy, BAND_W, hh);
+      }
+      // o rolo que ainda não abriu, embaixo
+      if (abre < 1) { ctx.fillStyle = tom(T.COL[b.lado], -0.35); rr(ctx, b.x - 3, b.y + hv - 5, BAND_W + 6, 11, 5); ctx.fill(); }
+      // as mãos da torcida segurando a borda de cima
+      ctx.fillStyle = PELES[1];
+      for (let k = 0; k < 6; k++) { ctx.beginPath(); ctx.arc(b.x + 10 + k * ((BAND_W - 20) / 5), b.y - 2 + Math.sin(t * 6 + k) * 1.5, 3.4, 0, 6.2832); ctx.fill(); }
+    });
+  }
   function sinalizador(f) {
     const T = torcida, agora = performance.now();
     if (!f.h || agora < f.sinAte || T.sin.filter((s) => agora < s.ini + SIN_VIDA).length >= 5) return;
     f.sinAte = agora + 15000;
     T.sin.push({ x: f.h.x, y: f.h.y - f.h.r * 2.4, cor: T.COL[f.lado], ini: agora, s: Math.random() * 100 });
     if (!(T.led && agora < T.led.ate && T.ola && agora - T.ola.ini < OLA_VOLTA * OLA_VOLTAS)) T.led = { txt: '🔥 ' + f.name.toUpperCase() + ' ACENDEU UM SINALIZADOR   ', ate: agora + 4500, cor: T.COL[f.lado] };
+  }
+  // vaia: o lado de quem mandou faz polegar para baixo e o LED mostra UUUUH
+  const VAIA_DUR = 3600;
+  function vaia(f) {
+    const T = torcida, agora = performance.now();
+    if (agora < (f.vaiaAte || 0) || agora - T.vaias[f.lado] < VAIA_DUR + 1500) return;
+    f.vaiaAte = agora + 15000;
+    T.vaias[f.lado] = agora;
+    T.led = { txt: 'UUUUH  👎  ', ate: agora + VAIA_DUR, cor: T.COL[f.lado], vaia: true };
+  }
+  // rojão: sobe da arquibancada, faz uma curva e estoura em cima do campo, com um clarão
+  const ROJ_SOBE = 750, ROJ_ESTOURO = 1500;
+  function rojao(f) {
+    const T = torcida, agora = performance.now();
+    if (!f.h || agora < (f.rojAte || 0) || T.roj.filter((r) => agora < r.ini + ROJ_SOBE + ROJ_ESTOURO).length >= 3) return;
+    f.rojAte = agora + 15000;
+    const { fx, fy, fw, fh } = EST, l = f.lado;
+    T.roj.push({ x0: f.h.x, y0: f.h.y - f.h.r * 2, x1: l === 0 ? fx + fw * (0.12 + Math.random() * 0.22) : fx + fw * (0.66 + Math.random() * 0.22), y1: fy + fh * (0.14 + Math.random() * 0.3), ini: agora, cor: T.COL[l], s: Math.random() * 1000 });
+    if (!(T.led && agora < T.led.ate && (T.led.vaia || (T.ola && agora - T.ola.ini < OLA_VOLTA * OLA_VOLTAS)))) T.led = { txt: '🚀 ROJÃO DE ' + f.name.toUpperCase() + '   ', ate: agora + 3000, cor: T.COL[l] };
+  }
+  // desenha os rojões nos dois canvas (dx, dy: onde fica o canvas do campo dentro do estádio), para o rastro passar de um para o outro
+  function desenharRojoes(ctx, now, dx, dy) {
+    const T = torcida;
+    if (!T || !T.roj.length) return;
+    T.roj = T.roj.filter((r) => now < r.ini + ROJ_SOBE + ROJ_ESTOURO);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    T.roj.forEach((r) => {
+      const el2 = now - r.ini, x0 = r.x0 + dx, y0 = r.y0 + dy, x1 = r.x1 + dx, y1 = r.y1 + dy;
+      const cx = (x0 + x1) / 2, cy = Math.min(y0, y1) - 120; // a curva do voo
+      const pt = (q) => ({ x: (1 - q) * (1 - q) * x0 + 2 * (1 - q) * q * cx + q * q * x1, y: (1 - q) * (1 - q) * y0 + 2 * (1 - q) * q * cy + q * q * y1 });
+      if (el2 < ROJ_SOBE) {
+        const q = easeOut(el2 / ROJ_SOBE);
+        // rastro de faísca
+        ctx.lineCap = 'round';
+        for (let k = 0; k < 12; k++) {
+          const a = pt(Math.max(0, q - k * 0.025)), b = pt(Math.max(0, q - (k + 1) * 0.025));
+          ctx.strokeStyle = 'rgba(255,' + (210 - k * 12) + ',120,' + (0.9 - k * 0.07).toFixed(2) + ')'; ctx.lineWidth = 3.2 - k * 0.2;
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        }
+        const p = pt(q), g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 14);
+        g.addColorStop(0, 'rgba(255,255,240,1)'); g.addColorStop(1, 'rgba(255,180,90,0)');
+        ctx.fillStyle = g; ctx.fillRect(p.x - 14, p.y - 14, 28, 28);
+        return;
+      }
+      // estouro: clarão e fagulhas nas cores do time, dourado e branco, caindo
+      const e = el2 - ROJ_SOBE, q = e / ROJ_ESTOURO;
+      if (e < 260) {
+        const a = 0.75 * (1 - e / 260), R = 90 + e * 1.8, g = ctx.createRadialGradient(x1, y1, 0, x1, y1, R);
+        g.addColorStop(0, 'rgba(255,255,255,' + a.toFixed(3) + ')'); g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g; ctx.fillRect(x1 - R, y1 - R, R * 2, R * 2);
+      }
+      const cols = [r.cor, '#ffd23f', '#ffffff'];
+      for (let k = 0; k < 110; k++) {
+        const ang = (k / 110) * 6.2832 + Math.sin(r.s + k * 7.3) * 0.12, v = 190 + ((k * 37 + r.s) % 130);
+        const t2 = e / 1000, px = x1 + Math.cos(ang) * v * t2 * (1 - q * 0.45), py = y1 + Math.sin(ang) * v * t2 * (1 - q * 0.45) + 70 * t2 * t2;
+        ctx.globalAlpha = Math.max(0, 1 - q * q);
+        ctx.fillStyle = cols[k % 3]; ctx.beginPath(); ctx.arc(px, py, 3.4 * (1 - q * 0.5), 0, 6.2832); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    });
+    ctx.restore();
   }
   const fumacas = new Map();
   function fumacaDe(cor) {
@@ -1352,7 +1469,7 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
       }
     }
     vis.forEach((L) => L.sort((a, b) => a.frente - b.frente));
-    torcida = { COL, times: [m.a, m.b], camisas: [...camisas], peles: [...peles], lados, vis, festa: -1, ate: 0, ultimo: 0, flashes: [], sin: [], ola: null, led: null, mos: null };
+    torcida = { COL, times: [m.a, m.b], camisas: [...camisas], peles: [...peles], lados, vis, festa: -1, ate: 0, ultimo: 0, flashes: [], sin: [], band: [], roj: [], vaias: [-1e9, -1e9], ola: null, led: null, mos: null };
     // quem falou nos últimos 10 minutos já chega sentado (os mais animados na frente)
     const agora = performance.now();
     [...fas.values()].filter((f) => { f.h = null; return agora - f.ultimo < 600000; }).sort((a, b) => b.ultimo - a.ultimo)
@@ -1396,7 +1513,7 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     const cv = $('cc-torcida');
     if (!cv || !torcida) return;
     const T = torcida, festa = now < T.ate ? T.festa : -1, K = clima || {};
-    if (!sempre && now - T.ultimo < (festa >= 0 || T.ola || T.sin.length ? 16 : 40)) return; // parada, a torcida não precisa de 60 quadros por segundo
+    if (!sempre && now - T.ultimo < (festa >= 0 || T.ola || T.sin.length || T.band.length || T.roj.length || now - Math.max(...T.vaias) < VAIA_DUR ? 16 : 40)) return; // parada, a torcida não precisa de 60 quadros por segundo
     T.ultimo = now;
     const ctx = cv.getContext('2d'), { W, H, fx, fy, fw, fh } = EST, t = POUCO_MOV ? 0 : now / 1000;
     // arquibancada com degraus (de dia aparece mais)
@@ -1438,6 +1555,33 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
       });
       ctx.stroke();
     });
+    // vaia: o lado inteiro com o polegar para baixo, balançando o braço
+    [0, 1].forEach((l) => {
+      const ve = now - T.vaias[l];
+      if (ve < 0 || ve > VAIA_DUR) return;
+      const forca = Math.min(1, ve / 250, (VAIA_DUR - ve) / 400);
+      ctx.strokeStyle = PELES[1]; ctx.fillStyle = PELES[1]; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath();
+      T.lados[l].forEach((h, k) => {
+        if (k % 3 === 2) return;
+        const y = h.y - pulo(h), bal = Math.sin(t * 7 + h.f) * 2.5, hx = h.x + h.r * 1.9, hy = y - h.r * 0.6 + bal - forca * h.r;
+        ctx.moveTo(h.x + h.r * 1.1, y + h.r * 1.2); ctx.lineTo(hx, hy); // braço
+        ctx.moveTo(hx, hy + 2); ctx.lineTo(hx, hy + 2 + 7 * forca); // polegar para baixo
+      });
+      ctx.stroke();
+      ctx.beginPath();
+      T.lados[l].forEach((h, k) => { if (k % 3 === 2) return; const y = h.y - pulo(h), hx = h.x + h.r * 1.9, hy = y - h.r * 0.6 + Math.sin(t * 7 + h.f) * 2.5 - forca * h.r; ctx.moveTo(hx + 3.6, hy); ctx.arc(hx, hy, 3.6, 0, 6.2832); });
+      ctx.fill();
+      // os 👎 subindo do setor
+      const { fx, fw, o } = EST, x0 = l === 0 ? o + 10 : fx + fw + 40, larg = l === 0 ? fx - 40 - x0 : EST.W - o - 10 - x0;
+      ctx.font = '22px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (let k = 0; k < 14; k++) {
+        const v = (ve / 1600 + k / 14) % 1, y = EST.H - o - 20 - v * (EST.H - 2 * o - 40), x = x0 + ((k * 0.618) % 1) * larg + Math.sin(ve / 300 + k) * 6;
+        ctx.globalAlpha = forca * Math.min(1, v * 5, (1 - v) * 4);
+        ctx.fillText('👎', x, y);
+      }
+      ctx.globalAlpha = 1;
+    });
     // os torcedores do chat: camisa do time com contorno claro; quem acabou de escrever pula e acende
     ctx.lineWidth = 1.5;
     [0, 1].forEach((l) => T.vis[l].forEach((h) => {
@@ -1455,29 +1599,6 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
       ctx.fillStyle = PELES[f.pele]; ctx.beginPath(); ctx.arc(h.x, y, h.r * 1.05, 0, 6.2832); ctx.fill(); ctx.stroke();
       if (pulso > 0.05) { ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.moveTo(h.x - h.r * 1.2, y + h.r); ctx.lineTo(h.x - h.r * 1.7, y - h.r * 1.9); ctx.moveTo(h.x + h.r * 1.2, y + h.r); ctx.lineTo(h.x + h.r * 1.7, y - h.r * 1.9); ctx.stroke(); }
     }));
-    // fumaça dos sinalizadores (sobe e se espalha) e a chama de cada um
-    T.sin = T.sin.filter((s) => now < s.ini + SIN_VIDA + FUMACA);
-    T.sin.forEach((s) => {
-      const spr = fumacaDe(s.cor);
-      for (let k = 0; k < 200; k++) {
-        const nasce = s.ini + k * 85;
-        if (nasce > now || nasce > s.ini + SIN_VIDA) break;
-        const a = now - nasce;
-        if (a > FUMACA) continue;
-        const q = a / FUMACA, r = 8 + q * 48;
-        const x = s.x + Math.sin(k * 1.7 + s.s) * 6 + q * 36 * Math.sin(s.s) + Math.sin(now / 700 + k) * 4 * q, y = s.y - q * 125 - 4;
-        ctx.globalAlpha = 0.62 * (1 - q) * Math.min(1, a / 200);
-        ctx.drawImage(spr, x - r, y - r, r * 2, r * 2);
-      }
-      ctx.globalAlpha = 1;
-      if (now < s.ini + SIN_VIDA) {
-        ctx.globalCompositeOperation = 'lighter';
-        const fl = 16 + Math.random() * 10, g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, fl * 2.4);
-        g.addColorStop(0, 'rgba(255,244,225,1)'); g.addColorStop(0.16, 'rgba(255,90,50,.92)'); g.addColorStop(1, 'rgba(255,40,30,0)');
-        ctx.fillStyle = g; ctx.fillRect(s.x - fl * 2.4, s.y - fl * 2.4, fl * 4.8, fl * 4.8);
-        ctx.globalCompositeOperation = 'source-over';
-      }
-    });
     if (T.mos) mosaico(ctx, T, now);
     // flashes de celular (muitos depois do gol, do lado de quem marcou)
     if (!POUCO_MOV) {
@@ -1518,6 +1639,49 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
       });
     });
     ctx.globalAlpha = 1;
+    desenharBandeiras(ctx, T, now, t);
+    desenharRojoes(ctx, now, 0, 0);
+    // sinalizadores (por cima dos nicks: a fumaça cobre a arquibancada): a luz vermelha que acende a arquibancada em volta, a fumaça grossa que sobe e se espalha,
+    // a chama e as faíscas
+    T.sin = T.sin.filter((s) => now < s.ini + SIN_VIDA + FUMACA);
+    T.sin.forEach((s) => {
+      const vivo = now < s.ini + SIN_VIDA, liga = clamp((now - s.ini) / 250, 0, 1), pisca = 0.82 + Math.random() * 0.18;
+      if (vivo) {
+        ctx.globalCompositeOperation = 'lighter';
+        const R = 120 * liga, g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, R);
+        g.addColorStop(0, 'rgba(255,70,40,' + (0.42 * pisca).toFixed(3) + ')'); g.addColorStop(0.45, 'rgba(255,40,30,' + (0.16 * pisca).toFixed(3) + ')'); g.addColorStop(1, 'rgba(255,30,20,0)');
+        ctx.fillStyle = g; ctx.fillRect(s.x - R, s.y - R, R * 2, R * 2);
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      const spr = fumacaDe(s.cor);
+      for (let k = 0; k < 200; k++) {
+        const nasce = s.ini + k * 50;
+        if (nasce > now || nasce > s.ini + SIN_VIDA) break;
+        const a = now - nasce;
+        if (a > FUMACA) continue;
+        const q = a / FUMACA, r = 10 + q * 72, lado = k % 2 ? 1 : -1;
+        const x = s.x + Math.sin(k * 1.7 + s.s) * 8 + q * 42 * Math.sin(s.s) + lado * q * 22 + Math.sin(now / 650 + k) * 6 * q, y = s.y - q * 190 - 6;
+        ctx.globalAlpha = 0.78 * (1 - q) * Math.min(1, a / 180);
+        ctx.drawImage(spr, x - r, y - r, r * 2, r * 2);
+      }
+      ctx.globalAlpha = 1;
+      if (vivo) {
+        ctx.globalCompositeOperation = 'lighter';
+        // faíscas: saem da chama, sobem um pouco e caem
+        ctx.fillStyle = 'rgba(255,200,120,.95)';
+        for (let k = 0; k < 16; k++) {
+          const ciclo = 520 + (k % 4) * 90, v = (now - s.ini + k * 137) / ciclo, f = v % 1, ci = Math.floor(v);
+          const ang = -Math.PI / 2 + Math.sin(ci * 12.9898 + k * 78.233 + s.s) * 1.1, vel = 34 + ((ci * 7 + k * 13) % 10) * 3;
+          const px = s.x + Math.cos(ang) * vel * f, py = s.y + Math.sin(ang) * vel * f + 40 * f * f;
+          ctx.globalAlpha = 1 - f; ctx.fillRect(px - 1.2, py - 1.2, 2.4, 2.4);
+        }
+        ctx.globalAlpha = 1;
+        const fl = (22 + Math.random() * 14) * liga, gf = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, fl * 2.4);
+        gf.addColorStop(0, 'rgba(255,250,235,1)'); gf.addColorStop(0.14, 'rgba(255,120,70,.95)'); gf.addColorStop(0.4, 'rgba(255,50,35,.55)'); gf.addColorStop(1, 'rgba(255,40,30,0)');
+        ctx.fillStyle = gf; ctx.fillRect(s.x - fl * 2.4, s.y - fl * 2.4, fl * 4.8, fl * 4.8);
+        ctx.globalCompositeOperation = 'source-over';
+      }
+    });
     // placas de LED em volta do campo: o texto corre; no gol, vira GOOOL na cor de quem marcou; a ola e o sinalizador aparecem aqui
     const bx = fx - 18, by = fy - 18, bw = fw + 36, bh = fh + 36, e = 14;
     ctx.fillStyle = '#040605';
@@ -1529,7 +1693,7 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
       ctx.save(); ctx.beginPath(); ctx.rect(bx + e, ly - e / 2, bw - 2 * e, e); ctx.clip();
       for (let x = bx - passoT + off; x < bx + bw; x += passoT) {
         const lado = x + passoT / 2 < W / 2 ? 0 : 1;
-        ctx.fillStyle = festa >= 0 ? (Math.floor(t * 6) % 2 ? '#fff' : tom(T.COL[festa], 0.2)) : led ? (Math.floor(t * 3) % 2 ? '#fff' : tom(led.cor, 0.2)) : tom(T.COL[lado], 0.25);
+        ctx.fillStyle = festa >= 0 ? (Math.floor(t * 6) % 2 ? '#fff' : tom(T.COL[festa], 0.2)) : led ? (Math.floor(t * (led.vaia ? 8 : 3)) % 2 ? '#fff' : tom(led.cor, 0.2)) : tom(T.COL[lado], 0.25);
         ctx.fillText(txt, x, ly);
       }
       ctx.restore();
@@ -1717,7 +1881,7 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     // confete
     (S.confetti || []).forEach((c) => { ctx.save(); ctx.globalAlpha = Math.min(1, c.life); ctx.translate(c.x * W, c.y * H); ctx.rotate(c.r); ctx.fillStyle = c.c; ctx.fillRect(-4, -2.5, 8, 5); ctx.restore(); });
     if (C) ctx.restore();
-    if (!S.pens) climaTela(ctx, W, H, clima, COL, tt);
+    if (!S.pens) { climaTela(ctx, W, H, clima, COL, tt); desenharRojoes(ctx, performance.now(), -EST.fx, -EST.fy); }
     if (S.shown) scorebug(ctx, W, H, T, S.shown, S.minute, S.pens ? 'PÊN' : null);
     if (S.banner && !S.goal) {
       const b = S.banner;
@@ -2432,7 +2596,7 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     Live.simulator(() => {
       if (phase !== 'jogo' || !current) return 'eu quero jogar';
       const r = Math.random();
-      return r < 0.01 ? '!ola' : r < 0.03 ? '!sinalizador' : r < 0.12 ? 'vai ' + (Math.random() < 0.5 ? current.a : current.b).name : GRITOS[Math.floor(Math.random() * GRITOS.length)];
+      return r < 0.01 ? '!ola' : r < 0.016 ? '!bandeirao' : r < 0.021 ? '!vaia' : r < 0.027 ? '!rojão' : r < 0.04 ? '!sinalizador' : r < 0.12 ? 'vai ' + (Math.random() < 0.5 ? current.a : current.b).name : GRITOS[Math.floor(Math.random() * GRITOS.length)];
     });
     view('none');
     liveBar($('livebar'), onChat, onLiveChange, { semAtraso: true }); // sem palpite, o atraso não muda nada aqui
