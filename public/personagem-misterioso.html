@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Personagem misterioso · Conteudinho</title>
+  <meta name="description" content="A IA vira um personagem secreto; o chat faz perguntas e tenta descobrir quem é.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="/conteudinho.svg" type="image/svg+xml">
+</head>
+<body class="hub">
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="logo" href="/" aria-label="Conteudinho, início">
+        <img class="logo-mark" src="/conteudinho.svg" alt="" width="40" height="40">
+        <span class="logo-word">Conteu<em>dinho</em></span>
+      </a>
+      <nav class="topnav"><a class="link-btn" href="/">← Jogos</a><a class="support-btn" href="https://livepix.gg/conteudinho" target="_blank" rel="noopener">💛 Apoie o projeto</a></nav>
+    </div>
+  </header>
+
+  <main class="wrap game-page">
+    <p class="eyebrow">Geral</p>
+    <h1>Personagem misterioso</h1>
+    <p class="note" id="pm-carregando">Carregando personagens…</p>
+    <div id="livebar"></div>
+
+    <section id="setup" class="setup" hidden>
+      <p class="lede">A IA vira um <strong>personagem secreto</strong>: jogador, cantor, apresentador, personagem de desenho, filme ou game, alguém da história. O chat manda perguntas no chat terminando com <strong>?</strong>, elas aparecem numa fila e <strong>você escolhe qual mandar</strong> (ou escreve a sua). Cada pessoa manda 1 pergunta por rodada, e a fila zera a cada pergunta feita. O personagem responde sem dizer o nome. O chat chuta digitando o nome: o 1º a acertar ganha 15 pontos, o 2º 12, o 3º 10 e os outros 5. Perto do fim aparecem os tracinhos do nome. São até 15 perguntas por rodada.</p>
+      <div class="setup-grid">
+        <fieldset class="seg"><legend>Personagens</legend><div id="opt-tipo"></div></fieldset>
+        <fieldset class="seg"><legend>Rodadas</legend><div id="opt-rounds"></div></fieldset>
+        <fieldset class="seg"><legend>Tempo por rodada</legend><div id="opt-time"></div></fieldset>
+        <fieldset class="seg"><legend>Acertos do chat</legend><div id="opt-acertos"></div></fieldset>
+      </div>
+      <p class="note">As respostas são da IA (Claude) e podem errar algum detalhe.</p>
+      <button type="button" class="btn btn-live btn-big" id="start">Começar</button>
+    </section>
+
+    <section id="play" hidden>
+      <div class="round-top">
+        <span class="progress" id="pm-progress"></span>
+        <span class="q-timer" id="pm-timer" aria-live="off"></span>
+      </div>
+      <div class="progress-bar"><span id="pm-fill"></span></div>
+
+      <div class="pm-palco">
+        <div class="pm-lado">
+          <div class="pm-quem">
+            <div class="pm-avatar" id="pm-avatar"></div>
+            <div>
+              <p class="eyebrow" id="pm-tipo"></p>
+              <p class="round-q g-ask pm-ask" id="pm-ask"></p>
+              <p class="note pm-cont" id="pm-cont"></p>
+            </div>
+          </div>
+          <ol class="pm-conversa" id="pm-conversa" aria-live="polite"></ol>
+          <div class="q-year-form pm-perguntar">
+            <input type="text" class="live-input" id="pm-q" maxlength="200" placeholder="Escreva uma pergunta de sim ou não" autocomplete="off" aria-label="Sua pergunta para o personagem">
+            <button type="button" class="btn" id="pm-q-go">Perguntar</button>
+          </div>
+          <p class="note error" id="pm-erro" role="alert"></p>
+        </div>
+        <aside class="pm-lado-fila">
+          <div class="pm-fila-topo">
+            <p class="eyebrow">Perguntas do chat <span class="pm-fila-n" id="pm-fila-n"></span></p>
+            <button type="button" class="link-btn pm-fila-limpar" id="pm-fila-limpar" hidden>Limpar</button>
+          </div>
+          <ul class="pm-fila" id="pm-fila"></ul>
+          <p class="note pm-fila-mais" id="pm-fila-mais"></p>
+          <p class="note pm-fila-dica">Clique numa pergunta para mandar ao personagem (a fila zera depois de cada pergunta), ou no ✕ para descartar. Cada pessoa do chat manda 1 pergunta por rodada.</p>
+        </aside>
+      </div>
+
+      <div id="pm-palpite"></div>
+      <p class="note b-me" id="pm-me"></p>
+      <ol class="q-close q-feed" id="pm-feed"></ol>
+      <div class="round-foot">
+        <p class="note" id="pm-info" role="status"></p>
+        <button type="button" class="btn" id="pm-next">Revelar agora</button>
+      </div>
+    </section>
+
+    <section id="final" hidden>
+      <p class="eyebrow">Resultado</p>
+      <h2 class="final-title" id="f-title"></h2>
+      <p class="lede" id="f-lede"></p>
+      <ol class="sum-list" id="f-list"></ol>
+      <div class="sum-actions">
+        <button type="button" class="btn btn-live" id="f-again">Jogar de novo</button>
+        <a class="btn btn-ghost" href="/">Outros jogos</a>
+      </div>
+    </section>
+
+    <div id="placar"></div>
+  </main>
+
+  <script src="/scroll.js" defer></script>
+  <script src="/live.js"></script>
+  <script src="/kit.js"></script>
+  <script src="/personagem-misterioso.js"></script>
+</body>
+</html>

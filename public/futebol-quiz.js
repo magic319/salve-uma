@@ -3,6 +3,7 @@
  *   'jogador'  Quem é o jogador?  5 dicas, uma de cada vez (da mais difícil para a mais fácil)
  *   'time'     Qual é o time?     5 dicas sobre o clube
  *   'ano'      Que ano foi?       um fato do futebol, todo mundo chuta o ano
+ *   'carreira' Carreira do jogador  os clubes por onde ele passou vão aparecendo, em 5 etapas, na ordem da carreira
  * Nas dicas: o chat (e o streamer) pode chutar várias vezes; quanto menos dicas na tela, mais pontos
  * (15, 12, 9, 6, 4) e o primeiro a acertar ganha +3. No ano: vale o primeiro chute de cada um;
  * na mosca 10, 1 ano de diferença 7, 2 anos 5, 3 anos 3, até 5 anos 1.
@@ -14,7 +15,8 @@ window.FutebolQuiz = (function () {
   const CLUE_PTS = [15, 12, 9, 6, 4];
   const FIRST_BONUS = 3;
   const yearPts = (d) => (d === 0 ? 10 : d === 1 ? 7 : d === 2 ? 5 : d === 3 ? 3 : d <= 5 ? 1 : 0);
-  const ASK = { jogador: 'Quem é o jogador?', time: 'Qual é o time?' };
+  const ASK = { jogador: 'Quem é o jogador?', time: 'Qual é o time?', carreira: 'De quem é essa carreira?' };
+  const temNomes = () => mode !== 'ano'; // jogador, time e carreira: o chat digita um nome
 
   let mode, cfg, items = [], idx = 0, round = null, timer = null, scores = {}, me = { pts: 0, hits: 0 }, ownersOf;
 
@@ -24,7 +26,7 @@ window.FutebolQuiz = (function () {
     if (on) { if ($('play').hidden && $('final').hidden) view('setup'); } else view('none');
   }
   // listas normal e difícil; a checagem de nomes usa as duas juntas (para não confundir nomes parecidos)
-  const lists = () => (mode === 'jogador' ? [JOGADORES, window.JOGADORES_DIFICEIS || []] : mode === 'time' ? [TIMES, window.TIMES_DIFICEIS || []] : [FATOS_FUTEBOL, window.FATOS_FUTEBOL_DIFICEIS || []]);
+  const lists = () => (mode === 'carreira' ? [window.CARREIRAS || [], []] : mode === 'jogador' ? [JOGADORES, window.JOGADORES_DIFICEIS || []] : mode === 'time' ? [TIMES, window.TIMES_DIFICEIS || []] : [FATOS_FUTEBOL, window.FATOS_FUTEBOL_DIFICEIS || []]);
   const all = () => lists()[0].concat(lists()[1]);
   const source = () => { const [n, d] = lists(); const nivel = setting('fq-nivel', 'tudo'); return nivel === 'normal' ? n : nivel === 'dificil' && d.length ? d : n.concat(d); };
 
@@ -61,7 +63,7 @@ window.FutebolQuiz = (function () {
     // não repete o que já saiu nesta sessão
     items = Kit.fresh('fut-' + mode, source(), cfg.rounds, (it) => (mode === 'ano' ? it[1] : it[0]));
     idx = 0; scores = {}; me = { pts: 0, hits: 0 };
-    if (mode !== 'ano') buildOwners();
+    if (temNomes()) buildOwners();
     view('play');
     startRound();
   }
@@ -71,12 +73,13 @@ window.FutebolQuiz = (function () {
     const it = items[idx];
     const now = Kit.now();
     round = { it, open: true, start: now, endsAt: now + cfg.time * 1000, solved: new Map(), answers: new Map(), order: [], shown: 0, tries: 0 };
-    if (mode !== 'ano') round.variants = variantsOf(it);
+    if (temNomes()) round.variants = variantsOf(it);
     // já deixa a foto do jogador carregando para a revelação
-    if (mode === 'jogador' && window.FOTOS_JOGADORES && FOTOS_JOGADORES[it[0]]) new Image().src = FOTOS_JOGADORES[it[0]][0];
+    if ((mode === 'jogador' || mode === 'carreira') && window.FOTOS_JOGADORES && FOTOS_JOGADORES[it[0]]) new Image().src = FOTOS_JOGADORES[it[0]][0];
     $('b-progress').textContent = 'Rodada ' + (idx + 1) + ' de ' + items.length;
     $('b-fill').style.width = (idx / items.length * 100) + '%';
     if ($('b-clues')) $('b-clues').replaceChildren(); // 'Que ano foi?' não tem dicas
+    if (mode === 'carreira') { desenharCarreira(0); it[2].forEach((c) => { if (escudoDe(c)) new Image().src = escudoDe(c); }); }
     $('b-feed').replaceChildren();
     $('b-feed').hidden = Kit.hideHits(); // com a opção "só no fim", a lista aparece na revelação
     $('b-result').replaceChildren();
@@ -144,7 +147,28 @@ window.FutebolQuiz = (function () {
   // quantas dicas o chat estava vendo (ele vê a tela com o atraso da live)
   const chatClues = () => Math.min(round.shown, Math.max(1, 1 + Math.floor((Kit.now() - Kit.delayMs() - round.start) / (cfg.time * 1000 / 5))));
 
+  // carreira: em 5 etapas, os clubes vão aparecendo da esquerda para a direita (os que faltam ficam como ?)
+  const clubesNaEtapa = (n) => Math.min(round.it[2].length, Math.max(1, Math.ceil(n * round.it[2].length / 5)));
+  // cada clube aparece pelo escudo (o nome só na revelação); clube sem escudo aparece com o nome
+  const escudoDe = (c) => (window.ESCUDOS_CARREIRA && ESCUDOS_CARREIRA[c]) || '';
+  function desenharCarreira(n, fim) {
+    const clubes = round.it[2], k = n ? clubesNaEtapa(n) : 0, antes = n > 1 ? clubesNaEtapa(n - 1) : 0;
+    $('b-clues').className = 'b-clues b-carreira' + (fim ? ' b-carreira-fim' : '');
+    $('b-clues').replaceChildren(...clubes.map((c, i) => {
+      const aberto = i < k, img = aberto && escudoDe(c);
+      const escudo = !aberto ? el('span', { class: 'b-esc-oculto', text: '?' })
+        : img ? el('img', { class: 'b-esc-img', src: img, alt: fim ? '' : 'Escudo do ' + (i + 1) + 'º clube', draggable: 'false' })
+          : el('span', { class: 'b-esc-nome', text: c });
+      const novo = aberto && !fim && i >= antes;
+      return el('li', { class: 'b-clube' + (aberto ? '' : ' b-clube-oculto') + (novo ? ' b-clube-novo' : ''), style: novo ? '--i:' + (i - antes) : null }, [
+        el('span', { class: 'b-clube-n', text: String(i + 1) }),
+        el('span', { class: 'b-esc' }, [escudo]),
+        fim && img ? el('span', { class: 'b-clube-nome', text: c }) : null
+      ]);
+    }));
+  }
   function showClue(n) {
+    if (mode === 'carreira') { n = Math.min(5, n); if (n > round.shown) { round.shown = n; desenharCarreira(n); } return; }
     const clues = round.it[2];
     while (round.shown < n && round.shown < clues.length) {
       round.shown++;
@@ -163,7 +187,7 @@ window.FutebolQuiz = (function () {
       const due = Math.min(5, 1 + Math.floor(elapsed / step));
       if (due > round.shown) showClue(due);
       const nextIn = Math.ceil((round.shown * step - elapsed) / 1000);
-      $('b-next-clue').textContent = round.shown < 5 ? 'Próxima dica em ' + nextIn + ' s · agora vale ' + CLUE_PTS[round.shown - 1] + ' pontos' : 'Última dica · vale ' + CLUE_PTS[4] + ' pontos';
+      $('b-next-clue').textContent = round.shown < 5 ? (mode === 'carreira' ? 'Mais clubes em ' : 'Próxima dica em ') + nextIn + ' s · agora vale ' + CLUE_PTS[round.shown - 1] + ' pontos' : 'Última dica · vale ' + CLUE_PTS[4] + ' pontos';
     }
     if (round.open && Kit.now() >= round.endsAt + Kit.delayMs()) reveal();
   }
@@ -239,13 +263,14 @@ window.FutebolQuiz = (function () {
       $('b-info').textContent = close.length ? 'Chegou mais perto: ' + close[0].name + ' (' + close[0].v + ').' : '';
     } else {
       showClue(5);
+      if (mode === 'carreira') desenharCarreira(5, true); // agora com o nome de cada clube
       $('b-next-clue').textContent = '';
       const mine = round.solved.get(ME);
       const chatN = round.solved.size - (mine ? 1 : 0);
       if (!mine) $('b-me').textContent = round.tries ? '✗ Você não acertou essa.' : 'Você não chutou.';
-      $('b-ask').replaceChildren(el('span', { class: 'q-song', text: it[0] }), el('small', { text: mode === 'time' ? 'Era o time' : 'Era o jogador' }));
+      $('b-ask').replaceChildren(el('span', { class: 'q-song', text: it[0] }), el('small', { text: mode === 'time' ? 'Era o time' : mode === 'carreira' ? 'Era a carreira de' : 'Era o jogador' }));
       // foto do jogador (Wikipédia/Wikimedia Commons), com crédito
-      const ph = mode === 'jogador' && window.FOTOS_JOGADORES && FOTOS_JOGADORES[it[0]];
+      const ph = (mode === 'jogador' || mode === 'carreira') && window.FOTOS_JOGADORES && FOTOS_JOGADORES[it[0]];
       if (ph) {
         $('b-result').replaceChildren(el('figure', { class: 'b-photo' }, [
           el('img', { src: ph[0], alt: 'Foto de ' + it[0], loading: 'eager', referrerpolicy: 'no-referrer' }),
@@ -272,12 +297,12 @@ window.FutebolQuiz = (function () {
 
   function start(m) {
     mode = m;
-    seg('opt-nivel', [['tudo', 'Misturado'], ['normal', 'Normal'], ['dificil', 'Difícil']], 'fq-nivel', 'tudo');
+    if ($('opt-nivel')) seg('opt-nivel', [['tudo', 'Misturado'], ['normal', 'Normal'], ['dificil', 'Difícil']], 'fq-nivel', 'tudo');
     seg('opt-rounds', [10, 15, 20].map((n) => [n, String(n)]), 'fq-rounds', 10);
     if (mode === 'ano') seg('opt-time', [15, 20, 30].map((n) => [n, n + ' s']), 'fq-time-ano', 20);
     else seg('opt-time', [30, 45, 60].map((n) => [n, n + ' s']), 'fq-time', 45);
     // a foto do jogador aparece logo abaixo do nome, antes das dicas (sem precisar rolar a página)
-    if ($('b-clues')) $('b-clues').before($('b-result'));
+    if ($('b-clues') && mode !== 'carreira') $('b-clues').before($('b-result')); // na carreira a foto fica embaixo da trilha de escudos
     Kit.hitsOption();
     $('start').addEventListener('click', startGame);
     $('b-next').addEventListener('click', next);

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Maior ou menor · Conteudinho</title>
+  <meta name="description" content="Aparecem duas coisas e o chat vota em qual é maior: valor de jogadores, preços, população, estádios e músicas.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="/conteudinho.svg" type="image/svg+xml">
+</head>
+<body class="hub">
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="logo" href="/" aria-label="Conteudinho, início">
+        <img class="logo-mark" src="/conteudinho.svg" alt="" width="40" height="40">
+        <span class="logo-word">Conteu<em>dinho</em></span>
+      </a>
+      <nav class="topnav"><a class="link-btn" href="/">← Jogos</a><a class="support-btn" href="https://livepix.gg/conteudinho" target="_blank" rel="noopener">💛 Apoie o projeto</a></nav>
+    </div>
+  </header>
+
+  <main class="wrap game-page">
+    <p class="eyebrow">Geral</p>
+    <h1>Maior ou menor</h1>
+    <div id="livebar"></div>
+
+    <section id="setup" class="setup" hidden>
+      <p class="lede">Aparecem <strong>duas coisas</strong> e o chat vota mandando <strong>1</strong> ou <strong>2</strong>: quem vale mais, o que custou mais, qual país tem mais gente, em qual estádio cabe mais torcida ou qual música é mais antiga. Você trava seu palpite em segredo antes. Quem acerta ganha 3 pontos, e cada acerto da maioria aumenta a <strong>sequência do chat</strong>. No modo "Até o chat errar", o jogo vai até a maioria errar uma.</p>
+      <div class="setup-grid">
+        <fieldset class="seg"><legend>Categoria</legend><div id="opt-cat"></div></fieldset>
+        <fieldset class="seg"><legend>Modo</legend><div id="opt-modo"></div></fieldset>
+        <fieldset class="seg"><legend>Rodadas</legend><div id="opt-rounds"></div></fieldset>
+        <fieldset class="seg"><legend>Tempo de votação</legend><div id="opt-time"></div></fieldset>
+      </div>
+      <p class="note error" id="mm-erro" role="alert"></p>
+      <button type="button" class="btn btn-live btn-big" id="start">Começar</button>
+    </section>
+
+    <section id="play" hidden>
+      <div class="round-top">
+        <span class="progress" id="mm-progress"></span>
+        <span class="v-score" id="mm-score">Você 0 x 0 Chat</span>
+        <span class="q-timer" id="mm-timer"></span>
+      </div>
+      <div class="progress-bar"><span id="mm-fill"></span></div>
+      <div class="mm-topo">
+        <p class="eyebrow" id="mm-cat"></p>
+        <p class="mm-seq" id="mm-seq"></p>
+      </div>
+      <h2 class="c-ask v-ask" id="mm-ask"></h2>
+      <div class="c-duel mm-duel" id="mm-duel"></div>
+      <p class="note mm-ref" id="mm-ref" hidden></p>
+      <div class="c-guess" id="mm-guess"></div>
+      <div class="round-foot">
+        <p class="note" id="mm-info" role="status"></p>
+        <button type="button" class="btn" id="mm-next" hidden>Próximo →</button>
+      </div>
+    </section>
+
+    <section id="final" hidden>
+      <p class="eyebrow">Resultado</p>
+      <h2 class="final-title" id="f-title"></h2>
+      <p class="lede" id="f-lede"></p>
+      <ol class="sum-list" id="f-list"></ol>
+      <div class="sum-actions">
+        <button type="button" class="btn btn-live" id="f-again">Jogar de novo</button>
+        <a class="btn btn-ghost" href="/">Outros jogos</a>
+      </div>
+    </section>
+
+    <div id="placar"></div>
+  </main>
+
+  <script src="/data/maior-ou-menor.js"></script>
+  <script src="/data/escudos.js"></script>
+  <script src="/data/escudos-carreira.js"></script>
+  <script src="/data/precos.js"></script>
+  <script src="/data/brasileirao.js"></script>
+  <script src="/game.js"></script>
+  <script src="/covers.js"></script>
+  <script src="/scroll.js" defer></script>
+  <script src="/live.js"></script>
+  <script src="/kit.js"></script>
+  <script src="/maior-ou-menor.js"></script>
+</body>
+</html>

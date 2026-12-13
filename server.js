@@ -717,6 +717,9 @@ require('./lib/impostor')(app, express);
 // Cidade Dorme: papéis secretos no celular, a discussão no chat da live (lib/cidade.js)
 require('./lib/cidade')(app);
 
+// Personagem misterioso: o Claude responde no papel de um personagem secreto (lib/personagem.js)
+require('./lib/personagem')(app);
+
 // Modo live: chave atual do chat da Kick (Pusher). A Kick troca essa chave sem aviso, então
 // ela é pedida para a própria Kick. O navegador tenta pedir direto; esta rota é o plano B
 // caso a Kick não deixe o navegador fazer o pedido. Guarda a resposta por 10 min.

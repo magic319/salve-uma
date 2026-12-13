@@ -20,9 +20,12 @@
       { name: 'Qual é a música?', desc: 'Toca um trechinho e o chat tenta acertar a música.', href: '/qual-e-a-musica', live: true },
       { name: 'Que ano é?', desc: 'Toca a música e o chat chuta o ano. Ganha quem chegar mais perto.', href: '/que-ano-e', live: true },
       { name: 'Avaliar álbum', desc: 'Escolha um álbum (ou uma playlist do Spotify) e ouçam juntos, faixa a faixa. Você e o chat dão a nota de 0 a 10 e no fim sai a nota do álbum.', href: '/avaliar-album', chat: true },
-      { name: 'Copa das Músicas 2026', desc: 'As 256 maiores músicas de 2026 num mata-mata até sobrar uma. O chat vota em cada confronto, e dá para juntar vários streamers na mesma Copa.', href: '/copa-das-musicas', live: true, novo: true }
+      { name: 'Copa das Músicas 2026', desc: 'As 256 maiores músicas de 2026 num mata-mata até sobrar uma. O chat vota em cada confronto, e dá para juntar vários streamers na mesma Copa.', href: '/copa-das-musicas', live: true, novo: true },
+      { name: 'Quem é o artista?', desc: 'A foto de um cantor, cantora ou rapper começa embaçada e vai ficando nítida. O chat diz quem é.', href: '/quem-e-o-artista', live: true, novo: true }
     ] },
     { key: 'geral', name: 'Geral', icon: '💬', games: [
+      { name: 'Personagem misterioso', desc: 'A IA vira um personagem secreto. O chat faz perguntas, você escolhe quais mandar, e ela responde sem dizer o nome. Quem descobre primeiro ganha.', href: '/personagem-misterioso', live: true, novo: true },
+      { name: 'Maior ou menor', desc: 'Dois itens lado a lado: quem vale mais, o que custa mais, qual país tem mais gente, qual música é mais antiga. Você e o chat votam.', href: '/maior-ou-menor', live: true, novo: true },
       { name: 'Você conhece seu chat?', desc: 'Dilemas de "você prefere". Você tenta adivinhar o que o chat vai escolher.', href: '/voce-conhece-seu-chat', live: true },
       { name: 'Verdade ou mentira', desc: 'Um fato curioso por vez. Você e o chat votam: verdade ou mentira? Quem acerta mais?', href: '/verdade-ou-mentira', live: true },
       { name: 'Quanto custa?', desc: 'Aparece um item e você e o chat chutam o preço. Quem chegar mais perto ganha.', href: '/quanto-custa', live: true },
@@ -41,6 +44,7 @@
     { key: 'futebol', name: 'Futebol', icon: '⚽', games: [
       { name: 'Copa do Chat', desc: 'Campeonato de futebol de 5 com o seu chat (ou com o chat de vários streamers juntos): times sorteados, jogos simulados no campinho, artilheiro e craque.', href: '/copa-do-chat', live: true },
       { name: 'Quem é o jogador?', desc: 'As dicas vão aparecendo e o chat tenta acertar o jogador.', href: '/quem-e-o-jogador', live: true },
+      { name: 'Carreira do jogador', desc: 'Os escudos dos clubes por onde ele passou vão aparecendo, na ordem. O chat diz de quem é a carreira.', href: '/carreira-do-jogador', live: true, novo: true },
       { name: 'Que ano foi?', desc: 'Um fato do futebol e o chat chuta o ano.', href: '/que-ano-foi', live: true },
       { name: 'Qual é o time?', desc: 'Dicas sobre o clube e o chat digita o time.', href: '/qual-e-o-time', live: true },
       { name: 'Escudo do time', desc: 'O escudo começa embaçado e vai ficando nítido. O chat diz de que time é.', href: '/escudo-do-time', live: true },

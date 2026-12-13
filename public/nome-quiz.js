@@ -4,6 +4,7 @@
  *   'escudo'  Escudo do time    o escudo começa embaçado e vai ficando nítido
  *   'craque'  Quem é esse jogador? (Brasileirão)  foto do elenco atual (API-Football), embaçada no começo
  *   'estadio' Que estádio é esse?  foto do estádio (API-Football), embaçada no começo; vale o nome popular ou o oficial
+ *   'artista' Quem é o artista?  foto do artista (Deezer), embaçada no começo; artistas das músicas do site
  * Modo "digitando" (padrão): várias tentativas, tolerância curta a erro; 1º 15, 2º 12, 3º 10, depois 5.
  * Modo "4 opções": chat manda 1 a 4, vale a primeira resposta, 10 + bônus 5/3/2.
  * Na metade do tempo aparecem os tracinhos do nome. O streamer joga junto (com o atraso da live).
@@ -51,6 +52,10 @@ window.NomeQuiz = (function () {
   };
   const famoso = (p, serie) => serie === 'A' && (FAMOSOS[p.time] || []).includes(p.nome);
   function loadItems() {
+    if (mode === 'artista') {
+      // "Mais conhecidos": quem tem 2 músicas ou mais no site
+      return (window.ARTISTAS || []).map((a, i) => ({ id: 'a' + i, name: a.n, alt: a.a || [], group: a.br ? 'br' : 'mundo', groups: ['all', a.br ? 'br' : 'mundo'].concat(a.k >= 2 ? ['famosos'] : []), img: 'https://cdn-images.dzcdn.net/images/artist/' + a.img + '/500x500-000000-80-0-0.jpg', ctx: a.br ? 'Artista brasileiro' : 'Artista internacional' }));
+    }
     if (mode === 'frase') return FRASES.map((f, i) => ({ id: 'f' + i, name: f[2], alt: f[3] || [], group: f[0], text: f[1], ctx: f[4] }));
     const B = window.BRASILEIRAO || { times: [], jogadores: [], estadios: [] };
     if (mode === 'estadio') {
@@ -87,7 +92,7 @@ window.NomeQuiz = (function () {
     });
     return list;
   }
-  const GROUPS = () => (mode === 'frase' ? FRASE_TEMAS : mode === 'craque' ? { grandes: 'Times grandes', A: 'Série A' } : { br: 'Brasil', mundo: 'Resto do mundo' });
+  const GROUPS = () => (mode === 'frase' ? FRASE_TEMAS : mode === 'artista' ? { famosos: 'Mais conhecidos', br: 'Brasil', mundo: 'Internacional' } : mode === 'craque' ? { grandes: 'Times grandes', A: 'Série A' } : { br: 'Brasil', mundo: 'Resto do mundo' });
   const inGroup = (x, g) => g === 'all' || (x.groups ? x.groups.includes(g) : x.group === g);
   const variantsOf = (it) => answerVariants(it.name, it.alt);
   // nome exato de outro item não vale (ex.: "Galvão" não vale para uma frase do Faustão)
@@ -130,7 +135,7 @@ window.NomeQuiz = (function () {
 
   // ---------- rodadas ----------
   function startGame() {
-    cfg = { style: setting('nq-style', 'digitar'), group: $('opt-group') ? setting('nq-group-' + mode, 'all') : 'all', rounds: Number(setting('nq-rounds', 10)), time: Number(setting('nq-time-' + mode, mode === 'escudo' ? 20 : 25)) };
+    cfg = { style: setting('nq-style', 'digitar'), group: $('opt-group') ? setting('nq-group-' + mode, (mode === 'artista' ? 'famosos' : 'all')) : 'all', rounds: Number(setting('nq-rounds', 10)), time: Number(setting('nq-time-' + mode, mode === 'escudo' ? 20 : 25)) };
     // Brasileirão: sorteia só os conhecidos (os outros continuam valendo para conferir os chutes)
     let pool = all.filter((x) => inGroup(x, cfg.group) && (mode !== 'craque' || x.famoso));
     if (pool.length < 4) pool = all;
@@ -155,10 +160,10 @@ window.NomeQuiz = (function () {
       $('n-stage').className = 'n-stage n-frase';
       $('n-stage').replaceChildren(el('p', { class: 'n-tema', text: GROUPS()[it.group] || '' }), el('blockquote', { class: 'n-quote', text: '“' + it.text + '”' }));
     } else {
-      $('n-stage').className = 'n-stage n-escudo' + (mode === 'craque' ? ' n-foto' : mode === 'estadio' ? ' n-estadio' : '');
-      $('n-stage').replaceChildren(el('img', { src: it.img, alt: mode === 'craque' ? 'Foto de um jogador' : mode === 'estadio' ? 'Foto de um estádio' : 'Escudo de um time', class: 'n-crest', id: 'n-crest', style: 'filter: blur(' + BLUR() + 'px)' }));
+      $('n-stage').className = 'n-stage n-escudo' + (mode === 'craque' || mode === 'artista' ? ' n-foto' : mode === 'estadio' ? ' n-estadio' : '');
+      $('n-stage').replaceChildren(el('img', { src: it.img, alt: mode === 'craque' ? 'Foto de um jogador' : mode === 'artista' ? 'Foto de um artista' : mode === 'estadio' ? 'Foto de um estádio' : 'Escudo de um time', class: 'n-crest', id: 'n-crest', style: 'filter: blur(' + BLUR() + 'px)' }));
     }
-    const ask = [document.createTextNode(mode === 'frase' ? 'Quem disse isso?' : mode === 'craque' ? 'Quem é esse jogador?' : mode === 'estadio' ? 'Que estádio é esse?' : 'De que time é esse escudo?')];
+    const ask = [document.createTextNode(mode === 'frase' ? 'Quem disse isso?' : mode === 'craque' ? 'Quem é esse jogador?' : mode === 'artista' ? 'Quem é esse artista?' : mode === 'estadio' ? 'Que estádio é esse?' : 'De que time é esse escudo?')];
     if (typing) {
       const m = el('span', { class: 'q-mask', text: mask(it.name) }); m.hidden = true;
       ask.push(m, el('small', { class: 'q-hint', text: 'Na metade do tempo aparecem os tracinhos do nome' }));
@@ -205,7 +210,7 @@ window.NomeQuiz = (function () {
     const box = $('n-options');
     if (typing) {
       box.className = 'q-year';
-      const input = el('input', { type: 'text', placeholder: mode === 'frase' ? 'Seu chute: quem disse' : mode === 'craque' ? 'Seu chute: o jogador' : mode === 'estadio' ? 'Seu chute: o estádio' : 'Seu chute: o time', class: 'live-input secret', id: 'n-mine', autocomplete: 'off', 'aria-label': 'Seu chute' });
+      const input = el('input', { type: 'text', placeholder: mode === 'frase' ? 'Seu chute: quem disse' : mode === 'craque' ? 'Seu chute: o jogador' : mode === 'artista' ? 'Seu chute: o artista' : mode === 'estadio' ? 'Seu chute: o estádio' : 'Seu chute: o time', class: 'live-input secret', id: 'n-mine', autocomplete: 'off', 'aria-label': 'Seu chute' });
       const go = el('button', { type: 'button', class: 'btn', text: 'Chutar' });
       const doGuess = () => {
         const v = input.value.trim();
@@ -360,7 +365,7 @@ window.NomeQuiz = (function () {
     buildOwners();
     seg('opt-style', [['digitar', 'Digitando'], ['opcoes', '4 opções (fácil)']], 'nq-style', 'digitar');
     // o Brasileirão não tem seletor: sempre todos os jogadores
-    if ($('opt-group')) seg('opt-group', [['all', mode === 'frase' ? 'Tudo' : 'Todos']].concat(Object.entries(GROUPS())), 'nq-group-' + mode, 'all');
+    if ($('opt-group')) seg('opt-group', [['all', mode === 'frase' ? 'Tudo' : 'Todos']].concat(Object.entries(GROUPS())), 'nq-group-' + mode, (mode === 'artista' ? 'famosos' : 'all'));
     seg('opt-rounds', [10, 15, 20].map((n) => [n, String(n)]), 'nq-rounds', 10);
     seg('opt-time', [15, 20, 30].map((n) => [n, n + ' s']), 'nq-time-' + mode, mode === 'escudo' ? 20 : 25);
     Kit.secretKeys((k) => {
