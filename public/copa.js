@@ -682,8 +682,8 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
   // duração de cada lance em ms (na velocidade 1x)
   const DUR = { passe: 640, conduz: 640, corte: 560, desarme: 560, fora: 900, trave: 1050, defesa: 950, gol: 2300, falta: 950, cobranca: 1400, escanteio: 1800, cruzamento: 820 };
   // pênaltis: cada cobrança tem a chamada (quem vai bater) e o resultado; não acelera tanto quanto o jogo
-  const PEN_DUR = 3400, PEN_CALL = 0.5, PEN_END = 3200, INTRO = 1800;
-  const penSpeed = () => Math.sqrt(speed); // 1x: 3,4 s por cobrança · 2x: 2,4 s · 4x: 1,7 s
+  const PEN_DUR = 3800, PEN_CALL = 0.5, PEN_END = 3200, INTRO = 1800;
+  const penSpeed = () => Math.sqrt(speed); // 1x: 3,8 s por cobrança · 2x: 2,7 s · 4x: 1,9 s
   const SHOTS = ['gol', 'defesa', 'fora', 'trave'], SET = ['falta', 'cobranca', 'escanteio', 'cruzamento'];
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const lerp = (a, b, q) => ({ x: a.x + (b.x - a.x) * q, y: a.y + (b.y - a.y) * q });
@@ -1924,6 +1924,295 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     ctx.fillStyle = '#ffd60a'; ctx.font = FONT(700, 15); ctx.textAlign = 'center'; ctx.fillText(extra || (minute || 0) + "'", cx + 24, y + h / 2 + 1);
   }
   // disputa de pênaltis em tela dividida: batedor de um lado, goleiro do outro, placar com as bolinhas em cima
+  // ---------- pênalti com a câmera atrás do batedor (estilo videogame) ----------
+  // o mundo em metros: X para o lado, Y para cima, Z a distância da linha do gol (a marca do pênalti fica em Z = 11)
+  const KITS_GOL = ['#ffd60a', '#2fd15f', '#ff7a1a', '#c86bff'];
+  const NUMEROS = [1, 3, 4, 10, 9];
+  const PEN_CHUTE = 0.34; // quando o pé pega na bola (a bola chega no gol em PEN_CALL)
+  // para onde vai a bola e para onde pula o goleiro: o mesmo sorteio em todas as telas da sala
+  // o pulo do goleiro: as mãos chegam em (hx, hy); devolve onde fica o quadril e o quanto o corpo deita
+  function mergulho(salta, hx, hy) {
+    if (!salta) return { salta: 0, a: 0, gkX: hx * 0.7, gkY: Math.max(-0.35, Math.min(0.5, hy - 2.25)) };
+    const a = hy < 0.9 ? 1.42 : hy < 1.6 ? 1.12 : 0.8;
+    return { salta, a, gkX: hx - salta * Math.sin(a) * 1.3, gkY: hy - Math.cos(a) * 1.3 - 0.95 };
+  }
+  function penSorteio(m, cur, kick) {
+    const r = seeded(((m.seed || 7) * 131 + cur * 7919 + 17) | 0);
+    const a = r(), b = r(), c = r(), d = r();
+    const canto = a < 0.42 ? -1 : a < 0.84 ? 1 : 0, alto = b < 0.35;
+    if (kick.goal) {
+      const bx = canto === 0 ? (c - 0.5) * 0.8 : canto * (2.3 + c * 1.0), by = alto ? 1.5 + d * 0.55 : 0.22 + d * 0.3;
+      // o goleiro pula no canto errado, ou no certo mas não alcança
+      const errou = canto === 0 || c < 0.65, salta = canto === 0 ? (d < 0.5 ? -1 : 1) : errou ? -canto : canto;
+      return Object.assign({ bx, by, alto }, mergulho(salta, salta * (errou ? 2.9 : Math.abs(bx) - 0.7), errou ? (alto ? 1.3 : 0.6) : by));
+    }
+    if (kick.saved) {
+      const bx = canto === 0 ? (c - 0.5) * 0.6 : canto * (1.6 + c * 1.3), by = alto ? 1.3 + d * 0.6 : 0.3 + d * 0.4;
+      const salta = canto === 0 ? 0 : canto;
+      return Object.assign({ bx, by, alto }, mergulho(salta, bx, by));
+    }
+    // pra fora: do lado da trave ou por cima do travessão
+    const cima = canto === 0 || b < 0.4, salta = d < 0.5 ? -1 : 1;
+    return Object.assign({ bx: cima ? (c - 0.5) * 3 : canto * (4.1 + c * 0.9), by: cima ? 2.85 + d * 0.6 : 0.5 + d * 1.2, alto: cima, fora: true }, mergulho(salta, salta * 2.7, 1.1));
+  }
+  // o corpo dos jogadores do pênalti (medidas em metros): cada um tem pele, cabelo e chuteira fixos pelo nome
+  const CABELOS = ['#1b120b', '#2e1d12', '#4a2f19', '#0d0d0f', '#7a4f26', '#b88a4a'];
+  const CHUTEIRAS = ['#15171b', '#f4f4f4', '#ff3d6e', '#2ad0ff', '#ffd60a', '#ff7a1a'];
+  const semNome = (s) => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
+  // joelho ou cotovelo: dois ossos de comprimento L entre a e c; lado diz para onde dobra
+  const junta = (a, c, L, lado) => {
+    const dx = c[0] - a[0], dy = c[1] - a[1], D = Math.hypot(dx, dy) || 0.001, d = Math.min(D, 2 * L * 0.999);
+    const h = Math.sqrt(Math.max(0, L * L - (d * d) / 4));
+    return [a[0] + dx / 2 - (dy / D) * h * lado, a[1] + dy / 2 + (dx / D) * h * lado];
+  };
+  const traco = (ctx, a, b, w, cor) => { ctx.strokeStyle = cor; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); };
+  const entre = (a, b, q) => [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q];
+  let penTorcidaCache = null;
+  function penCena(ctx, W, H, P, COL, kick) {
+    const { m, cur } = P, t = clamp(P.t, 0, 1), T = [m.a, m.b], ka = kick.k, kb = 1 - ka;
+    const S = penSorteio(m, cur, kick), K = clima || {};
+    // câmera: chega perto durante a corrida e depois acompanha um pouco a bola
+    const aprox = easeIO(clamp(t / PEN_CHUTE, 0, 1)), segue = easeOut(clamp((t - PEN_CHUTE) / 0.3, 0, 1));
+    const cam = { z: 23.6 - aprox * 1.3, x: S.bx * 0.12 * segue, h: 3.6 - 0.15 * aprox }, f = 1634, hz = 25;
+    let sx = 0, sy = 0;
+    if (kick.goal && t > PEN_CALL && t < PEN_CALL + 0.12 && !POUCO_MOV) { const a = (1 - (t - PEN_CALL) / 0.12) * 7; sx = (Math.random() - 0.5) * a; sy = (Math.random() - 0.5) * a; }
+    const pj = (X, Y, Z) => { const d = Math.max(0.5, cam.z - Z); return { x: W / 2 + sx + (f * (X - cam.x)) / d, y: hz + sy + (f * (cam.h - Y)) / d, s: f / d }; };
+    const kit = KITS_GOL.find((c) => dist(c, COL[0]) > 160 && dist(c, COL[1]) > 160) || '#ffd60a';
+    const gol = kick.goal && t >= PEN_CALL, depois = t - PEN_CALL;
+
+    // arquibancada atrás do gol (a torcida de quem bate pula no gol)
+    const yArq = pj(0, 0, -8).y;
+    ctx.fillStyle = K.hora === 'dia' ? '#26323b' : K.hora === 'tarde' ? '#1d1820' : '#0b0f12'; ctx.fillRect(0, 0, W, yArq + 2);
+    const chave = m.id + ':' + COL.join();
+    if (!penTorcidaCache || penTorcidaCache.chave !== chave) {
+      const rnd = seeded((m.seed || 3) + 99), dots = [];
+      for (let r = 0; r < 26; r++) for (let c = -2; c < W / 12 + 3; c++) {
+        const lado = rnd() < 0.5 ? 0 : 1, q = rnd();
+        dots.push({ x: c * 12 + (r % 2) * 6, y: 6 + r * 10, lado, cor: q < 0.55 ? COL[lado] : q < 0.75 ? tom(COL[lado], 0.3) : q < 0.9 ? '#e6dfd2' : '#2b3036', f: rnd() * 6.28, pele: PELES[Math.floor(rnd() * PELES.length)] });
+      }
+      penTorcidaCache = { chave, dots };
+    }
+    const tt = POUCO_MOV ? 0 : performance.now() / 1000, px = -cam.x * 14;
+    penTorcidaCache.dots.forEach((d) => {
+      if (d.y > yArq - 4) return;
+      const pula = gol && d.lado === ka && depois < 0.45 ? Math.abs(Math.sin(tt * 10 + d.f)) * 5 : Math.sin(tt * 1.5 + d.f) * 0.6;
+      const x = d.x + px, y = d.y - pula;
+      ctx.fillStyle = d.cor; ctx.fillRect(x - 3.5, y + 1, 7, 5);
+      ctx.fillStyle = d.pele; ctx.beginPath(); ctx.arc(x, y - 1, 2.8, 0, 6.283); ctx.fill();
+    });
+    if (!POUCO_MOV) for (let k = 0; k < (gol ? 8 : 2); k++) { if (Math.random() < 0.5) continue; const x = Math.random() * W, y = Math.random() * (yArq - 10); ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(x, y, 2.2, 0, 6.283); ctx.fill(); }
+    // placas de LED atrás do gol
+    const pl0 = pj(-40, 0.9, -5), pl1 = pj(40, 0, -5);
+    ctx.fillStyle = '#05070a'; ctx.fillRect(0, pl0.y, W, pl1.y - pl0.y);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, pl0.y, W, pl1.y - pl0.y); ctx.clip();
+    ctx.font = FONT(900, (pl1.y - pl0.y) * 0.62, 'd'); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    const txt = gol ? 'GOOOL  ⚽  ' : 'COPA DO CHAT  ⚽  ', passoL = ctx.measureText(txt).width + 20, off = (tt * 60) % passoL;
+    for (let x = -passoL + off + px; x < W; x += passoL) { ctx.fillStyle = gol ? (Math.floor(tt * 6) % 2 ? '#fff' : tom(COL[ka], 0.2)) : tom(COL[Math.floor(x / passoL + 9) % 2], 0.25); ctx.fillText(txt, x, (pl0.y + pl1.y) / 2 + 1); }
+    ctx.restore();
+    // gramado: faixas de corte (Z constante é uma linha reta na tela)
+    const GR = K.tempo === 'chuva' ? ['#1c763a', '#186b34'] : K.hora === 'dia' ? ['#2b9a4a', '#25903f'] : ['#22803f', '#1d7339'];
+    for (let z = -8, k = 0; z < cam.z - 0.5; z += 2, k++) {
+      const y0 = pj(0, 0, z).y, y1 = Math.min(H, pj(0, 0, Math.min(z + 2, cam.z - 0.5)).y);
+      ctx.fillStyle = GR[k % 2]; ctx.fillRect(0, y0, W, y1 - y0 + 1);
+    }
+    const vg = ctx.createLinearGradient(0, yArq, 0, H); vg.addColorStop(0, 'rgba(0,0,0,.25)'); vg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = vg; ctx.fillRect(0, yArq, W, H - yArq);
+    // linhas: linha do gol, pequena área, grande área e a marca do pênalti
+    ctx.strokeStyle = 'rgba(255,255,255,.82)'; ctx.lineCap = 'round';
+    const linha = (pts) => { ctx.beginPath(); pts.forEach(([X, Z], i) => { const p = pj(X, 0, Z); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); }); ctx.stroke(); };
+    ctx.lineWidth = 2.5; linha([[-40, 0], [40, 0]]);
+    ctx.lineWidth = 3; linha([[-9.16, 0], [-9.16, 5.5], [9.16, 5.5], [9.16, 0]]);
+    ctx.lineWidth = 3.5; linha([[-20.16, 0], [-20.16, 16.5], [20.16, 16.5], [20.16, 0]]);
+    const ms = pj(0, 0, 11); ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.ellipse(ms.x, ms.y, 0.16 * ms.s, 0.06 * ms.s, 0, 0, 6.283); ctx.fill();
+
+    // a bola: parada na marca, voando para o gol e depois (rede, rebote ou para fora)
+    const bolaEm = (tq) => {
+      if (tq < PEN_CHUTE) return { X: 0, Y: 0.11, Z: 11 };
+      if (tq < PEN_CALL) { const q = (tq - PEN_CHUTE) / (PEN_CALL - PEN_CHUTE); return { X: S.bx * q, Y: 0.11 + (S.by - 0.11) * q + Math.sin(q * Math.PI) * (S.alto ? 0.55 : 0.2), Z: 11 * (1 - q) }; }
+      const q = clamp((tq - PEN_CALL) / 0.3, 0, 1);
+      if (kick.goal) { const e = easeOut(clamp((tq - PEN_CALL) / 0.1, 0, 1)); return { X: S.bx, Y: Math.max(0.11, S.by * (1 - q * 1.2)), Z: -1.55 * e }; }
+      if (kick.saved) { const dir = S.salta || (S.bx >= 0 ? 1 : -1); return { X: S.bx + dir * 4 * q, Y: Math.max(0.11, S.by + Math.sin(q * Math.PI) * 1.1 - q * S.by), Z: 0.3 + 3 * q }; }
+      return { X: S.bx * (1 + q * 0.6), Y: S.by + q * 1.4, Z: -10 * q };
+    };
+    const B = bolaEm(t);
+    // a rede estufa onde a bola bate
+    const estufa = gol ? Math.sin(clamp(depois / 0.32, 0, 1) * Math.PI) : 0;
+    const redeZ = (X, Y) => -2 + (Y / 2.44) * 1 - estufa * 0.9 * Math.exp(-((X - S.bx) ** 2 + (Y - S.by) ** 2) / 0.9);
+    ctx.strokeStyle = 'rgba(255,255,255,.34)'; ctx.lineWidth = 1;
+    for (let i = 0; i <= 18; i++) { const X = -3.66 + (7.32 * i) / 18; ctx.beginPath(); for (let j = 0; j <= 10; j++) { const Y = (2.44 * j) / 10, p = pj(X, Y, redeZ(X, Y)); if (j) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); } ctx.stroke(); }
+    for (let j = 0; j <= 10; j++) { const Y = (2.44 * j) / 10; ctx.beginPath(); for (let i = 0; i <= 18; i++) { const X = -3.66 + (7.32 * i) / 18, p = pj(X, Y, redeZ(X, Y)); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); } ctx.stroke(); }
+    [-3.66, 3.66].forEach((X) => { for (let j = 0; j <= 6; j++) { const Y = (2.44 * j) / 6, a = pj(X, Y, 0), b = pj(X, Y, redeZ(X, Y)); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); } });
+    for (let i = 0; i <= 18; i += 2) { const X = -3.66 + (7.32 * i) / 18, a = pj(X, 2.44, 0), b = pj(X, 2.44, redeZ(X, 2.44)); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+    // sombra da bola no chão
+    const sb = pj(B.X, 0, B.Z); ctx.fillStyle = 'rgba(0,0,0,' + Math.max(0.05, 0.35 - B.Y * 0.1).toFixed(2) + ')'; ctx.beginPath(); ctx.ellipse(sb.x, sb.y, 0.15 * sb.s, 0.05 * sb.s, 0, 0, 6.283); ctx.fill();
+    const bola = () => {
+      // rastro no voo
+      if (t > PEN_CHUTE && t < PEN_CALL + 0.1) for (let k = 6; k >= 1; k--) { const q = bolaEm(Math.max(PEN_CHUTE, t - k * 0.012)), p = pj(q.X, q.Y, q.Z); ctx.fillStyle = 'rgba(255,255,255,' + (0.06 + (6 - k) * 0.04).toFixed(2) + ')'; ctx.beginPath(); ctx.arc(p.x, p.y, 0.11 * p.s * (1 - k * 0.08), 0, 6.283); ctx.fill(); }
+      const p = pj(B.X, B.Y, B.Z), r = Math.max(2.5, 0.11 * p.s);
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = Math.max(1, r * 0.12); ctx.stroke();
+      ctx.fillStyle = 'rgba(0,0,0,.65)'; const gira = t * 40; for (let k = 0; k < 3; k++) { const a = gira + k * 2.09; ctx.beginPath(); ctx.arc(p.x + Math.cos(a) * r * 0.5, p.y + Math.sin(a) * r * 0.5, r * 0.22, 0, 6.283); ctx.fill(); }
+    };
+    if (B.Z < 0.3) bola();
+    // traves e travessão
+    const tr = (X0, Y0, X1, Y1) => { const a = pj(X0, Y0, 0), b = pj(X1, Y1, 0); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); };
+    ctx.strokeStyle = '#f6f7f8'; ctx.lineWidth = Math.max(3, 0.12 * pj(0, 0, 0).s); ctx.lineCap = 'round';
+    tr(-3.66, 0, -3.66, 2.44); tr(3.66, 0, 3.66, 2.44); tr(-3.66, 2.44, 3.66, 2.44);
+
+    // o goleiro: balança na linha, pula no chute e cai
+    const dv = clamp((t - (PEN_CHUTE + 0.02)) / (PEN_CALL - PEN_CHUTE - 0.02), 0, 1), dq = easeOut(dv), cai = clamp((t - PEN_CALL - 0.05) / 0.2, 0, 1);
+    // depois do pulo, quem pulou de lado cai deitado na grama; quem ficou no meio volta a ficar de pé
+    const gx = dv > 0 ? S.gkX * dq : Math.sin(t * 22) * 0.22;
+    const gy = dv > 0 ? (S.salta ? S.gkY * dq + (-0.68 - S.gkY) * cai : S.gkY * dq * (1 - cai)) : Math.abs(Math.sin(t * 22)) * 0.04;
+    const ang = S.salta * (S.a * dq + (1.5 - S.a) * cai);
+    const hip = pj(gx, 0.95 + gy, 0.4), s = hip.s;
+    const so = pj(gx, 0, 0.4); ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(so.x, so.y, 0.5 * s, 0.1 * s, 0, 0, 6.283); ctx.fill();
+    // de frente para a câmera: agachado com as luvas prontas; no pulo, braços esticados por cima da cabeça
+    const abre = dv > 0 ? dq : 0, pronto = 1 - abre, hg = semNome(kick.gk.name);
+    const peleG = PELES[hg % PELES.length], chutG = CHUTEIRAS[(hg >> 4) % CHUTEIRAS.length], kitE = tom(kit, -0.3), tintaG = isLight(kit) ? '#15181d' : '#ffffff';
+    ctx.save(); ctx.translate(hip.x, hip.y); ctx.rotate(ang); ctx.scale(s, s); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    // pernas: coxa, joelho, meia e chuteira
+    [-1, 1].forEach((lado) => {
+      const q = [lado * 0.1, 0.05], p = [lado * (0.17 + 0.13 * pronto + abre * 0.1), 0.92 - 0.13 * pronto], j = junta(q, p, 0.45, -lado);
+      traco(ctx, q, j, 0.16, peleG); traco(ctx, j, entre(j, p, 0.2), 0.13, peleG); traco(ctx, entre(j, p, 0.18), p, 0.13, kitE);
+      ctx.fillStyle = chutG; ctx.beginPath(); ctx.ellipse(p[0] + lado * 0.03, p[1] + 0.02, 0.1, 0.05, 0, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 0.012; ctx.stroke();
+    });
+    // calção escuro com listra da cor da camisa
+    ctx.fillStyle = '#1c2026'; ctx.beginPath(); ctx.moveTo(-0.24, -0.04); ctx.lineTo(0.24, -0.04); ctx.lineTo(0.27, 0.24); ctx.lineTo(0.03, 0.25); ctx.lineTo(0, 0.17); ctx.lineTo(-0.03, 0.25); ctx.lineTo(-0.27, 0.24); ctx.closePath(); ctx.fill();
+    ctx.lineCap = 'butt'; traco(ctx, [-0.245, -0.02], [-0.265, 0.23], 0.03, kit); traco(ctx, [0.245, -0.02], [0.265, 0.23], 0.03, kit); ctx.lineCap = 'round';
+    // pescoço e camisa (ombros, sombra dos lados, listras finas na diagonal e a gola em V)
+    ctx.fillStyle = peleG; rr(ctx, -0.06, -0.78, 0.12, 0.14, 0.03); ctx.fill();
+    const tronco = () => { ctx.beginPath(); ctx.moveTo(-0.215, 0.04); ctx.lineTo(0.215, 0.04); ctx.quadraticCurveTo(0.245, -0.3, 0.29, -0.55); ctx.quadraticCurveTo(0.28, -0.66, 0.1, -0.68); ctx.quadraticCurveTo(0, -0.63, -0.1, -0.68); ctx.quadraticCurveTo(-0.28, -0.66, -0.29, -0.55); ctx.quadraticCurveTo(-0.245, -0.3, -0.215, 0.04); ctx.closePath(); };
+    const gk = ctx.createLinearGradient(-0.3, 0, 0.3, 0); gk.addColorStop(0, tom(kit, 0.12)); gk.addColorStop(0.45, kit); gk.addColorStop(1, tom(kit, -0.32));
+    tronco(); ctx.fillStyle = gk; ctx.fill();
+    ctx.save(); tronco(); ctx.clip(); ctx.lineCap = 'butt';
+    for (let k = -5; k <= 5; k++) traco(ctx, [k * 0.11 - 0.35, 0.1], [k * 0.11 + 0.35, -0.75], 0.03, 'rgba(0,0,0,.07)');
+    ctx.restore(); ctx.lineCap = 'round';
+    ctx.strokeStyle = tom(kit, -0.5); ctx.lineWidth = 0.035; ctx.beginPath(); ctx.moveTo(-0.09, -0.665); ctx.lineTo(0, -0.56); ctx.lineTo(0.09, -0.665); ctx.stroke();
+    ctx.save(); ctx.scale(1 / s, 1 / s); ctx.fillStyle = tintaG; ctx.globalAlpha = 0.92; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = FONT(900, 0.24 * s, 'd'); ctx.fillText('1', 0.11 * s, -0.36 * s); ctx.restore();
+    // braços de manga comprida e as luvas (com o punho escuro)
+    const luvas = [];
+    [-1, 1].forEach((lado) => {
+      const sh = [lado * 0.25, -0.56], h = [lado * (0.5 - 0.32 * abre), -0.1 - 1.2 * abre], el = junta(sh, h, 0.36, h[1] < sh[1] ? lado : -lado);
+      traco(ctx, sh, el, 0.135, kit); traco(ctx, el, h, 0.115, tom(kit, -0.1));
+      luvas.push([h, el]);
+    });
+    // a cabeça é a foto de quem defende
+    ctx.save(); ctx.scale(1 / s, 1 / s);
+    const rc = 0.17 * s; avatarAt(ctx, kick.gk, kit, 0, -0.86 * s, rc);
+    ctx.strokeStyle = kit; ctx.lineWidth = Math.max(2, rc * 0.18); ctx.beginPath(); ctx.arc(0, -0.86 * s, rc, 0, 6.283); ctx.stroke();
+    ctx.restore();
+    luvas.forEach(([h, el]) => {
+      const d = Math.hypot(el[0] - h[0], el[1] - h[1]) || 1, ux = (el[0] - h[0]) / d, uy = (el[1] - h[1]) / d;
+      ctx.fillStyle = '#1c2026'; ctx.beginPath(); ctx.arc(h[0] + ux * 0.075, h[1] + uy * 0.075, 0.065, 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#f4f6f8'; ctx.beginPath(); ctx.arc(h[0], h[1], 0.105, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 0.014; ctx.stroke();
+      ctx.fillStyle = kit; ctx.beginPath(); ctx.arc(h[0] - ux * 0.02, h[1] - uy * 0.02, 0.045, 0, 6.283); ctx.fill();
+    });
+    ctx.restore();
+    if (B.Z >= 0.3) bola();
+
+    // o batedor, de costas: corre, chuta e depois comemora (ou põe a mão na cabeça)
+    const corre = clamp((t - 0.08) / (PEN_CHUTE - 0.08), 0, 1), ce = easeIO(corre);
+    let kx = -2.1 + 1.4 * ce, kz = 14.4 - 2.9 * ce;
+    if (t > PEN_CHUTE) { const q = clamp((t - PEN_CHUTE) / 0.2, 0, 1); kz -= 0.35 * easeOut(q); kx += 0.1 * q; }
+    const pe = pj(kx, 0, kz), k2 = pe.s, cor = COL[ka], calcao = isLight(cor) ? '#1c2026' : '#f4f4f4';
+    const passo = corre < 1 ? Math.sin(corre * Math.PI * 5) : 0, pulo = gol && depois > 0.05 ? Math.abs(Math.sin(depois * 14)) * 0.28 : passo ? Math.abs(passo) * 0.05 : 0;
+    const chute = clamp((t - (PEN_CHUTE - 0.06)) / 0.12, 0, 1), recolhe = clamp((t - PEN_CHUTE - 0.06) / 0.14, 0, 1);
+    const hk = semNome(kick.who.name), pele = PELES[hk % PELES.length], cabelo = CABELOS[(hk >> 3) % CABELOS.length], estilo = (hk >> 6) % 4;
+    const chuteira = CHUTEIRAS[(hk >> 9) % CHUTEIRAS.length], meia = tom(cor, -0.12);
+    // perna do chute (a direita): puxa para trás (a sola aparece), vai para a frente, para dentro da tela, e volta
+    let levR = corre < 1 && !chute ? Math.max(0, passo) * 0.3 : 0, frente = 0;
+    if (chute > 0) { const pm = chute < 0.4 ? -(chute / 0.4) * 0.9 : -0.9 + 1.9 * easeOut((chute - 0.4) / 0.6); if (pm < 0) levR = -pm * 0.55; else frente = Math.min(1, pm) * (1 - recolhe); }
+    const levL = corre < 1 ? Math.max(0, -passo) * 0.3 : 0;
+    ctx.save(); ctx.translate(pe.x, pe.y - pulo * k2);
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(0, pulo * k2, 0.45 * k2, 0.09 * k2, 0, 0, 6.283); ctx.fill();
+    ctx.scale(k2, k2); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const pernaDe = (lado, lev, fr) => {
+      const q = [lado * 0.1, -0.93], j = [lado * 0.11, -0.47 - fr * 0.16 + lev * 0.06];
+      const p = fr > 0 ? [lado * 0.07, j[1] + 0.44 - fr * 0.6] : [lado * 0.13, -lev];
+      traco(ctx, q, j, 0.16, pele); traco(ctx, j, entre(j, p, 0.24), 0.13, pele); traco(ctx, entre(j, p, 0.2), p, 0.125, meia);
+      ctx.lineCap = 'butt'; traco(ctx, entre(j, p, 0.2), entre(j, p, 0.3), 0.128, 'rgba(255,255,255,.55)'); ctx.lineCap = 'round';
+      if (lev > 0.1 && !fr) {
+        // pé para trás: a sola com as travas virada para a câmera
+        ctx.fillStyle = '#121418'; ctx.beginPath(); ctx.ellipse(p[0], p[1] + 0.03, 0.062, 0.045 + Math.min(1, lev * 2.5) * 0.06, 0, 0, 6.283); ctx.fill();
+        ctx.fillStyle = '#9aa0a8'; [[-0.025, -0.03], [0.025, -0.03], [-0.025, 0.04], [0.025, 0.04]].forEach(([a, b]) => { ctx.beginPath(); ctx.arc(p[0] + a, p[1] + 0.03 + b * Math.min(1, lev * 2.5), 0.011, 0, 6.283); ctx.fill(); });
+      } else {
+        ctx.fillStyle = chuteira; rr(ctx, p[0] - 0.068, p[1] - 0.05, 0.136, 0.085, 0.035); ctx.fill();
+        ctx.fillStyle = 'rgba(0,0,0,.28)'; rr(ctx, p[0] - 0.068, p[1] + 0.01, 0.136, 0.025, 0.012); ctx.fill();
+      }
+    };
+    if (frente > 0) pernaDe(1, 0, frente);
+    pernaDe(-1, levL, 0);
+    if (!(frente > 0)) pernaDe(1, levR, 0);
+    // calção com a listra da cor do time
+    ctx.fillStyle = calcao; ctx.beginPath(); ctx.moveTo(-0.235, -1.02); ctx.lineTo(0.235, -1.02); ctx.lineTo(0.275, -0.73); ctx.quadraticCurveTo(0.14, -0.7, 0.025, -0.75); ctx.lineTo(0, -0.81); ctx.lineTo(-0.025, -0.75); ctx.quadraticCurveTo(-0.14, -0.7, -0.275, -0.73); ctx.closePath(); ctx.fill();
+    ctx.lineCap = 'butt'; traco(ctx, [-0.242, -1.0], [-0.268, -0.74], 0.03, cor); traco(ctx, [0.242, -1.0], [0.268, -0.74], 0.03, cor); ctx.lineCap = 'round';
+    // pescoço e camisa: ombros, sombra dos lados, costura das costas e a gola
+    ctx.fillStyle = pele; rr(ctx, -0.055, -1.69, 0.11, 0.16, 0.03); ctx.fill();
+    const g = ctx.createLinearGradient(-0.3, 0, 0.3, 0); g.addColorStop(0, tom(cor, -0.25)); g.addColorStop(0.45, cor); g.addColorStop(1, tom(cor, -0.35));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-0.215, -0.96); ctx.quadraticCurveTo(0, -0.93, 0.215, -0.96); ctx.quadraticCurveTo(0.245, -1.2, 0.29, -1.42); ctx.quadraticCurveTo(0.28, -1.53, 0.1, -1.56); ctx.quadraticCurveTo(0, -1.54, -0.1, -1.56); ctx.quadraticCurveTo(-0.28, -1.53, -0.29, -1.42); ctx.quadraticCurveTo(-0.245, -1.2, -0.215, -0.96); ctx.closePath(); ctx.fill();
+    traco(ctx, [0, -1.5], [0, -0.99], 0.012, 'rgba(0,0,0,.1)');
+    ctx.strokeStyle = tom(cor, -0.45); ctx.lineWidth = 0.032; ctx.beginPath(); ctx.moveTo(-0.1, -1.552); ctx.quadraticCurveTo(0, -1.515, 0.1, -1.552); ctx.stroke();
+    // nome e número nas costas (com contorno para ler em qualquer cor)
+    ctx.save(); ctx.scale(1 / k2, 1 / k2);
+    const tinta = isLight(cor) ? '#15181d' : '#ffffff', nome = kick.who.name.toUpperCase();
+    ctx.fillStyle = tinta; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    // o nome cabe entre as mangas: diminui a letra até caber
+    const nm = nome.length > 14 ? nome.slice(0, 13) + '…' : nome;
+    let fn = 0.08 * k2; ctx.font = FONT(800, fn, 'd');
+    const larg = ctx.measureText(nm).width; if (larg > 0.36 * k2) { fn *= (0.36 * k2) / larg; ctx.font = FONT(800, fn, 'd'); }
+    ctx.fillText(nm, 0, -1.42 * k2);
+    const idx = Math.max(0, T[ka].players.indexOf(kick.who));
+    ctx.font = FONT(900, 0.27 * k2, 'd'); ctx.strokeStyle = isLight(cor) ? 'rgba(255,255,255,.5)' : 'rgba(0,0,0,.35)'; ctx.lineWidth = 0.022 * k2;
+    ctx.strokeText(String(NUMEROS[idx] || 7), 0, -1.2 * k2); ctx.fillText(String(NUMEROS[idx] || 7), 0, -1.2 * k2);
+    ctx.restore();
+    // braços (manga curta e cotovelo): balançam na corrida; no gol, para cima; no erro, mãos na cabeça
+    const fim = t > PEN_CALL + 0.05, maos = [];
+    [-1, 1].forEach((lado) => {
+      let hx = lado * 0.36, hy = -1.05 + lado * passo * 0.12;
+      if (chute > 0 && !fim) { hx = lado * 0.55; hy = -1.35; }
+      if (fim && gol) { hx = lado * 0.42; hy = -2.05; }
+      if (fim && !kick.goal) { hx = lado * 0.16; hy = -1.84; }
+      const sh = [lado * 0.25, -1.44], h = [hx, hy], el = junta(sh, h, 0.31, hy < sh[1] ? lado : -lado);
+      traco(ctx, sh, el, 0.095, pele); traco(ctx, el, h, 0.085, pele); traco(ctx, sh, entre(sh, el, 0.5), 0.135, tom(cor, -0.08));
+      maos.push(h);
+    });
+    // cabeça de costas: orelhas, nuca e o cabelo (curto, raspado, black power ou rabo de cavalo)
+    ctx.fillStyle = pele;
+    [-1, 1].forEach((lado) => { ctx.beginPath(); ctx.arc(lado * 0.118, -1.745, 0.03, 0, 6.283); ctx.fill(); });
+    ctx.beginPath(); ctx.arc(0, -1.76, 0.12, 0, 6.283); ctx.fill();
+    ctx.fillStyle = cabelo;
+    if (estilo === 2) {
+      ctx.beginPath(); ctx.arc(0, -1.79, 0.155, 0, 6.283); ctx.fill();
+      for (let k = 0; k < 12; k++) { const a = (k / 12) * 6.283; ctx.beginPath(); ctx.arc(Math.cos(a) * 0.15, -1.79 + Math.sin(a) * 0.15, 0.035, 0, 6.283); ctx.fill(); }
+    } else {
+      ctx.globalAlpha = estilo === 1 ? 0.6 : 1;
+      ctx.beginPath(); ctx.arc(0, -1.765, 0.127, Math.PI * 0.78, Math.PI * 2.22); ctx.quadraticCurveTo(0, -1.71, -0.098, -1.685); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 1;
+      if (estilo === 3) { traco(ctx, [0, -1.72], [0.015, -1.53], 0.07, cabelo); ctx.fillStyle = tom(cor, -0.1); ctx.beginPath(); ctx.arc(0, -1.705, 0.026, 0, 6.283); ctx.fill(); }
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,.13)'; ctx.lineWidth = 0.02; ctx.beginPath(); ctx.arc(0, -1.78, estilo === 2 ? 0.12 : 0.09, Math.PI * 1.2, Math.PI * 1.6); ctx.stroke();
+    ctx.fillStyle = pele; maos.forEach((h) => { ctx.beginPath(); ctx.arc(h[0], h[1], 0.048, 0, 6.283); ctx.fill(); });
+    ctx.restore();
+    // um pouco de escuro nas bordas (foco no gol)
+    const vin = ctx.createRadialGradient(W / 2, H * 0.45, H * 0.3, W / 2, H * 0.45, W * 0.7); vin.addColorStop(0, 'rgba(0,0,0,0)'); vin.addColorStop(1, 'rgba(0,0,0,.42)');
+    ctx.fillStyle = vin; ctx.fillRect(0, 0, W, H);
+  }
+  // cartão com a foto de quem bate e de quem defende
+  function penCartao(ctx, p, col, tm, papel, x, y, w, alpha, direita) {
+    ctx.save(); ctx.globalAlpha = alpha;
+    ctx.fillStyle = 'rgba(6,8,10,.86)'; rr(ctx, x, y, w, 62, 14); ctx.fill();
+    ctx.fillStyle = col; rr(ctx, direita ? x + w - 6 : x, y, 6, 62, 3); ctx.fill();
+    const ax = direita ? x + w - 40 : x + 40;
+    avatarAt(ctx, p, col, ax, y + 31, 22);
+    ctx.lineWidth = 3; ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(ax, y + 31, 22, 0, 6.283); ctx.stroke();
+    ctx.textAlign = direita ? 'right' : 'left'; ctx.textBaseline = 'middle';
+    const tx = direita ? x + w - 74 : x + 74;
+    ctx.fillStyle = '#fff'; ctx.font = FONT(800, 19, 'd'); ctx.fillText(p.name.length > 16 ? p.name.slice(0, 15) + '…' : p.name, tx, y + 24);
+    ctx.fillStyle = 'rgba(255,255,255,.65)'; ctx.font = FONT(700, 12); ctx.fillText(papel + ' · ' + (tm.name.length > 18 ? sigla(tm) : tm.name).toUpperCase(), tx, y + 45);
+    ctx.restore();
+  }
   function drawPens(ctx, W, H, P, COL) {
     const { m, n, cur } = P, T = [m.a, m.b];
     const done = m.kicks.slice(0, n), sc = [0, 1].map((k) => done.filter((x) => x.k === k && x.goal).length);
@@ -1955,22 +2244,11 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
       return;
     }
     const ka = kick.k, kb = 1 - kick.k, shown = cur < n;
-    const ent = easeOut(clamp(P.t / 0.14, 0, 1)); // os dois entram pelos lados
+    const ent = easeOut(clamp(P.t / 0.12, 0, 1)); // os cartões entram pelos lados
     const rv = shown ? clamp((P.t - PEN_CALL) / 0.1, 0, 1) : 0; // o resultado aparece
-    // fundo dividido na diagonal: cor do time do batedor à esquerda, do goleiro à direita
-    const dg = W * 0.08 * (1 - ent);
-    [[ka, 0], [kb, 1]].forEach(([k, lado]) => {
-      const g = ctx.createLinearGradient(lado ? W : 0, 0, W / 2, 0);
-      g.addColorStop(0, tom(COL[k], -0.3)); g.addColorStop(1, tom(COL[k], -0.72));
-      ctx.fillStyle = g; ctx.beginPath();
-      if (!lado) { ctx.moveTo(0, 0); ctx.lineTo(W * 0.545 - dg, 0); ctx.lineTo(W * 0.455 - dg, H); ctx.lineTo(0, H); }
-      else { ctx.moveTo(W, 0); ctx.lineTo(W * 0.545 + dg, 0); ctx.lineTo(W * 0.455 + dg, H); ctx.lineTo(W, H); }
-      ctx.closePath(); ctx.fill();
-    });
-    ctx.globalAlpha = ent;
-    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 3; ctx.shadowColor = '#fff'; ctx.shadowBlur = 20;
-    ctx.beginPath(); ctx.moveTo(W * 0.545, 0); ctx.lineTo(W * 0.455, H); ctx.stroke();
-    ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+    // a cobrança com a câmera atrás do batedor
+    penCena(ctx, W, H, P, COL, kick);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     // placar em cima: escudos, bolinhas de cada time e o placar no meio
     const pw = 640, ph = 58, px = (W - pw) / 2, py = 16;
     ctx.fillStyle = 'rgba(4,6,8,.84)'; rr(ctx, px, py, pw, ph, 16); ctx.fill();
@@ -1991,43 +2269,11 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     });
     ctx.font = FONT(700, 12); ctx.fillStyle = 'rgba(255,255,255,.6)';
     ctx.fillText('COBRANÇA ' + (cur + 1) + (cur >= 10 ? ' · ALTERNADAS' : ''), W / 2, py + ph + 17);
-    // batedor (esquerda) e goleiro (direita)
-    const R = 92, cy = H * 0.55;
-    [[kick.who, ka, 0, 'BATEDOR', '⚽'], [kick.gk, kb, 1, 'GOLEIRO', '🧤']].forEach(([p, k, lado, papel, ico]) => {
-      const x = (lado ? W * 0.765 : W * 0.235) + (lado ? 1 : -1) * (1 - ent) * W * 0.32;
-      const perdeu = rv > 0 && (lado ? kick.goal : !kick.goal), ganhou = rv > 0 && !perdeu;
-      const rr2 = R * (1 + (ganhou ? 0.1 * Math.sin(rv * Math.PI) + 0.04 * rv : 0));
-      ctx.save();
-      ctx.globalAlpha = ent * (perdeu ? 1 - rv * 0.55 : 1);
-      if (perdeu && 'filter' in ctx) ctx.filter = 'grayscale(' + rv.toFixed(2) + ')';
-      ctx.shadowColor = ganhou ? '#ffd23f' : COL[k]; ctx.shadowBlur = 36 + (ganhou ? 40 * rv : 0);
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, cy, rr2 + 7, 0, Math.PI * 2); ctx.fill();
-      ctx.shadowBlur = 0;
-      avatarAt(ctx, p, COL[k], x, cy, rr2);
-      ctx.lineWidth = 5; ctx.strokeStyle = COL[k]; ctx.beginPath(); ctx.arc(x, cy, rr2 + 1, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + rr2 * 0.72, cy - rr2 * 0.72, 20, 0, Math.PI * 2); ctx.fill();
-      ctx.font = FONT(400, 22); ctx.fillText(ico, x + rr2 * 0.72, cy - rr2 * 0.72 + 1);
-      ctx.fillStyle = '#fff'; ctx.font = FONT(900, 30, 'd');
-      ctx.fillText(p.name.length > 16 ? p.name.slice(0, 15) + '…' : p.name, x, cy + R + 38);
-      ctx.font = FONT(700, 13); ctx.fillStyle = 'rgba(255,255,255,.7)';
-      ctx.fillText(papel + ' · ' + (T[k].name.length > 18 ? sigla(T[k]) : T[k].name).toUpperCase(), x, cy + R + 64);
-      ctx.restore();
-    });
-    // no meio: VS pulsando (suspense) e depois o resultado batendo na tela
-    if (!shown || rv === 0) {
-      ctx.globalAlpha = ent;
-      const pulse = 1 + 0.07 * Math.sin(P.t * 20);
-      ctx.save(); ctx.translate(W / 2, cy - 6); ctx.scale(pulse, pulse);
-      ctx.fillStyle = 'rgba(4,6,8,.8)'; ctx.beginPath(); ctx.arc(0, 0, 44, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.stroke();
-      ctx.fillStyle = '#ffd23f'; ctx.font = 'italic ' + FONT(900, 36, 'd'); ctx.fillText('VS', 0, 2);
-      ctx.restore();
-      for (let d = 0; d < 3; d++) {
-        ctx.globalAlpha = ent * (0.25 + 0.75 * Math.max(0, Math.sin(P.t * 9 - d * 0.9)));
-        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(W / 2 + (d - 1) * 20, cy + 62, 6, 0, Math.PI * 2); ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-    } else {
+    // quem bate (embaixo, à esquerda) e quem defende (em cima, à direita)
+    penCartao(ctx, kick.who, COL[ka], T[ka], 'BATEDOR', 16 - (1 - ent) * 360, H - 78, 330, ent, false);
+    penCartao(ctx, kick.gk, COL[kb], T[kb], 'GOLEIRO', W - 346 + (1 - ent) * 360, H - 78, 330, ent, true);
+    const cy = H * 0.4;
+    if (rv > 0) {
       const txt = kick.goal ? 'GOL!' : kick.saved ? 'DEFENDEU!' : 'PRA FORA!';
       const cor = kick.goal ? '#3ee06f' : kick.saved ? '#ffd23f' : '#ff5c5c';
       const z = 1 + (1 - easeOut(rv)) * 1.8;
@@ -2295,7 +2541,8 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     show('cp-next', cmd && acabou);
     if (acabou) {
       const nx = queue[0], last = bracket[bracket.length - 1];
-      $('cp-next').textContent = nx ? 'Próximo: ' + nx.a.name + ' x ' + nx.b.name + ' →' : last && last.length === 1 && last[0].id === current.id ? 'Ver o campeão 🏆' : 'Próxima fase →';
+      const rotulo = nx ? 'Próximo: ' + nx.a.name + ' x ' + nx.b.name + ' →' : last && last.length === 1 && last[0].id === current.id ? 'Ver o campeão 🏆' : 'Próxima fase →';
+      $('cp-next').replaceChildren(rotulo, el('kbd', { class: 'cc-tecla', title: 'Atalho: barra de espaço ou N', text: 'Espaço' }));
     }
     show('cp-nova', cmd && v === 'campeao');
     show('cc-seguindo', !cmd);
@@ -2568,6 +2815,13 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     $('cp-sortear').addEventListener('click', () => { makeTeams(); renderTeams(); renderTopo(); publicar(); });
     $('cp-next').addEventListener('click', playNext);
     $('cp-skip').addEventListener('click', skip);
+    // atalho: barra de espaço (ou N) aperta o botão do próximo jogo, quando ele está na tela
+    Kit.secretKeys((k) => {
+      if ((k !== ' ' && k !== 'n') || $('cp-next').hidden) return;
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      $('cp-next').click();
+      return true;
+    });
     $('cc-tab-btn').addEventListener('click', () => mostrarTabela(!tabelaOn));
     $('cp-speed').replaceChildren(...[1, 2, 4].map((n) => {
       const b = el('button', { type: 'button', class: 'seg-btn', 'aria-pressed': String(n === speed), text: n + 'x' });
@@ -2608,7 +2862,7 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
       state: () => ({ phase, teams, groups, bracket, queue, current, stats, inscritos, sala, souDono, eu, snap, fimMostrado, anim: anim ? anim.estado() : null }),
       chat: (m) => onChat(m), close: closeRegistration, skip, sim: (a, b, ko) => simulate({ a, b, ko }), serial,
       // só para teste: desenha a tela dos pênaltis com cobranças inventadas
-      pens: (t, cur, n) => { const m = current; const fake = { a: m.a, b: m.b, winner: m.a, kicks: Array.from({ length: 10 }, (_, j) => ({ k: j % 2, who: (j % 2 ? m.b : m.a).players[1 + ((j >> 1) % 4)], gk: (j % 2 ? m.a : m.b).players[0], goal: j % 3 !== 2, saved: j % 3 === 2 })) }; stopAnimation(); const cv = $('cp-campo'); drawPens(cv.getContext('2d'), cv.width, cv.height, { m: fake, t, cur, n }, matchColors(m)); }
+      pens: (t, cur, n, tipo, semente) => { const m = current; const fake = { seed: semente || 7, id: 'teste', a: m.a, b: m.b, winner: m.a, kicks: Array.from({ length: 10 }, (_, j) => ({ k: j % 2, who: (j % 2 ? m.b : m.a).players[1 + ((j >> 1) % 4)], gk: (j % 2 ? m.a : m.b).players[0], goal: tipo ? tipo === 'gol' : j % 3 !== 2, saved: tipo ? tipo === 'defesa' : j % 3 === 2 })) }; stopAnimation(); const cv = $('cp-campo'); drawPens(cv.getContext('2d'), cv.width, cv.height, { m: fake, t, cur, n }, matchColors(m)); }
     };
   }
   return { start };
