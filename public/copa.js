@@ -31,7 +31,22 @@ window.Copa = (function () {
     ['Real Betis', 'eu-real-betis', '#0bb363'], ['Lyon', 'eu-lyon', '#f4f4f4'], ['Monaco', 'eu-monaco', '#e7172b'], ['Feyenoord', 'eu-feyenoord', '#e2001a'],
     ['Fenerbahçe', 'eu-fenerbahce', '#163962'], ['Rangers', 'eu-rangers', '#1b458f'], ['Club Brugge', 'eu-club-brugge', '#005ba9'],
     ['Shakhtar Donetsk', 'eu-shakhtar-donetsk', '#f26522']
-  ].map(([name, file, color]) => ({ name, crest: '/escudos/' + file + '.png', color }));
+  ].map(([name, file, color]) => ({ name, crest: '/escudos/' + file + '.png', color, eu: true }));
+  // clubes brasileiros (escudos em public/escudos) e a cor da camisa
+  const BRASIL = [
+    ['Flamengo', 'flamengo', '#c8102e'], ['Corinthians', 'corinthians', '#f4f4f4'], ['Palmeiras', 'palmeiras', '#006437'], ['São Paulo', 'sao-paulo', '#f4f4f4'],
+    ['Santos', 'santos', '#f4f4f4'], ['Vasco', 'vasco', '#1c1c1c'], ['Fluminense', 'fluminense', '#7a1f3d'], ['Botafogo', 'botafogo', '#1c1c1c'],
+    ['Grêmio', 'gremio', '#0d80bf'], ['Internacional', 'internacional', '#e30613'], ['Cruzeiro', 'cruzeiro', '#003da5'], ['Atlético Mineiro', 'atletico-mineiro', '#1c1c1c'],
+    ['Bahia', 'bahia', '#0057a8'], ['Athletico Paranaense', 'athletico-paranaense', '#c8102e'], ['Fortaleza', 'fortaleza', '#1e3f94'], ['Ceará', 'ceara', '#1c1c1c'],
+    ['Sport', 'sport', '#c8102e'], ['Vitória', 'vitoria', '#e30613'], ['Red Bull Bragantino', 'red-bull-bragantino', '#f4f4f4'], ['Coritiba', 'coritiba', '#00693e'],
+    ['Goiás', 'goias', '#00693e'], ['Juventude', 'juventude', '#007a3d'], ['Chapecoense', 'chapecoense', '#00a650'], ['América Mineiro', 'america-mineiro', '#00843d'],
+    ['Ponte Preta', 'ponte-preta', '#1c1c1c'], ['Guarani', 'guarani', '#00843d'], ['Criciúma', 'criciuma', '#ffd200'], ['Avaí', 'avai', '#005bac'],
+    ['Paysandu', 'paysandu', '#6cb4e4'], ['Remo', 'remo', '#002d72'], ['Santa Cruz', 'santa-cruz', '#c8102e'], ['Náutico', 'nautico', '#e30613'],
+    ['Portuguesa', 'portuguesa', '#d71920'], ['Bangu', 'bangu', '#f4f4f4'], ['Figueirense', 'figueirense', '#1c1c1c'], ['Mirassol', 'br-mirassol', '#ffd200'],
+    ['Atlético Goianiense', 'br-atletico-goianiense', '#c8102e'], ['CRB', 'br-crb', '#c8102e'], ['Vila Nova', 'br-vila-nova', '#c8102e']
+  ].map(([name, file, color]) => ({ name, crest: '/escudos/' + file + '.png', color, br: true }));
+  // os clubes da Copa: brasileiros e europeus, sempre misturados
+  const clubesDaCopa = () => CLUBES.concat(BRASIL);
   const GERAL = 75; // todo time tem o mesmo geral; só os jogadores variam
   const crests = new Map();
   function crestImg(t) {
@@ -308,7 +323,7 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
   function makeTeams() {
     const players = shuffle([...inscritos.values()]).map((p) => ({ ...p, fin: attr(), pas: attr(), def: attr(), vel: attr(), gk: attr() }));
     const nTeams = Math.min(32, Math.floor(players.length / 5));
-    const clubs = shuffle(CLUBES.slice());
+    const clubs = shuffle(clubesDaCopa().slice());
     const KEYS = { GOL: ['gk', 'def'], ZAG: ['def', 'pas', 'vel'], ATA: ['fin', 'pas', 'vel'] };
     const ovrOf = (p) => Math.round(p.pos === 'GOL' ? (p.gk * 3 + p.def) / 4 : p.pos === 'ZAG' ? (p.def * 2 + p.pas + p.vel) / 4 : (p.fin * 2 + p.pas + p.vel) / 4);
     teams = [];
@@ -681,7 +696,8 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
   const goalLineX = (team) => (team === 0 ? 1 - LX : LX); // linha de fundo do gol que o time ataca
   const penSpot = (team) => ({ x: team === 0 ? 1 - LX - 0.0936 : LX + 0.0936, y: 0.5 });
   const flagSpot = (team, side) => ({ x: goalLineX(team), y: side ? 1 - LY : LY });
-  const SIGLAS = { 'Paris Saint-Germain': 'PSG', 'Atlético de Madrid': 'ATM', 'Borussia Dortmund': 'BVB', 'Inter de Milão': 'INT', 'Olympique de Marseille': 'OM', 'Steaua Bucareste': 'FCSB', 'Estrela Vermelha': 'EST', 'Manchester United': 'MUN', 'Bayer Leverkusen': 'B04', 'RB Leipzig': 'RBL', 'Schalke 04': 'S04', 'Shakhtar Donetsk': 'SHA', 'Club Brugge': 'BRU', 'Real Betis': 'BET', 'Athletic Bilbao': 'ATH', 'Nottingham Forest': 'NFO', 'Aston Villa': 'AVL', 'West Ham': 'WHU', 'Leicester City': 'LEI', 'Real Madrid': 'RMA', 'Manchester City': 'MCI', 'Bayern de Munique': 'FCB' };
+  const SIGLAS = { 'Paris Saint-Germain': 'PSG', 'Atlético de Madrid': 'ATM', 'Borussia Dortmund': 'BVB', 'Inter de Milão': 'INT', 'Olympique de Marseille': 'OM', 'Steaua Bucareste': 'FCSB', 'Estrela Vermelha': 'EST', 'Manchester United': 'MUN', 'Bayer Leverkusen': 'B04', 'RB Leipzig': 'RBL', 'Schalke 04': 'S04', 'Shakhtar Donetsk': 'SHA', 'Club Brugge': 'BRU', 'Real Betis': 'BET', 'Athletic Bilbao': 'ATH', 'Nottingham Forest': 'NFO', 'Aston Villa': 'AVL', 'West Ham': 'WHU', 'Leicester City': 'LEI', 'Real Madrid': 'RMA', 'Manchester City': 'MCI', 'Bayern de Munique': 'FCB',
+    'São Paulo': 'SPFC', 'Internacional': 'SCI', 'Atlético Mineiro': 'CAM', 'Athletico Paranaense': 'CAP', 'Red Bull Bragantino': 'RBB', 'Juventude': 'JTD', 'Portuguesa': 'LUS', 'Atlético Goianiense': 'ACG', 'Santa Cruz': 'STC', 'Ceará': 'CEA', 'Sport': 'SPT', 'Coritiba': 'CFC', 'Paysandu': 'PAY', 'Vila Nova': 'VNO', 'América Mineiro': 'AME' };
   const sigla = (t) => SIGLAS[t.name] || t.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase();
 
   function startAnimation(m) {
