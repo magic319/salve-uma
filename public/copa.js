@@ -82,7 +82,7 @@ window.Copa = (function () {
     $('cc-screen').dataset.v = name;
     $('cc-chat-canal').textContent = Live.saved().channel || '';
     document.querySelectorAll('.cc-blk[data-v]').forEach((b) => { b.hidden = !b.dataset.v.split(' ').includes(name); });
-    if (name !== 'jogo') mostrarTabela(false);
+    if (name !== 'jogo') { mostrarTabela(false); fecharMapa(true); }
     renderTopo();
     renderDock();
     renderChats();
@@ -217,6 +217,7 @@ window.Copa = (function () {
   }
   function onChat(msg) {
     noFeed(msg);
+    torcedor(msg);
     if (phase !== 'inscricao' || !msg.user) return;
     const teste = Live.saved().channel === 'teste';
     const p = { user: teste && multi() ? 't' + TAG_TESTE + '-' + msg.user : msg.user, name: msg.name, slug: msg.slug || (teste ? '' : String(msg.name).toLowerCase().replace(/_/g, '-')) };
@@ -629,8 +630,17 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     $('cp-lances').replaceChildren();
     renderStrip(m);
     renderSide();
+    clima = climaDe(m);
+    $('cc-clima').textContent = clima.nome;
     montarTorcida(m);
-    if (m.animado && !m.done && !semAnimar) startAnimation(m); else endMatch(true);
+    if (m.animado && !m.done && !semAnimar) {
+      // primeiro jogo de uma fase do mata-mata: antes, o mapa até a taça
+      if (primeiroDaFase(m)) {
+        stopAnimation();
+        desenharTorcida(performance.now(), true);
+        mostrarMapa(m, () => { if (current === m && phase === 'jogo' && fimMostrado !== m.id && !anim) startAnimation(m); renderDock(); });
+      } else startAnimation(m);
+    } else endMatch(true);
     renderDock();
   }
   const teamTag = (t) => el('span', { class: 'cp-tag' }, [el('img', { class: 'cp-crest', src: t.crest, alt: '' }), el('span', { text: t.name })]);
@@ -809,7 +819,7 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
         net = { side: e.team, start: clock + evLen * GOAL_AT };
         impact = () => {
           shown = e.score;
-          if (!ffwd) { burst(e.team); tremeAte = performance.now() + 650; festaTorcida(e.team); }
+          if (!ffwd) { burst(e.team); tremeAte = performance.now() + 650; festaTorcida(e.team, true); }
           lance('⚽ ' + min + goalTitle(e) + ' ' + e.who.name + ' (' + T[e.team].name + ')' + (e.assist ? ' · assistência de ' + e.assist.name : ''), 'gol');
           sfx('acerto');
         };
@@ -1008,7 +1018,90 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     }
     anim = { m, stopped: false, done: false, raf: requestAnimationFrame(frame), terminar, estado: () => ({ id: m.id, t: Math.round(prog), vel: speed, r: penIdx < 0 ? speed : penSpeed(), pausa: Kit.isPaused() }) };
   }
-  function stopAnimation() { if (anim) { anim.stopped = true; cancelAnimationFrame(anim.raf); anim = null; } golCard(null); }
+  function stopAnimation() { fecharMapa(true); if (anim) { anim.stopped = true; cancelAnimationFrame(anim.raf); anim = null; } golCard(null); }
+  // ---------- mapa até a taça: antes de cada fase do mata-mata, a câmera voa pela estrada até a fase de agora ----------
+  const MAPA_D = 400, MAPA_ANG = 62;
+  let mapa = null;
+  const nomeFase = (k) => (k === 1 ? 'Final' : k === 2 ? 'Semifinal' : k === 4 ? 'Quartas de final' : 'Oitavas de final');
+  function primeiroDaFase(m) {
+    if (!m || !m.ko) return false;
+    const r = bracket.find((x) => x.some((y) => y.id === m.id));
+    return !!r && r[0].id === m.id;
+  }
+  function fecharMapa(rapido) {
+    if (!mapa) return;
+    mapa.timers.forEach(clearTimeout);
+    mapa = null;
+    const box = $('cc-mapa');
+    box.classList.remove('on');
+    const some = () => { if (!mapa) { box.hidden = true; box.replaceChildren(); } };
+    if (rapido) some(); else setTimeout(some, 420);
+  }
+  function mostrarMapa(m, depois) {
+    fecharMapa(true);
+    const idx = bracket.findIndex((r) => r.some((x) => x.id === m.id));
+    if (idx < 0) return depois();
+    const n0 = bracket[0].length, total = Math.round(Math.log2(n0)) + 1;
+    const venceu = (r, j) => { const x = bracket[r] && bracket[r][j]; return x && x.done ? x.winner : null; };
+    // as paradas da estrada: a fase de grupos, cada rodada do mata-mata e, no fim, a taça
+    const est = [{ nome: 'Fase de grupos', grupos: true }];
+    for (let r = 0; r < total; r++) {
+      const k = n0 >> r;
+      est.push({ nome: nomeFase(k), jogos: bracket[r] ? bracket[r].map((x) => ({ id: x.id, a: x.a, b: x.b, done: x.done, score: x.score, w: x.winner })) : Array.from({ length: k }, (_, j) => ({ a: venceu(r - 1, 2 * j), b: venceu(r - 1, 2 * j + 1) })) });
+    }
+    const cur = idx + 1, N = est.length, ini = cur - 1; // a câmera sai da parada anterior e chega na de agora
+    const pe = (x, y, filho, cls) => el('div', { class: 'cc-mapa-pe', style: 'left:' + x + 'px;top:' + y + 'px' }, [el('div', { class: 'cc-mapa-up' + (cls ? ' ' + cls : '') }, [filho])]);
+    const Y = (i) => -(i - ini) * MAPA_D;
+    const mundo = el('div', { class: 'cc-mapa-mundo' });
+    const topo = Y(N) - 420, base = 260;
+    mundo.append(el('div', { class: 'cc-mapa-chao', style: 'top:' + topo + 'px;height:' + (base - topo + 400) + 'px' }), el('div', { class: 'cc-mapa-estrada', style: 'top:' + topo + 'px;height:' + (base - topo) + 'px' }));
+    for (let y = 200; y > topo + 200; y -= 160) [-1, 1].forEach((s) => mundo.append(pe(s * 262, y, el('div', { class: 'cc-mapa-poste' }))));
+    const timeEl = (t, j) => (t ? el('span', { class: 'cc-mapa-t' + (j.done ? (j.w === t ? ' ganhou' : ' perdeu') : '') }, [el('img', { src: t.crest, alt: '' })]) : el('span', { class: 'cc-mapa-t vazio', text: '?' }));
+    est.forEach((e, i) => {
+      if (i < ini) return;
+      const estado = i < cur ? 'feita' : i === cur ? 'agora' : 'falta';
+      const corpo = e.grupos
+        ? el('div', { class: 'cc-mapa-est grupos ' + estado }, [el('p', { class: 'cc-mapa-placa', text: 'Fase de grupos ✓' }), el('p', { class: 'cc-mapa-gr', text: groups.length + (groups.length === 1 ? ' grupo' : ' grupos') + ' · ' + teams.length + ' times' })])
+        : el('div', { class: 'cc-mapa-est ' + estado }, [
+          el('p', { class: 'cc-mapa-placa', text: e.nome }),
+          el('div', { class: 'cc-mapa-jogos' }, e.jogos.map((j) => el('div', { class: 'cc-mapa-j' + (j.id === m.id ? ' now' : '') + (j.done ? ' done' : '') }, [
+            timeEl(j.a, j), el('b', { text: j.done ? j.score[0] + '–' + j.score[1] : 'x' }), timeEl(j.b, j)
+          ])))
+        ]);
+      mundo.append(pe(0, Y(i), corpo));
+    });
+    mundo.append(pe(0, Y(N), el('div', { class: 'cc-mapa-taca' }, [el('span', { class: 'cc-mapa-taca-ic', text: '🏆' }), el('p', { text: 'A taça' })]), 'taca'));
+    const faltam = total - idx;
+    const box = $('cc-mapa');
+    const pular = el('button', { type: 'button', class: 'cc-mapa-pular', text: 'Pular ▸' });
+    box.replaceChildren(
+      el('div', { class: 'cc-mapa-ceu', 'aria-hidden': 'true' }),
+      el('div', { class: 'cc-mapa-cena', 'aria-hidden': 'true' }, [mundo]),
+      el('div', { class: 'cc-mapa-hud' }, [
+        el('p', { class: 'cc-mapa-k', text: '🗺️ Mapa até a taça' }),
+        el('p', { class: 'cc-mapa-fase', text: est[cur].nome }),
+        el('p', { class: 'cc-mapa-sub', text: faltam === 1 ? 'Uma vitória separa o campeão da taça' : 'Mais ' + faltam + ' vitórias até a taça' }),
+        el('p', { class: 'cc-mapa-agora' }, [el('img', { src: m.a.crest, alt: '' }), el('span', { text: m.a.name + ' x ' + m.b.name }), el('img', { src: m.b.crest, alt: '' })])
+      ]),
+      pular
+    );
+    const cam = (y, z) => { mundo.style.transform = 'rotateX(' + MAPA_ANG + 'deg) rotateZ(' + z + 'deg) translateY(' + y + 'px)'; };
+    cam(POUCO_MOV ? MAPA_D : -MAPA_D * 0.15, POUCO_MOV ? 0 : 5);
+    box.hidden = false;
+    // o mapa foi desenhado para uns 1100 x 620: em telas menores (ou maiores), tudo acompanha
+    const rb = box.getBoundingClientRect();
+    if (rb.width) box.querySelector('.cc-mapa-cena').style.zoom = clamp(Math.min(rb.width / 1100, rb.height / 620), 0.4, 1.8).toFixed(3);
+    const fim = () => { const ok = !!mapa; fecharMapa(false); if (ok) depois(); };
+    mapa = { m, timers: [] };
+    pular.addEventListener('click', fim);
+    void box.offsetWidth;
+    box.classList.add('on');
+    if (!POUCO_MOV) mapa.timers.push(setTimeout(() => { mundo.classList.add('voa'); cam(MAPA_D, 0); }, 420));
+    mapa.timers.push(setTimeout(fim, POUCO_MOV ? 3200 : 6000));
+    Kit.sfx('revela');
+    manterTorcida();
+  }
+
 
   // ---------- cartinha de quem marcou (por cima do campo, durante a pausa do gol) ----------
   const GOL_HOLD = 2000; // ms de relógio de verdade
@@ -1052,54 +1145,324 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
   const PELES = ['#f1c9a5', '#e0b088', '#c68e62', '#9a6440', '#6b4429', '#4a3020'];
   const POUCO_MOV = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const tom = (h, f) => 'rgb(' + rgb(h).map((v) => Math.round(f >= 0 ? v + (255 - v) * f : v * (1 + f))).join(',') + ')';
-  let torcida = null;
+  let torcida = null, clima = null;
+
+  // ---------- clima e horário: cada jogo com a sua cara (o mesmo sorteio em todas as telas da sala) ----------
+  const HORAS = { dia: '☀️ Dia', tarde: '🌇 Fim de tarde', noite: '🌙 Noite' };
+  const TEMPOS = { limpo: '', chuva: '🌧️ Chuva', neblina: '🌫️ Neblina', papel: '🎊 Chuva de papel' };
+  function climaDe(m) {
+    const r = seeded(((m.seed || m.id || 7) * 7919) ^ 0x5bd1e995);
+    const final = m.fase === 'Final', a = r(), b = r();
+    const hora = final ? 'noite' : a < 0.3 ? 'dia' : a < 0.55 ? 'tarde' : 'noite';
+    const tempo = final ? 'papel' : b < 0.22 ? 'chuva' : b < 0.36 ? 'neblina' : 'limpo';
+    const pocas = tempo === 'chuva' ? Array.from({ length: 7 }, () => ({ x: 0.08 + r() * 0.84, y: 0.12 + r() * 0.76, rx: 34 + r() * 52, ry: 10 + r() * 13, a: (r() - 0.5) * 0.4 })) : [];
+    const nome = (tempo === 'chuva' && hora === 'dia' ? '☁️ Dia nublado' : HORAS[hora]) + (TEMPOS[tempo] ? ' · ' + TEMPOS[tempo] : '');
+    return { hora, tempo, pocas, nome };
+  }
+  // chuva, neblina e papel picado por cima de tudo (no campo e na arquibancada); t em segundos
+  function climaTela(ctx, W, H, K, COL, t) {
+    if (!K) return;
+    ctx.save();
+    if (K.hora === 'tarde') { const g = ctx.createLinearGradient(W, 0, 0, H); g.addColorStop(0, 'rgba(255,150,60,.28)'); g.addColorStop(0.6, 'rgba(255,120,60,.08)'); g.addColorStop(1, 'rgba(255,120,60,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+    if (K.tempo === 'chuva') {
+      ctx.fillStyle = K.hora === 'dia' ? 'rgba(70,80,92,.24)' : 'rgba(16,26,40,.2)'; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = K.hora === 'noite' ? 'rgba(210,225,255,.42)' : 'rgba(215,225,240,.34)'; ctx.lineWidth = 1.3; ctx.lineCap = 'round'; ctx.beginPath();
+      const n = Math.round((W * H) / 4200);
+      for (let k = 0; k < n; k++) {
+        const d = t * (700 + ((k * 53) % 420));
+        const y = (((k * 631) % (H + 40)) + d) % (H + 40) - 20, x = ((((k * 977) % W) - d * 0.22) % W + W) % W;
+        ctx.moveTo(x, y); ctx.lineTo(x - 3.5, y + 15);
+      }
+      ctx.stroke();
+    } else if (K.tempo === 'neblina') {
+      const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(214,222,228,.44)'); g.addColorStop(0.55, 'rgba(214,222,228,.2)'); g.addColorStop(1, 'rgba(214,222,228,.1)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      for (let k = 0; k < 5; k++) {
+        const x = ((((k * 0.31) + t * 0.012 * (1 + (k % 2))) % 1.4) - 0.2) * W, y = H * (0.15 + ((k * 0.19) % 0.8)), r = H * (0.35 + (k % 3) * 0.1);
+        const gg = ctx.createRadialGradient(x, y, 0, x, y, r); gg.addColorStop(0, 'rgba(225,232,236,.24)'); gg.addColorStop(1, 'rgba(225,232,236,0)');
+        ctx.fillStyle = gg; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+    } else if (K.tempo === 'papel') {
+      // a final: papel picado caindo devagar, nas cores dos dois times, dourado e branco
+      const cols = [COL[0], COL[1], '#ffd23f', '#ffffff'], n = Math.round((W * H) / 3500);
+      ctx.globalAlpha = 0.88;
+      for (let k = 0; k < n; k++) {
+        const y = (((k * 631) % (H + 30)) + t * (26 + (k % 5) * 11)) % (H + 30) - 15;
+        const x = ((((k * 977) % W) + Math.sin(t * 0.9 + k) * 18 + t * 6) % W + W) % W;
+        const a = t * (0.8 + (k % 3) * 0.5) + k, f = Math.cos(t * 3 + k * 1.3), c = Math.cos(a), s = Math.sin(a);
+        ctx.setTransform(c, s, -s * f, c * f, x, y);
+        ctx.fillStyle = cols[k % 4]; ctx.fillRect(-4, -2.5, 8, 5);
+      }
+    }
+    ctx.restore();
+  }
+  // sombra de cada jogador: de dia uma só, no fim de tarde comprida, de noite quatro (uma de cada refletor)
+  function sombra(ctx, x, y, R) {
+    const h = clima ? clima.hora : 'noite', ny = !!clima && clima.tempo === 'neblina';
+    const e = (dx, dy, rx, ry, a, al) => { ctx.fillStyle = 'rgba(0,0,0,' + al + ')'; ctx.beginPath(); ctx.ellipse(x + dx, y + dy, rx, ry, a, 0, 6.2832); ctx.fill(); };
+    if (ny) return e(2, R * 0.95, R * 0.85, R * 0.3, 0, 0.16);
+    if (h === 'noite') { [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy]) => e(sx * R * 0.55, R * 0.95 + sy * R * 0.14, R * 0.95, R * 0.22, sx * sy * 0.45, 0.12)); return; }
+    if (h === 'tarde') return e(R * 1.25, R * 0.8, R * 1.6, R * 0.3, 0.2, 0.27);
+    e(R * 0.45, R * 0.92, R * 0.95, R * 0.32, 0.12, 0.3);
+  }
+  // poças no gramado (na chuva): refletem quem passa por cima, a bola e a luz; pingos abrem anéis
+  function desenharPocas(ctx, W, H, S, R, t) {
+    const { pl, T, COL, ball } = S;
+    clima.pocas.forEach((q, n) => {
+      const x = q.x * W, y = q.y * H;
+      ctx.save();
+      ctx.beginPath(); ctx.ellipse(x, y, q.rx, q.ry, q.a, 0, 6.2832);
+      const fundo = ctx.createRadialGradient(x, y, 0, x, y, q.rx);
+      fundo.addColorStop(0, clima.hora === 'noite' ? 'rgba(70,96,120,.55)' : 'rgba(120,140,160,.5)'); fundo.addColorStop(1, 'rgba(18,36,50,.55)');
+      ctx.fillStyle = fundo; ctx.fill();
+      ctx.strokeStyle = 'rgba(210,230,250,.35)'; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.clip();
+      const g = ctx.createLinearGradient(x - q.rx, y - q.ry, x + q.rx, y + q.ry); g.addColorStop(0, 'rgba(190,215,240,0)'); g.addColorStop(0.5, 'rgba(225,238,255,.35)'); g.addColorStop(1, 'rgba(190,215,240,0)');
+      ctx.fillStyle = g; ctx.fillRect(x - q.rx, y - q.ry, q.rx * 2, q.ry * 2);
+      // o brilho do refletor mais perto, refletido na água
+      const lx = x + (q.x < 0.5 ? -1 : 1) * q.rx * 0.35, ly = y - q.ry * 0.2, gl = ctx.createRadialGradient(lx, ly, 0, lx, ly, q.ry * 1.1);
+      gl.addColorStop(0, 'rgba(255,250,230,' + (clima.hora === 'noite' ? 0.75 : 0.4) + ')'); gl.addColorStop(1, 'rgba(255,250,230,0)');
+      ctx.fillStyle = gl; ctx.fillRect(lx - q.ry * 1.1, ly - q.ry * 1.1, q.ry * 2.2, q.ry * 2.2);
+      ctx.globalAlpha = 0.45;
+      [0, 1].forEach((k) => pl[k].forEach((pp, idx) => {
+        const px = pp.x * W, py = pp.y * H, pe = py + R * 0.95;
+        if (Math.abs(px - x) > q.rx + R || Math.abs(pe + R - y) > q.ry + R * 2) return;
+        // espelhado na linha do pé
+        ctx.save(); ctx.translate(0, 2 * pe); ctx.scale(1, -1); avatarAt(ctx, T[k].players[idx], COL[k], px, py, R); ctx.restore();
+      }));
+      if (ball) { const bx = ball.x * W, by = ball.y * H + 7; if (Math.abs(bx - x) < q.rx + 8 && Math.abs(by - y) < q.ry + 10) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(bx, by + 6 + (ball.z || 0) * H, 6, 0, 6.2832); ctx.fill(); } }
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = 'rgba(220,235,255,.55)'; ctx.lineWidth = 1;
+      for (let k = 0; k < 3; k++) {
+        const v = t * 0.9 + k / 3 + n * 0.13, f = v % 1, ci = Math.floor(v);
+        const ox = (((ci * 7 + k * 13 + n * 5) % 10) / 10 - 0.5) * q.rx * 1.2, oy = (((ci * 3 + k * 11 + n) % 10) / 10 - 0.5) * q.ry * 1.2, rr2 = 2 + f * 12;
+        ctx.globalAlpha = 1 - f; ctx.beginPath(); ctx.ellipse(x + ox, y + oy, rr2, rr2 * 0.35, 0, 0, 6.2832); ctx.stroke();
+      }
+      ctx.restore();
+    });
+  }
+
+  // ---------- a torcida é o chat: quem escreve vira torcedor (com o nick) do lado do seu time ----------
+  // !ola: a ola dá a volta no estádio · !sinalizador: fumaça na cor do time, no setor de quem pediu
+  const fas = new Map(); // user → torcedor { user, name, h (o assento), lado, ultimo }
+  const OLA_VOLTA = 4200, OLA_VOLTAS = 2, SIN_VIDA = 5200, FUMACA = 3600, MOS_DUR = 3800;
+  const palavras = (s) => ' ' + Kit.norm(s) + ' ';
+  function torcedor(msg) {
+    if (!msg || !msg.user) return;
+    const u = String(msg.user), agora = performance.now();
+    let f = fas.get(u);
+    if (!f) {
+      f = { user: u, name: String(msg.name || 'alguém').slice(0, 24), h: null, lado: 0, ultimo: 0, sinAte: 0, pele: Math.floor(Math.random() * PELES.length) };
+      fas.set(u, f);
+      if (fas.size > 800) { let velho = null; fas.forEach((x) => { if (!velho || x.ultimo < velho.ultimo) velho = x; }); if (velho.h) velho.h.fan = null; fas.delete(velho.user); }
+    }
+    f.ultimo = agora;
+    if (!torcida || phase !== 'jogo' || !current) return;
+    const lado = ladoDoFa(f, current, palavras(msg.text || ''));
+    if (!f.h || f.lado !== lado || f.m !== current.id) sentar(f, lado, false);
+    if (POUCO_MOV) return;
+    const txt = String(msg.text || '');
+    if (/^\s*!ola\b/i.test(txt)) ola(f);
+    else if (/^\s*!sinalizador/i.test(txt)) sinalizador(f);
+  }
+  // o time do torcedor: quem joga torce pelo próprio time; quem cita um dos times na mensagem vira torcedor dele;
+  // o resto se divide entre os dois lados
+  function ladoDoFa(f, m, txt) {
+    const u = f.user, ut = 't' + TAG_TESTE + '-' + u;
+    for (const k of [0, 1]) if ((k ? m.b : m.a).players.some((p) => p && (p.user === u || p.user === ut))) return k;
+    for (const k of [0, 1]) if (txt.includes(palavras((k ? m.b : m.a).name))) { f.escolha = { id: m.id, k }; return k; }
+    if (f.escolha && f.escolha.id === m.id) return f.escolha.k;
+    let h = 7;
+    for (const c of u + ':' + m.id) h = (h * 31 + c.charCodeAt(0)) | 0;
+    return Math.abs(h) % 2;
+  }
+  // assento livre na frente; lotou: quem está quieto há mais tempo dá o lugar
+  function sentar(f, lado, semDespejo) {
+    const T = torcida;
+    if (f.h && f.h.fan === f) f.h.fan = null;
+    f.h = null;
+    let h = T.vis[lado].find((s) => !s.fan);
+    if (!h) {
+      if (semDespejo || !T.vis[lado].length) return false;
+      h = T.vis[lado].reduce((a, s) => (s.fan.ultimo < a.fan.ultimo ? s : a));
+      h.fan.h = null;
+    }
+    h.fan = f; f.h = h; f.lado = lado; f.m = current ? current.id : 0;
+    return true;
+  }
+  function ola(f) {
+    const T = torcida, agora = performance.now();
+    if (T.ola && agora - T.ola.ini < OLA_VOLTA * OLA_VOLTAS + 3000) return; // uma de cada vez
+    T.ola = { ini: agora, quem: f.name };
+    T.led = { txt: '🌊 OLA DO CHAT · PUXADA POR ' + f.name.toUpperCase() + '   ', ate: agora + OLA_VOLTA * OLA_VOLTAS, cor: '#3ee6ff' };
+  }
+  function sinalizador(f) {
+    const T = torcida, agora = performance.now();
+    if (!f.h || agora < f.sinAte || T.sin.filter((s) => agora < s.ini + SIN_VIDA).length >= 5) return;
+    f.sinAte = agora + 15000;
+    T.sin.push({ x: f.h.x, y: f.h.y - f.h.r * 2.4, cor: T.COL[f.lado], ini: agora, s: Math.random() * 100 });
+    if (!(T.led && agora < T.led.ate && T.ola && agora - T.ola.ini < OLA_VOLTA * OLA_VOLTAS)) T.led = { txt: '🔥 ' + f.name.toUpperCase() + ' ACENDEU UM SINALIZADOR   ', ate: agora + 4500, cor: T.COL[f.lado] };
+  }
+  const fumacas = new Map();
+  function fumacaDe(cor) {
+    if (!fumacas.has(cor)) {
+      const c = document.createElement('canvas'); c.width = c.height = 64;
+      const g = c.getContext('2d'), [r, gg, b] = rgb(cor).map((v) => Math.round(v + (255 - v) * 0.12)), cs = r + ',' + gg + ',' + b;
+      const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32); grd.addColorStop(0, 'rgba(' + cs + ',.9)'); grd.addColorStop(0.5, 'rgba(' + cs + ',.45)'); grd.addColorStop(1, 'rgba(' + cs + ',0)');
+      g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+      fumacas.set(cor, c);
+    }
+    return fumacas.get(cor);
+  }
+
   function montarTorcida(m) {
-    const COL = matchColors(m), rnd = seeded(m.seed || m.id || 7), camisas = new Map(), peles = new Map(), lados = [[], []];
-    const { W, H, fx, fy, fw, fh } = EST, px = 17, py = 19;
+    const COL = matchColors(m), rnd = seeded(m.seed || m.id || 7), camisas = new Map(), peles = new Map(), lados = [[], []], vis = [[], []];
+    const { W, H, fx, fy, fw, fh, o } = EST, px = 17, py = 19;
     const poe = (mp, cor, h) => { if (!mp.has(cor)) mp.set(cor, []); mp.get(cor).push(h); };
     for (let y = 14, row = 0; y < H + 10; y += py, row++) {
       for (let x = 6 + (row % 2) * 8; x < W; x += px) {
         if (x > fx - 30 && x < fx + fw + 30 && y > fy - 26 && y < fy + fh + 34) continue; // campo e placas
         const lado = x < W / 2 ? 0 : 1, c = COL[lado], r = rnd();
         const camisa = r < 0.5 ? c : r < 0.68 ? tom(c, 0.35) : r < 0.84 ? tom(c, -0.45) : r < 0.93 ? '#e6dfd2' : '#2b3036';
-        const h = { x: x + (rnd() - 0.5) * 5, y: y + (rnd() - 0.5) * 4, f: rnd() * 6.283, lado, r: 4.6 + rnd() * 1.2 };
+        const h = { x: x + (rnd() - 0.5) * 5, y: y + (rnd() - 0.5) * 4, f: rnd() * 6.283, lado, r: 4.6 + rnd() * 1.2, fan: null };
+        h.ang = Math.atan2((h.y - H / 2) / H, (h.x - W / 2) / W);
         poe(camisas, camisa, h); poe(peles, PELES[Math.floor(rnd() * PELES.length)], h);
         lados[lado].push(h);
+        // os lugares que aparecem na tela (as arquibancadas dos lados), da frente para trás
+        if (h.y > o + 12 && h.y < H - o - 8 && ((h.x > o + 6 && h.x < fx - 34) || (h.x > fx + fw + 34 && h.x < W - o - 6))) {
+          h.frente = (lado === 0 ? fx - 30 - h.x : h.x - (fx + fw + 30)) + rnd() * 46;
+          vis[lado].push(h);
+        }
       }
     }
-    torcida = { COL, camisas: [...camisas], peles: [...peles], lados, festa: -1, ate: 0, ultimo: 0, flashes: [] };
+    vis.forEach((L) => L.sort((a, b) => a.frente - b.frente));
+    torcida = { COL, times: [m.a, m.b], camisas: [...camisas], peles: [...peles], lados, vis, festa: -1, ate: 0, ultimo: 0, flashes: [], sin: [], ola: null, led: null, mos: null };
+    // quem falou nos últimos 10 minutos já chega sentado (os mais animados na frente)
+    const agora = performance.now();
+    [...fas.values()].filter((f) => { f.h = null; return agora - f.ultimo < 600000; }).sort((a, b) => b.ultimo - a.ultimo)
+      .forEach((f) => sentar(f, ladoDoFa(f, m, ''), true));
   }
-  function festaTorcida(lado) { if (torcida && !POUCO_MOV) { torcida.festa = lado; torcida.ate = performance.now() + 2800; } }
+  // festa do gol (mos: e o mosaico com o escudo do time na arquibancada)
+  function festaTorcida(lado, mos) {
+    if (!torcida || POUCO_MOV) return;
+    torcida.festa = lado; torcida.ate = performance.now() + 2800;
+    if (mos) torcida.mos = { lado, ini: performance.now() };
+  }
+  // mosaico: cada torcedor levanta uma placa; de baixo para cima, faixas nas cores do time e o escudo no meio
+  function mosaico(ctx, T, now) {
+    const M = T.mos, el2 = M ? now - M.ini : 0;
+    if (!M || el2 > MOS_DUR) { T.mos = null; return; }
+    const l = M.lado, cor = T.COL[l], { W, H, fx, fw, o } = EST, cw = 13, chh = 13;
+    const x0 = l === 0 ? 0 : fx + fw + 30, x1 = l === 0 ? fx - 30 : W;
+    const outra = isLight(cor) ? tom(cor, -0.6) : '#f4f4f4';
+    const sobe = (y) => { const k = clamp((el2 - ((H - y) / H) * 650) / 170, 0, 1); return Math.min(k, clamp((MOS_DUR - el2) / 320, 0, 1)); };
+    for (let y = 0; y < H; y += chh) {
+      const k = sobe(y);
+      if (k <= 0) continue;
+      ctx.fillStyle = Math.floor((y + 26) / 52) % 2 ? outra : cor;
+      const hh = (chh - 2) * k, yy = y + 1 + (chh - 2 - hh) / 2;
+      for (let x = x0; x < x1; x += cw) ctx.fillRect(x + 1, yy, cw - 2, hh);
+    }
+    // o escudo no meio da arquibancada, com as frestas entre as placas
+    const S = Math.min(122, (l === 0 ? fx - 30 - o : W - o - (fx + fw + 30)) - 8), cx = l === 0 ? (o + fx - 30) / 2 : (fx + fw + 30 + W - o) / 2, cy = H / 2;
+    const k = sobe(cy);
+    if (k <= 0) return;
+    ctx.save();
+    ctx.translate(cx, cy); ctx.scale(1, k);
+    ctx.fillStyle = isLight(cor) ? '#1c2026' : '#f4f4f4'; ctx.fillRect(-S / 2 - 4, -S / 2 - 4, S + 8, S + 8);
+    crestAt(ctx, T.times[l], 0, 0, S * 0.9);
+    ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 1.4; ctx.beginPath();
+    for (let v = -S / 2 - 4; v <= S / 2 + 4; v += cw) { ctx.moveTo(v, -S / 2 - 4); ctx.lineTo(v, S / 2 + 4); ctx.moveTo(-S / 2 - 4, v); ctx.lineTo(S / 2 + 4, v); }
+    ctx.stroke();
+    ctx.restore();
+  }
   function desenharTorcida(now, sempre) {
     const cv = $('cc-torcida');
     if (!cv || !torcida) return;
-    const T = torcida, festa = now < T.ate ? T.festa : -1;
-    if (!sempre && now - T.ultimo < (festa >= 0 ? 16 : 40)) return; // parada, a torcida não precisa de 60 quadros por segundo
+    const T = torcida, festa = now < T.ate ? T.festa : -1, K = clima || {};
+    if (!sempre && now - T.ultimo < (festa >= 0 || T.ola || T.sin.length ? 16 : 40)) return; // parada, a torcida não precisa de 60 quadros por segundo
     T.ultimo = now;
     const ctx = cv.getContext('2d'), { W, H, fx, fy, fw, fh } = EST, t = POUCO_MOV ? 0 : now / 1000;
-    // arquibancada escura com degraus
+    // arquibancada com degraus (de dia aparece mais)
     ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = '#0a0f0d'; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = 'rgba(255,255,255,.04)';
+    ctx.fillStyle = K.hora === 'dia' ? '#1f2b33' : K.hora === 'tarde' ? '#17141b' : '#0a0f0d'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = K.hora === 'dia' ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.04)';
     for (let y = 0; y < H; y += 19) ctx.fillRect(0, y + 16, W, 3);
+    // a ola: um ângulo que dá a volta no estádio; quem está nele levanta
+    const olaT = T.ola ? now - T.ola.ini : -1, olaOn = olaT >= 0 && olaT < OLA_VOLTA * OLA_VOLTAS + 500;
+    if (T.ola && !olaOn && olaT > OLA_VOLTA * OLA_VOLTAS + 3000) T.ola = null;
+    const olaA = -Math.PI * 0.6 + (olaT / OLA_VOLTA) * 6.2832;
+    const ergue = (h) => {
+      if (!olaOn) return 0;
+      let d = (olaA - h.ang) % 6.2832; if (d < 0) d += 6.2832; if (d > Math.PI) d -= 6.2832;
+      return Math.max(0, 1 - Math.abs(d) / 0.34);
+    };
     // a torcida: o tronco na camisa do time e a cabeça; agrupados por cor (um preenchimento por cor)
-    const pulo = (h) => (festa === h.lado ? Math.abs(Math.sin(t * 9 + h.f)) * 8 : Math.sin(t * 1.6 + h.f) * 0.9);
+    const pulo = (h) => (festa === h.lado ? Math.abs(Math.sin(t * 9 + h.f)) * 8 : Math.sin(t * 1.6 + h.f) * 0.9) + ergue(h) * 11;
     T.camisas.forEach(([cor, L]) => {
       ctx.fillStyle = cor; ctx.beginPath();
-      L.forEach((h) => { const y = h.y - pulo(h) + h.r * 1.75; ctx.moveTo(h.x + h.r * 1.45, y); ctx.ellipse(h.x, y, h.r * 1.45, h.r * 1.15, 0, Math.PI, 0); });
+      L.forEach((h) => { if (h.fan) return; const y = h.y - pulo(h) + h.r * 1.75; ctx.moveTo(h.x + h.r * 1.45, y); ctx.ellipse(h.x, y, h.r * 1.45, h.r * 1.15, 0, Math.PI, 0); });
       ctx.fill();
     });
     T.peles.forEach(([cor, L]) => {
       ctx.fillStyle = cor; ctx.beginPath();
-      L.forEach((h) => { const y = h.y - pulo(h); ctx.moveTo(h.x + h.r, y); ctx.arc(h.x, y, h.r, 0, 6.2832); });
+      L.forEach((h) => { if (h.fan) return; const y = h.y - pulo(h); ctx.moveTo(h.x + h.r, y); ctx.arc(h.x, y, h.r, 0, 6.2832); });
       ctx.fill();
     });
-    // na festa, braços para cima (um risco de cada lado da cabeça)
-    if (festa >= 0) {
-      ctx.strokeStyle = tom(T.COL[festa], 0.15); ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.beginPath();
-      T.lados[festa].forEach((h, k) => { if (k % 2) return; const y = h.y - pulo(h), a = Math.sin(t * 9 + h.f) * 2; ctx.moveTo(h.x - h.r * 1.1, y + h.r); ctx.lineTo(h.x - h.r * 1.5 - a, y - h.r * 1.8); ctx.moveTo(h.x + h.r * 1.1, y + h.r); ctx.lineTo(h.x + h.r * 1.5 + a, y - h.r * 1.8); });
+    // braços para cima: na festa (do lado de quem marcou) e na ola (quem está de pé)
+    ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+    [0, 1].forEach((l) => {
+      if (festa !== l && !olaOn) return;
+      ctx.strokeStyle = tom(T.COL[l], 0.15); ctx.beginPath();
+      T.lados[l].forEach((h, k) => {
+        const e = ergue(h);
+        if (festa === l ? k % 2 : e < 0.45) return;
+        const y = h.y - pulo(h), a = Math.sin(t * 9 + h.f) * 2;
+        ctx.moveTo(h.x - h.r * 1.1, y + h.r); ctx.lineTo(h.x - h.r * 1.5 - a, y - h.r * 1.8); ctx.moveTo(h.x + h.r * 1.1, y + h.r); ctx.lineTo(h.x + h.r * 1.5 + a, y - h.r * 1.8);
+      });
       ctx.stroke();
-    }
+    });
+    // os torcedores do chat: camisa do time com contorno claro; quem acabou de escrever pula e acende
+    ctx.lineWidth = 1.5;
+    [0, 1].forEach((l) => T.vis[l].forEach((h) => {
+      const f = h.fan;
+      if (!f) return;
+      const dt = now - f.ultimo, pulso = dt < 900 ? Math.sin((dt / 900) * Math.PI) : 0, y = h.y - pulo(h) - pulso * 12, cor = T.COL[l];
+      if (pulso > 0.05) {
+        ctx.globalCompositeOperation = 'lighter';
+        const g = ctx.createRadialGradient(h.x, y, 0, h.x, y, 24); g.addColorStop(0, 'rgba(255,255,255,' + (0.55 * pulso).toFixed(3) + ')'); g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g; ctx.fillRect(h.x - 24, y - 24, 48, 48);
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      ctx.strokeStyle = pulso > 0.05 ? '#fff' : 'rgba(255,255,255,.7)';
+      ctx.fillStyle = tom(cor, 0.12); ctx.beginPath(); ctx.ellipse(h.x, y + h.r * 1.75, h.r * 1.5, h.r * 1.2, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = PELES[f.pele]; ctx.beginPath(); ctx.arc(h.x, y, h.r * 1.05, 0, 6.2832); ctx.fill(); ctx.stroke();
+      if (pulso > 0.05) { ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.moveTo(h.x - h.r * 1.2, y + h.r); ctx.lineTo(h.x - h.r * 1.7, y - h.r * 1.9); ctx.moveTo(h.x + h.r * 1.2, y + h.r); ctx.lineTo(h.x + h.r * 1.7, y - h.r * 1.9); ctx.stroke(); }
+    }));
+    // fumaça dos sinalizadores (sobe e se espalha) e a chama de cada um
+    T.sin = T.sin.filter((s) => now < s.ini + SIN_VIDA + FUMACA);
+    T.sin.forEach((s) => {
+      const spr = fumacaDe(s.cor);
+      for (let k = 0; k < 200; k++) {
+        const nasce = s.ini + k * 85;
+        if (nasce > now || nasce > s.ini + SIN_VIDA) break;
+        const a = now - nasce;
+        if (a > FUMACA) continue;
+        const q = a / FUMACA, r = 8 + q * 48;
+        const x = s.x + Math.sin(k * 1.7 + s.s) * 6 + q * 36 * Math.sin(s.s) + Math.sin(now / 700 + k) * 4 * q, y = s.y - q * 125 - 4;
+        ctx.globalAlpha = 0.62 * (1 - q) * Math.min(1, a / 200);
+        ctx.drawImage(spr, x - r, y - r, r * 2, r * 2);
+      }
+      ctx.globalAlpha = 1;
+      if (now < s.ini + SIN_VIDA) {
+        ctx.globalCompositeOperation = 'lighter';
+        const fl = 16 + Math.random() * 10, g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, fl * 2.4);
+        g.addColorStop(0, 'rgba(255,244,225,1)'); g.addColorStop(0.16, 'rgba(255,90,50,.92)'); g.addColorStop(1, 'rgba(255,40,30,0)');
+        ctx.fillStyle = g; ctx.fillRect(s.x - fl * 2.4, s.y - fl * 2.4, fl * 4.8, fl * 4.8);
+        ctx.globalCompositeOperation = 'source-over';
+      }
+    });
+    if (T.mos) mosaico(ctx, T, now);
     // flashes de celular (muitos depois do gol, do lado de quem marcou)
     if (!POUCO_MOV) {
       const n = festa >= 0 ? 6 : Math.random() < 0.3 ? 1 : 0;
@@ -1108,28 +1471,61 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     }
     ctx.globalCompositeOperation = 'lighter';
     T.flashes.forEach((q) => { const g = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, 10); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillRect(q.x - 10, q.y - 10, 20, 20); });
-    // refletores nos cantos
-    const o = EST.o;
-    [[o + 40, o], [W - o - 40, o], [o + 40, H - o], [W - o - 40, H - o]].forEach(([x, y]) => {
-      const g = ctx.createRadialGradient(x, y, 0, x, y, 230); g.addColorStop(0, 'rgba(255,248,220,.55)'); g.addColorStop(0.2, 'rgba(255,248,220,.16)'); g.addColorStop(1, 'rgba(255,248,220,0)');
+    // refletores nos cantos (de noite, fortes e com o facho de luz; de dia, apagados)
+    const o = EST.o, luz = K.hora === 'dia' ? 0 : K.hora === 'tarde' ? 0.55 : 1;
+    const torres = [[o + 40, o], [W - o - 40, o], [o + 40, H - o], [W - o - 40, H - o]];
+    if (luz) torres.forEach(([x, y]) => {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, 230); g.addColorStop(0, 'rgba(255,248,220,' + (0.55 * luz).toFixed(2) + ')'); g.addColorStop(0.2, 'rgba(255,248,220,' + (0.16 * luz).toFixed(2) + ')'); g.addColorStop(1, 'rgba(255,248,220,0)');
       ctx.fillStyle = g; ctx.fillRect(x - 230, y - 230, 460, 460);
+      if (K.hora === 'noite') {
+        const ang = Math.atan2(H / 2 - y, W / 2 - x), L = 720, sp = 0.17, gf = ctx.createLinearGradient(x, y, x + Math.cos(ang) * L, y + Math.sin(ang) * L);
+        gf.addColorStop(0, 'rgba(255,248,220,.2)'); gf.addColorStop(1, 'rgba(255,248,220,0)');
+        ctx.fillStyle = gf; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(ang - sp) * L, y + Math.sin(ang - sp) * L); ctx.lineTo(x + Math.cos(ang + sp) * L, y + Math.sin(ang + sp) * L); ctx.closePath(); ctx.fill();
+      }
     });
     ctx.globalCompositeOperation = 'source-over';
-    // placas de LED em volta do campo: o texto corre; no gol, vira GOOOL na cor de quem marcou
+    // o nick de quem escreveu agora há pouco, numa plaquinha em cima da cabeça (sem uma cobrir a outra)
+    ctx.font = FONT(700, 14); ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+    const postas = [];
+    [0, 1].forEach((l) => {
+      const lo = l === 0 ? o + 2 : fx + fw + 26, hi = l === 0 ? fx - 26 : W - o - 2;
+      T.vis[l].filter((h) => h.fan && now - h.fan.ultimo < 9000).sort((a, b) => b.fan.ultimo - a.fan.ultimo).slice(0, 14).forEach((h) => {
+        const f = h.fan, dt = now - f.ultimo, nome = f.name.length > 11 ? f.name.slice(0, 10) + '…' : f.name;
+        const w = ctx.measureText(nome).width + 12, hh = 19, pulso = dt < 900 ? Math.sin((dt / 900) * Math.PI) : 0;
+        const x = clamp(h.x, lo + w / 2, hi - w / 2), y = h.y - pulo(h) - pulso * 12 - h.r - 15;
+        if (postas.some((p) => Math.abs(p.x - x) < (p.w + w) / 2 + 2 && Math.abs(p.y - y) < hh + 1)) return;
+        postas.push({ x, y, w });
+        ctx.globalAlpha = Math.min(1, (9000 - dt) / 1200);
+        ctx.fillStyle = 'rgba(8,10,12,.82)'; rr(ctx, x - w / 2, y - hh / 2, w, hh, 9); ctx.fill();
+        ctx.strokeStyle = T.COL[l]; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = nameColor(f.name); ctx.fillText(nome, x, y + 0.5);
+      });
+    });
+    ctx.globalAlpha = 1;
+    // placas de LED em volta do campo: o texto corre; no gol, vira GOOOL na cor de quem marcou; a ola e o sinalizador aparecem aqui
     const bx = fx - 18, by = fy - 18, bw = fw + 36, bh = fh + 36, e = 14;
     ctx.fillStyle = '#040605';
     ctx.fillRect(bx, by, bw, e); ctx.fillRect(bx, by + bh - e, bw, e); ctx.fillRect(bx, by, e, bh); ctx.fillRect(bx + bw - e, by, e, bh);
-    const txt = festa >= 0 ? 'GOOOL  ⚽  ' : 'COPA DO CHAT  ⚽  ', passoT = festa >= 0 ? 110 : 170, off = (t * 70) % passoT;
+    const led = festa < 0 && T.led && now < T.led.ate ? T.led : null;
     ctx.font = FONT(800, 10, 'd'); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    const txt = festa >= 0 ? 'GOOOL  ⚽  ' : led ? led.txt : 'COPA DO CHAT  ⚽  ', passoT = festa >= 0 ? 110 : led ? ctx.measureText(txt).width + 30 : 170, off = (t * 70) % passoT;
     [by + e / 2 + 0.5, by + bh - e / 2 + 0.5].forEach((ly) => {
       ctx.save(); ctx.beginPath(); ctx.rect(bx + e, ly - e / 2, bw - 2 * e, e); ctx.clip();
       for (let x = bx - passoT + off; x < bx + bw; x += passoT) {
         const lado = x + passoT / 2 < W / 2 ? 0 : 1;
-        ctx.fillStyle = festa >= 0 ? (Math.floor(t * 6) % 2 ? '#fff' : tom(T.COL[festa], 0.2)) : tom(T.COL[lado], 0.25);
+        ctx.fillStyle = festa >= 0 ? (Math.floor(t * 6) % 2 ? '#fff' : tom(T.COL[festa], 0.2)) : led ? (Math.floor(t * 3) % 2 ? '#fff' : tom(led.cor, 0.2)) : tom(T.COL[lado], 0.25);
         ctx.fillText(txt, x, ly);
       }
       ctx.restore();
     });
+    climaTela(ctx, W, H, clima, T.COL, t);
+  }
+  // fora da animação (fim de jogo, mapa), a arquibancada continua viva: o chat pula, a ola passa
+  let torcidaRaf = 0;
+  function manterTorcida() {
+    if (torcidaRaf) return;
+    const q = (now) => { torcidaRaf = 0; if (phase !== 'jogo' || anim || !torcida) return; desenharTorcida(now); torcidaRaf = requestAnimationFrame(q); };
+    torcidaRaf = requestAnimationFrame(q);
   }
   // a torcida acompanha a câmera de leve (dá a sensação de câmera andando)
   function moverTorcida(C) {
@@ -1216,12 +1612,15 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
   }
   function pitch(ctx, W, H, T, net) {
     const M = 26;
-    for (let s = 0; s < 12; s++) { ctx.fillStyle = s % 2 ? '#22803f' : '#1d7339'; ctx.fillRect(s * W / 12, 0, W / 12 + 1, H); }
+    // o gramado muda com a hora e com a chuva (molhado fica mais escuro)
+    const K = clima || {}, GR = K.tempo === 'chuva' ? ['#1c763a', '#186b34'] : K.hora === 'dia' ? ['#2b9a4a', '#25903f'] : K.hora === 'tarde' ? ['#2a8a3f', '#257f39'] : ['#22803f', '#1d7339'];
+    for (let s = 0; s < 12; s++) { ctx.fillStyle = GR[s % 2 ? 0 : 1]; ctx.fillRect(s * W / 12, 0, W / 12 + 1, H); }
     const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.2, W / 2, H / 2, W * 0.7);
-    vg.addColorStop(0, 'rgba(255,255,255,0.06)'); vg.addColorStop(1, 'rgba(0,0,0,0.38)');
+    vg.addColorStop(0, 'rgba(255,255,255,0.06)'); vg.addColorStop(1, 'rgba(0,0,0,' + (K.hora === 'dia' ? 0.22 : K.hora === 'noite' ? 0.5 : 0.36) + ')');
     ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
-    // luz dos refletores (os quatro cantos)
-    [[0, 0], [W, 0], [0, H], [W, H]].forEach(([x, y]) => { const g = ctx.createRadialGradient(x, y, 0, x, y, W * 0.42); g.addColorStop(0, 'rgba(255,250,225,.13)'); g.addColorStop(1, 'rgba(255,250,225,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); });
+    // luz dos refletores (os quatro cantos): de noite forte, no fim de tarde fraca, de dia apagada
+    const luz = K.hora === 'dia' ? 0 : K.hora === 'tarde' ? 0.08 : K.hora === 'noite' ? 0.2 : 0.13;
+    if (luz) [[0, 0], [W, 0], [0, H], [W, H]].forEach(([x, y]) => { const g = ctx.createRadialGradient(x, y, 0, x, y, W * (K.hora === 'noite' ? 0.5 : 0.42)); g.addColorStop(0, 'rgba(255,250,225,' + luz + ')'); g.addColorStop(1, 'rgba(255,250,225,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); });
     ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2.5;
     ctx.strokeRect(M, M, W - 2 * M, H - 2 * M);
     ctx.beginPath(); ctx.moveTo(W / 2, M); ctx.lineTo(W / 2, H - M); ctx.stroke();
@@ -1247,12 +1646,19 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     ctx.globalAlpha = 0.13;
     T.forEach((t, k) => crestAt(ctx, t, k === 0 ? W * 0.25 : W * 0.75, H / 2, H * 0.3));
     ctx.globalAlpha = 1;
+    // de dia e no fim de tarde, a sombra da arquibancada entra no campo (no fim de tarde, bem mais)
+    if (K.hora === 'dia' || K.hora === 'tarde') {
+      const d = K.hora === 'dia' ? [0.1, 0.24] : [0.32, 0.55];
+      ctx.fillStyle = K.hora === 'dia' ? 'rgba(0,10,20,.17)' : 'rgba(20,10,50,.22)';
+      ctx.beginPath(); ctx.moveTo(-60, -60); ctx.lineTo(W + 60, -60); ctx.lineTo(W + 60, H * d[0]); ctx.lineTo(-60, H * d[1]); ctx.closePath(); ctx.fill();
+    }
   }
   function draw(ctx, W, H, S) {
     const { T, COL, pl, ball } = S, C = S.cam;
     if (C) { ctx.save(); ctx.fillStyle = '#123d22'; ctx.fillRect(0, 0, W, H); ctx.translate(W / 2 + C.sx, H / 2 + C.sy); ctx.scale(C.z, C.z); ctx.translate(-C.x * W, -C.y * H); }
     pitch(ctx, W, H, T, S.net);
-    const R = Math.max(14, Math.min(24, W / 42));
+    const R = Math.max(14, Math.min(24, W / 42)), tt = POUCO_MOV ? 0 : performance.now() / 1000;
+    if (clima && clima.pocas.length) desenharPocas(ctx, W, H, S, R, tt);
     // quem está com a bola: anel embaixo
     if (S.holder) {
       const p = pl[S.holder[0]][S.holder[1]];
@@ -1267,7 +1673,7 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     all.sort((a, b) => a[2].y - b[2].y).forEach(([k, idx, pp]) => {
       const p = T[k].players[idx], col = COL[k];
       const x = pp.x * W, y = pp.y * H;
-      ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x + 2, y + R * 0.95, R * 0.85, R * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+      sombra(ctx, x, y, R);
       avatarAt(ctx, p, col, x, y, R);
       ctx.lineWidth = 3.5; ctx.strokeStyle = idx === 0 ? '#ffd60a' : col; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke();
       if (isLight(col) || idx === 0) { ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.arc(x, y, R + 2, 0, Math.PI * 2); ctx.stroke(); }
@@ -1295,6 +1701,7 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     // confete
     (S.confetti || []).forEach((c) => { ctx.save(); ctx.globalAlpha = Math.min(1, c.life); ctx.translate(c.x * W, c.y * H); ctx.rotate(c.r); ctx.fillStyle = c.c; ctx.fillRect(-4, -2.5, 8, 5); ctx.restore(); });
     if (C) ctx.restore();
+    if (!S.pens) climaTela(ctx, W, H, clima, COL, tt);
     if (S.shown) scorebug(ctx, W, H, T, S.shown, S.minute, S.pens ? 'PÊN' : null);
     if (S.banner && !S.goal) {
       const b = S.banner;
@@ -1316,7 +1723,7 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
       ctx.fillStyle = 'rgba(8,10,9,.55)'; ctx.fillRect(0, 0, W, H); // escurece: a cartinha de quem marcou vem por cima (golCard)
       ctx.globalAlpha = 1;
     }
-    if (S.pens) drawPens(ctx, W, H, S.pens, COL);
+    if (S.pens) { drawPens(ctx, W, H, S.pens, COL); climaTela(ctx, W, H, clima, COL, tt); }
   }
   // placar de TV no canto
   function scorebug(ctx, W, H, T, shown, minute, extra) {
@@ -1466,6 +1873,7 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     });
     ctx.fillStyle = '#fff'; ctx.font = FONT(800, 46, 'd'); ctx.fillText('x', W / 2, H / 2 - 10);
     ctx.font = FONT(700, 16); ctx.fillStyle = '#ffd60a'; ctx.fillText(m.fase.toUpperCase(), W / 2, H / 2 + 150);
+    if (clima) { ctx.font = FONT(600, 15); ctx.fillStyle = 'rgba(255,255,255,.88)'; ctx.fillText(clima.nome, W / 2, H / 2 + 178); }
     ctx.restore();
   }
   // fim de jogo: placar e craque do jogo
@@ -1474,6 +1882,7 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     const pl = [0, 1].map((k) => BASE.map((_, idx) => homeOf(k, idx)));
     moverTorcida(null);
     desenharTorcida(performance.now(), true);
+    manterTorcida();
     draw(ctx, W, H, { T, COL, pl, ball: { x: 0.5, y: 0.5 } });
     ctx.fillStyle = 'rgba(8,10,9,.6)'; ctx.fillRect(0, 0, W, H);
     const cw = W * 0.6, ch = H * 0.66, cx = (W - cw) / 2, cy = (H - ch) / 2;
@@ -1531,7 +1940,7 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     );
   }
   function skip() {
-    if (!anim || !current || !comando()) return;
+    if ((!anim && !mapa) || !current || !comando()) return;
     stopAnimation();
     $('cp-lances').replaceChildren();
     endMatch(true);
@@ -1700,7 +2109,7 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     show('cp-insc-cancel', cmd && v === 'inscricao' && !fechando);
     show('cp-comecar', cmd && v === 'times');
     show('cp-sortear', cmd && v === 'times');
-    const rodando = v === 'jogo' && !!anim;
+    const rodando = v === 'jogo' && (!!anim || !!mapa);
     const acabou = v === 'jogo' && !!current && fimMostrado === current.id && !anim;
     show('cp-skip', cmd && rodando);
     show('cp-next', cmd && acabou);
@@ -2002,13 +2411,20 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
       view('setup');
     });
     setInterval(mandarInscritos, 800);
-    Live.simulator(() => 'eu quero jogar'); // canal "teste": todo mundo do chat de mentira se inscreve
+    // canal "teste": todo mundo do chat de mentira se inscreve; no jogo, vira torcida (e de vez em quando pede ola e sinalizador)
+    const GRITOS = ['VAAAMO', 'que jogo!', 'GOOOL', 'bora time', 'kkkkk', 'chuta!', 'juiz ladrão', 'uhhhh', 'pressão!'];
+    Live.simulator(() => {
+      if (phase !== 'jogo' || !current) return 'eu quero jogar';
+      const r = Math.random();
+      return r < 0.01 ? '!ola' : r < 0.03 ? '!sinalizador' : r < 0.12 ? 'vai ' + (Math.random() < 0.5 ? current.a : current.b).name : GRITOS[Math.floor(Math.random() * GRITOS.length)];
+    });
     view('none');
     liveBar($('livebar'), onChat, onLiveChange, { semAtraso: true }); // sem palpite, o atraso não muda nada aqui
     // o dono recarregou a página: volta direto para a sala; o convidado, se já tinha entrado
     if (souEuODono) { minha = salva; abrirComoDono(false); }
     else if (/^[A-Z0-9]{6}$/.test(salaUrl) && conviteSalvo && (Live.saved().channel || '')) abrirComoConvidado(salaUrl, convite);
     window.__cp = {
+      torcida: () => torcida, clima: () => clima, mapa: () => mapa, fas: () => fas, mostrarMapa: (m) => mostrarMapa(m || current, () => {}),
       state: () => ({ phase, teams, groups, bracket, queue, current, stats, inscritos, sala, souDono, eu, snap, fimMostrado, anim: anim ? anim.estado() : null }),
       chat: (m) => onChat(m), close: closeRegistration, skip, sim: (a, b, ko) => simulate({ a, b, ko }), serial,
       // só para teste: desenha a tela dos pênaltis com cobranças inventadas
