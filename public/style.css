@@ -1591,6 +1591,13 @@ body.cm-jogando .cm-page { max-width: none; width: 100%; padding: 0; margin: 0; 
 .aa-pl-seek.travado { cursor: default; }
 .cm-dock-opts { display: flex; flex-wrap: wrap; column-gap: 16px; row-gap: 2px; }
 .cm-dock-opts .aa-pl-auto { justify-content: flex-start; font-size: .76rem; }
+.cm-cookies-link { font-size: .76rem; }
+.cm-ouvir { width: 100%; animation: aa-call 1.2s ease-in-out infinite; }
+.cm-som.call { animation: aa-call 1.2s ease-in-out infinite; }
+.cm-tempo { display: inline-flex; gap: 4px; align-items: center; }
+.cm-tempo .seg-btn { padding: 6px 9px; font-size: .8rem; }
+.cm-vst.acabando { color: #ff8a65; background: rgb(255 138 101 / .16); }
+@media (prefers-reduced-motion: reduce) { .cm-ouvir, .cm-som.call { animation: none; } }
 .cm-sp { align-self: center; margin: 0; min-width: 0; }
 .cm-meu { justify-items: start; }
 .cm-meu-btns { display: flex; gap: 8px; }

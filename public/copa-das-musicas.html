@@ -46,6 +46,7 @@
           <button type="button" class="btn" id="cm-entrar" hidden>Entrar na sala</button>
         </div>
       </div>
+      <p class="note"><button type="button" class="link-btn" id="cm-cookies-how">Só toca a prévia de 30 s? Veja como liberar os cookies</button></p>
       <p class="note error" id="cm-erro" role="alert"></p>
 
       <details class="cm-lista-box">
@@ -54,6 +55,21 @@
         <ol class="cm-lista" id="cm-lista"></ol>
       </details>
     </section>
+
+    <!-- fora das telas: abre tanto no começo quanto no meio da Copa (aviso de prévia) -->
+    <dialog class="aa-dlg" id="cm-cookies" aria-labelledby="cm-cookies-t">
+      <form method="dialog">
+        <h2 id="cm-cookies-t">Antes de começar: libere os cookies</h2>
+        <p>Para o Spotify tocar as <strong>músicas inteiras</strong>, o player precisa ver o seu login. Muitos navegadores escondem o login de players dentro de outros sites, e aí o Spotify toca só uma prévia de uns 30 segundos.</p>
+        <div id="cm-cookies-steps"></div>
+        <p class="note">Depois de liberar, recarregue esta página. Vale para todo mundo da sala: cada um ouve no próprio navegador.</p>
+        <div class="aa-dlg-btns">
+          <button class="btn btn-live" value="ok">Já liberei, continuar</button>
+          <button class="btn btn-ghost" value="mesmo">Continuar mesmo assim</button>
+          <button class="link-btn" value="">Cancelar</button>
+        </div>
+      </form>
+    </dialog>
 
     <section id="play" hidden>
       <button type="button" class="aa-home" id="cm-home" title="Voltar ao início (a Copa fica salva)" aria-label="Voltar ao início">← Início</button>
@@ -94,10 +110,13 @@
       <!-- controles (fora do palco) -->
       <div class="cm-dock">
         <div class="aa-dock-box cm-dock-pl">
+          <button type="button" class="btn btn-live cm-ouvir" id="cm-ouvir" hidden>🔊 O dono está tocando: clique para ouvir junto</button>
           <div class="cm-player" id="cm-player"></div>
           <div class="cm-dock-opts">
             <label class="aa-pl-auto"><input type="checkbox" id="cm-traduzir"> Legenda traduzida</label>
             <label class="aa-pl-auto" id="cm-clipes-opt" hidden><input type="checkbox" id="cm-clipes"> Clipes do YouTube</label>
+            <label class="aa-pl-auto" id="cm-meusp-opt" hidden title="O dono está mandando o som dele; marque para ouvir pelo seu Spotify"><input type="checkbox" id="cm-meusp"> Ouvir pelo meu Spotify</label>
+            <button type="button" class="link-btn cm-cookies-link" id="cm-cookies-how2">Só toca a prévia?</button>
           </div>
         </div>
         <div class="aa-sp-mini cm-sp" id="cm-sp"></div>
@@ -118,6 +137,7 @@
           <div class="cm-sala-btns">
             <button type="button" class="btn btn-ghost" id="cm-ver-chave">Ver a chave</button>
             <button type="button" class="btn btn-ghost" id="cm-convidar" hidden>Copiar convite</button>
+            <button type="button" class="btn btn-ghost cm-som" id="cm-som" hidden title="Quem está na sala ouve a música pelo seu Spotify, sem precisar do próprio">📡 Mandar o som para a sala</button>
             <button type="button" class="btn btn-ghost" id="cm-pessoa-add" hidden title="Alguém jogando junto com você, sem live: você marca o voto dessa pessoa">+ Pessoa sem live</button>
           </div>
         </div>

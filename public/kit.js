@@ -547,5 +547,22 @@
     });
   }
 
-  window.Kit = { $, el, load, save, norm, shuffle, coverUrl, player, volumeControl, liveBar, Placar, placarPanel, answerVariants, matchAnswer, lev, setting, seg, countdown, rankingFinal, secretKeys, delayMs, delaySec, timerText, revealNames, HIDDEN, fresh, hideHits, hitsOption, now, isPaused, setPaused, sfx, timerSound, replay };
+  // o Spotify toca só a prévia quando o navegador esconde o login do player dentro de outro site
+  // (cookies de terceiros bloqueados): passo a passo de cada navegador. Liberou uma vez, vale para todos os jogos.
+  const COOKIES_OK = 'conteudinho:aa-cookies-ok';
+  function cookieSteps() {
+    const host = location.host;
+    if (navigator.brave) return el('ol', {}, [
+      el('li', { text: 'Clique no leão do Brave, à direita do endereço (' + host + ').' }),
+      el('li', { text: 'Nos controles avançados, em Cookies, escolha "Permitir todos os cookies" (ou desligue o Shields só neste site).' }),
+      el('li', { text: 'Confira se está logado em open.spotify.com no Brave (fora da janela privada).' })
+    ]);
+    return el('ol', {}, [
+      el('li', { text: 'Clique no ícone de cadeado/configurações à esquerda do endereço (' + host + ') e permita "cookies de terceiros" para este site.' }),
+      el('li', { text: 'Ou nas configurações do navegador, em Cookies, adicione [*.]spotify.com aos sites que podem usar cookies de terceiros.' }),
+      el('li', { text: 'Confira se está logado em open.spotify.com neste mesmo navegador (fora da aba anônima).' })
+    ]);
+  }
+
+  window.Kit = { COOKIES_OK, cookieSteps, $, el, load, save, norm, shuffle, coverUrl, player, volumeControl, liveBar, Placar, placarPanel, answerVariants, matchAnswer, lev, setting, seg, countdown, rankingFinal, secretKeys, delayMs, delaySec, timerText, revealNames, HIDDEN, fresh, hideHits, hitsOption, now, isPaused, setPaused, sfx, timerSound, replay };
 })();

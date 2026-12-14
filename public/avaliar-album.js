@@ -15,7 +15,7 @@
  */
 (function () {
   const { $, el, liveBar, setting, load, save } = Kit;
-  const OLD_HIST = 'conteudinho:albuns', SP_KEY = 'conteudinho:album-spotify', COOKIE_KEY = 'conteudinho:aa-cookies-ok';
+  const OLD_HIST = 'conteudinho:albuns', SP_KEY = 'conteudinho:album-spotify', COOKIE_KEY = Kit.COOKIES_OK;
 
   // ---------- Deezer (JSONP: a API do Deezer não aceita fetch direto do navegador) ----------
   let seq = 0;
@@ -326,7 +326,7 @@
   }
   function askCookies(starting) {
     const d = $('aa-cookies');
-    $('aa-cookies-steps').replaceChildren(cookieSteps());
+    $('aa-cookies-steps').replaceChildren(Kit.cookieSteps());
     d.querySelectorAll('.aa-dlg-btns [value="ok"], .aa-dlg-btns [value="mesmo"]').forEach((b) => { b.hidden = !starting; });
     d.querySelector('.aa-dlg-btns [value=""]').textContent = starting ? 'Cancelar' : 'Fechar';
     d.onclose = () => {
@@ -1051,20 +1051,6 @@
     goTo(near[0].i, true);
   }
   // o navegador não deixa o player do Spotify ver o login (cookies de terceiros bloqueados)
-  // passo a passo de cada navegador para o player do Spotify ver o login
-  function cookieSteps() {
-    const host = location.host;
-    if (navigator.brave) return el('ol', {}, [
-      el('li', { text: 'Clique no leão do Brave, à direita do endereço (' + host + ').' }),
-      el('li', { text: 'Nos controles avançados, em Cookies, escolha "Permitir todos os cookies" (ou desligue o Shields só neste site).' }),
-      el('li', { text: 'Confira se está logado em open.spotify.com no Brave (fora da janela privada).' })
-    ]);
-    return el('ol', {}, [
-      el('li', { text: 'Clique no ícone de cadeado/configurações à esquerda do endereço (' + host + ') e permita "cookies de terceiros" para este site.' }),
-      el('li', { text: 'Ou nas configurações do navegador, em Cookies, adicione [*.]spotify.com aos sites que podem usar cookies de terceiros.' }),
-      el('li', { text: 'Confira se está logado em open.spotify.com neste mesmo navegador (fora da aba anônima).' })
-    ]);
-  }
   function previewHelp() {
     save(COOKIE_KEY, false); // na próxima avaliação o aviso aparece de novo antes de começar
     return [el('strong', { text: '⚠ O Spotify está tocando só a prévia (o navegador escondeu o seu login). ' }), btn('Ver como liberar', 'link-btn', () => askCookies(false))];
