@@ -417,13 +417,17 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     }
     return out;
   }
+  // quantos times passam para o mata-mata: 2 por grupo; com 1 grupo só de 5 ou mais times, passam 4 (semifinal e final)
+  const semiDoGrupo = () => groups.length === 1 && groups[0].teams.length >= 5;
+  const vagasPorGrupo = () => (semiDoGrupo() ? 4 : 2);
   const sorted = (gr) => Object.values(gr.table).sort((x, y) => y.pts - x.pts || (y.gp - y.gc) - (x.gp - x.gc) || y.gp - x.gp || x.t.id - y.t.id); // empate em tudo: ordem fixa (a mesma em todas as telas da sala)
   function nextKnockoutRound() {
     if (!bracket.length) {
-      // classificados: 2 por grupo (1 grupo só: final entre os 2 primeiros)
+      // classificados: 2 por grupo (1 grupo só: final entre os 2 primeiros; 1 grupo de 5: semifinal 1º x 4º e 2º x 3º)
       const firsts = groups.map((gr) => sorted(gr)[0].t), seconds = groups.map((gr) => sorted(gr)[1] ? sorted(gr)[1].t : null);
       const pairs = [];
-      if (groups.length === 1) pairs.push([firsts[0], seconds[0]]);
+      if (semiDoGrupo()) { const s = sorted(groups[0]).map((r) => r.t); pairs.push([s[0], s[3]], [s[1], s[2]]); }
+      else if (groups.length === 1) pairs.push([firsts[0], seconds[0]]);
       else for (let i = 0; i < groups.length; i += 2) { pairs.push([firsts[i], seconds[i + 1]]); pairs.push([firsts[i + 1], seconds[i]]); }
       bracket.push(pairs.filter(([a, b]) => a && b).map(([a, b]) => ({ a, b })));
     } else {
@@ -1967,6 +1971,62 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
   };
   const traco = (ctx, a, b, w, cor) => { ctx.strokeStyle = cor; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); };
   const entre = (a, b, q) => [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q];
+  // membro com músculo: passa pelos pontos afinando ou engrossando (coxa, joelho, panturrilha, tornozelo)
+  // pontas: 1 arredonda o começo, 2 arredonda o fim (0 = faixa reta, como punho de manga ou listra de meião)
+  function forma(ctx, pts, ws, cor, pontas = 3) {
+    ctx.fillStyle = cor;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], d = Math.hypot(x1 - x0, y1 - y0) || 1e-4, nx = -(y1 - y0) / d, ny = (x1 - x0) / d, r0 = ws[i] / 2, r1 = ws[i + 1] / 2;
+      ctx.beginPath(); ctx.moveTo(x0 + nx * r0, y0 + ny * r0); ctx.lineTo(x1 + nx * r1, y1 + ny * r1); ctx.lineTo(x1 - nx * r1, y1 - ny * r1); ctx.lineTo(x0 - nx * r0, y0 - ny * r0); ctx.closePath(); ctx.fill();
+    }
+    pts.forEach(([x, y], i) => {
+      if ((i === 0 && !(pontas & 1)) || (i === pts.length - 1 && !(pontas & 2))) return;
+      ctx.beginPath(); ctx.arc(x, y, ws[i] / 2, 0, 6.283); ctx.fill();
+    });
+  }
+  // perna: coxa, joelho, panturrilha e o meião (com a faixa no alto)
+  function pernaForma(ctx, q, j, p, pele, meia, friso) {
+    forma(ctx, [q, entre(q, j, 0.55), j, entre(j, p, 0.3), entre(j, p, 0.85), p], [0.175, 0.15, 0.115, 0.135, 0.085, 0.08], pele);
+    const m0 = entre(j, p, 0.2);
+    forma(ctx, [m0, entre(j, p, 0.3), entre(j, p, 0.85), p], [0.132, 0.145, 0.094, 0.09], meia, 2);
+    forma(ctx, [entre(j, p, 0.23), entre(j, p, 0.28)], [0.137, 0.141], friso, 0);
+    forma(ctx, [entre(j, p, 0.35), entre(j, p, 0.7)], [0.04, 0.03], 'rgba(255,255,255,.12)');
+  }
+  // luva de goleiro: punho escuro com a tira do uniforme, palma, quatro dedos e o polegar
+  function luva(ctx, h, u, lado, kit) {
+    const v = [-u[1], u[0]], P = (a, b) => [h[0] + u[0] * a + v[0] * b, h[1] + u[1] * a + v[1] * b], B = '#f4f6f8';
+    forma(ctx, [P(-0.14, 0), P(-0.06, 0)], [0.1, 0.112], '#1c2026');
+    forma(ctx, [P(-0.115, 0), P(-0.085, 0)], [0.106, 0.11], kit);
+    [-0.045, -0.015, 0.015, 0.045].forEach((b, i) => forma(ctx, [P(0.02, b), P(0.105 + (i === 1 || i === 2 ? 0.015 : 0), b * 1.18)], [0.036, 0.03], B));
+    forma(ctx, [P(-0.04, lado * 0.05), P(0.025, lado * 0.088)], [0.04, 0.032], B);
+    forma(ctx, [P(-0.06, 0), P(0.035, 0)], [0.118, 0.122], B);
+    forma(ctx, [P(-0.035, 0), P(0.02, 0)], [0.06, 0.062], 'rgba(0,0,0,.08)');
+    ctx.strokeStyle = 'rgba(0,0,0,.22)'; ctx.lineWidth = 0.008;
+    [-0.03, 0, 0.03].forEach((b) => { const a = P(0.04, b), z = P(0.1, b * 1.18); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(z[0], z[1]); ctx.stroke(); });
+  }
+  // desenha numa tela de rascunho e cola com contorno escuro e a luz do estádio (clara em cima, sombra nos pés)
+  let penOff = null;
+  function comContorno(ctx, x0, y0, w, h, desenha) {
+    const M = ctx.getTransform ? ctx.getTransform() : null;
+    const W = Math.ceil(w) + 8, H = Math.ceil(h) + 8;
+    if (!M || !M.isIdentity || W < 10 || H < 10 || W > 2400 || H > 2400) { desenha(ctx); return; }
+    x0 = Math.floor(x0) - 4; y0 = Math.floor(y0) - 4;
+    if (!penOff) penOff = { a: document.createElement('canvas'), b: document.createElement('canvas') };
+    const { a, b } = penOff;
+    if (a.width < W || a.height < H) { a.width = b.width = Math.max(a.width, W); a.height = b.height = Math.max(a.height, H); }
+    const ca = a.getContext('2d'), cb = b.getContext('2d');
+    ca.setTransform(1, 0, 0, 1, 0, 0); ca.globalCompositeOperation = 'source-over'; ca.globalAlpha = 1; ca.clearRect(0, 0, W, H);
+    ca.translate(-x0, -y0); desenha(ca); ca.setTransform(1, 0, 0, 1, 0, 0);
+    ca.globalCompositeOperation = 'source-atop';
+    const lg = ca.createLinearGradient(0, 0, 0, H); lg.addColorStop(0, 'rgba(255,255,255,.1)'); lg.addColorStop(0.45, 'rgba(255,255,255,0)'); lg.addColorStop(1, 'rgba(0,0,0,.24)');
+    ca.fillStyle = lg; ca.fillRect(0, 0, W, H);
+    ca.globalCompositeOperation = 'source-over';
+    cb.setTransform(1, 0, 0, 1, 0, 0); cb.globalCompositeOperation = 'source-over'; cb.clearRect(0, 0, W, H); cb.drawImage(a, 0, 0, W, H, 0, 0, W, H);
+    cb.globalCompositeOperation = 'source-in'; cb.fillStyle = 'rgba(8,10,14,.9)'; cb.fillRect(0, 0, W, H); cb.globalCompositeOperation = 'source-over';
+    const o = Math.max(1, Math.min(2.6, w / 110)), d = o * 0.7;
+    [[o, 0], [-o, 0], [0, o], [0, -o], [d, d], [-d, d], [d, -d], [-d, -d]].forEach(([dx, dy]) => ctx.drawImage(b, 0, 0, W, H, x0 + dx, y0 + dy, W, H));
+    ctx.drawImage(a, 0, 0, W, H, x0, y0, W, H);
+  }
   let penTorcidaCache = null;
   function penCena(ctx, W, H, P, COL, kick) {
     const { m, cur } = P, t = clamp(P.t, 0, 1), T = [m.a, m.b], ka = kick.k, kb = 1 - ka;
@@ -2068,48 +2128,59 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     const so = pj(gx, 0, 0.4); ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(so.x, so.y, 0.5 * s, 0.1 * s, 0, 0, 6.283); ctx.fill();
     // de frente para a câmera: agachado com as luvas prontas; no pulo, braços esticados por cima da cabeça
     const abre = dv > 0 ? dq : 0, pronto = 1 - abre, hg = semNome(kick.gk.name);
-    const peleG = PELES[hg % PELES.length], chutG = CHUTEIRAS[(hg >> 4) % CHUTEIRAS.length], kitE = tom(kit, -0.3), tintaG = isLight(kit) ? '#15181d' : '#ffffff';
-    ctx.save(); ctx.translate(hip.x, hip.y); ctx.rotate(ang); ctx.scale(s, s); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    // pernas: coxa, joelho, meia e chuteira
-    [-1, 1].forEach((lado) => {
-      const q = [lado * 0.1, 0.05], p = [lado * (0.17 + 0.13 * pronto + abre * 0.1), 0.92 - 0.13 * pronto], j = junta(q, p, 0.45, -lado);
-      traco(ctx, q, j, 0.16, peleG); traco(ctx, j, entre(j, p, 0.2), 0.13, peleG); traco(ctx, entre(j, p, 0.18), p, 0.13, kitE);
-      ctx.fillStyle = chutG; ctx.beginPath(); ctx.ellipse(p[0] + lado * 0.03, p[1] + 0.02, 0.1, 0.05, 0, 0, 6.283); ctx.fill();
-      ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 0.012; ctx.stroke();
+    const peleG = PELES[hg % PELES.length], chutG = CHUTEIRAS[(hg >> 4) % CHUTEIRAS.length], kitE = tom(kit, -0.3), kitP = tom(kit, -0.42), tintaG = isLight(kit) ? '#15181d' : '#ffffff';
+    const RG = 1.8 * s;
+    comContorno(ctx, hip.x - RG, hip.y - RG, 2 * RG, 2 * RG, (ctx) => {
+      ctx.save(); ctx.translate(hip.x, hip.y); ctx.rotate(ang); ctx.scale(s, s); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      // pernas com coxa, joelho e panturrilha; meião com faixa e chuteira vista de frente
+      [-1, 1].forEach((lado) => {
+        const q = [lado * 0.1, 0.05], p = [lado * (0.17 + 0.13 * pronto + abre * 0.1), 0.9 - 0.13 * pronto], j = junta(q, p, 0.45, -lado);
+        pernaForma(ctx, q, j, p, peleG, kitE, '#1c2026');
+        const bx = p[0] + lado * 0.03, by = p[1] + 0.025;
+        ctx.fillStyle = chutG; ctx.beginPath(); ctx.ellipse(bx, by, 0.1, 0.056, 0, 0, 6.283); ctx.fill();
+        ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(bx, by + 0.012, 0.098, 0.044, 0, 0, Math.PI); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.ellipse(bx - lado * 0.025, by - 0.022, 0.035, 0.014, 0, 0, 6.283); ctx.fill();
+      });
+      // calção acolchoado com listra da cor da camisa
+      const calG = () => { ctx.beginPath(); ctx.moveTo(-0.24, -0.04); ctx.lineTo(0.24, -0.04); ctx.lineTo(0.275, 0.24); ctx.quadraticCurveTo(0.15, 0.27, 0.03, 0.25); ctx.lineTo(0, 0.17); ctx.lineTo(-0.03, 0.25); ctx.quadraticCurveTo(-0.15, 0.27, -0.275, 0.24); ctx.closePath(); };
+      calG(); ctx.fillStyle = '#1c2026'; ctx.fill();
+      ctx.save(); calG(); ctx.clip(); ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.fillRect(-0.24, -0.04, 0.48, 0.05); ctx.restore();
+      ctx.lineCap = 'butt'; traco(ctx, [-0.245, -0.02], [-0.268, 0.235], 0.03, kit); traco(ctx, [0.245, -0.02], [0.268, 0.235], 0.03, kit); ctx.lineCap = 'round';
+      // pescoço e camisa: ombros e laterais em outro tom, listras finas na diagonal, gola em V e o número 1
+      ctx.fillStyle = peleG; rr(ctx, -0.06, -0.78, 0.12, 0.14, 0.03); ctx.fill();
+      const tronco = () => { ctx.beginPath(); ctx.moveTo(-0.215, 0.04); ctx.lineTo(0.215, 0.04); ctx.quadraticCurveTo(0.245, -0.3, 0.29, -0.55); ctx.quadraticCurveTo(0.28, -0.66, 0.1, -0.68); ctx.quadraticCurveTo(0, -0.63, -0.1, -0.68); ctx.quadraticCurveTo(-0.28, -0.66, -0.29, -0.55); ctx.quadraticCurveTo(-0.245, -0.3, -0.215, 0.04); ctx.closePath(); };
+      const gk = ctx.createLinearGradient(-0.3, 0, 0.3, 0); gk.addColorStop(0, tom(kit, 0.12)); gk.addColorStop(0.45, kit); gk.addColorStop(1, tom(kit, -0.32));
+      tronco(); ctx.fillStyle = gk; ctx.fill();
+      ctx.save(); tronco(); ctx.clip(); ctx.lineCap = 'butt';
+      for (let k = -5; k <= 5; k++) traco(ctx, [k * 0.11 - 0.35, 0.1], [k * 0.11 + 0.35, -0.75], 0.03, 'rgba(0,0,0,.07)');
+      ctx.fillStyle = kitP; ctx.beginPath(); ctx.moveTo(-0.4, -0.75); ctx.lineTo(0.4, -0.75); ctx.lineTo(0.4, -0.47); ctx.quadraticCurveTo(0.2, -0.44, 0.12, -0.6); ctx.lineTo(-0.12, -0.6); ctx.quadraticCurveTo(-0.2, -0.44, -0.4, -0.47); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,.16)'; ctx.fillRect(0.16, -0.5, 0.2, 0.6); ctx.fillRect(-0.36, -0.5, 0.2, 0.6);
+      ctx.fillStyle = 'rgba(0,0,0,.14)'; ctx.fillRect(-0.3, -0.02, 0.6, 0.06);
+      ctx.restore(); ctx.lineCap = 'round';
+      ctx.strokeStyle = tom(kit, -0.55); ctx.lineWidth = 0.04; ctx.beginPath(); ctx.moveTo(-0.1, -0.67); ctx.lineTo(0, -0.55); ctx.lineTo(0.1, -0.67); ctx.stroke();
+      ctx.save(); ctx.scale(1 / s, 1 / s); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.font = FONT(900, 0.25 * s, 'd');
+      ctx.strokeStyle = isLight(kit) ? 'rgba(255,255,255,.55)' : 'rgba(0,0,0,.4)'; ctx.lineWidth = 0.025 * s; ctx.strokeText('1', 0.1 * s, -0.33 * s);
+      ctx.fillStyle = tintaG; ctx.fillText('1', 0.1 * s, -0.33 * s); ctx.restore();
+      // braços de manga comprida
+      const luvas = [];
+      [-1, 1].forEach((lado) => {
+        const sh = [lado * 0.25, -0.56], h = [lado * (0.5 - 0.32 * abre), -0.1 - 1.2 * abre], cot = junta(sh, h, 0.36, h[1] < sh[1] ? lado : -lado);
+        const pulso = entre(cot, h, 0.72);
+        forma(ctx, [sh, entre(sh, cot, 0.45), cot, pulso], [0.155, 0.135, 0.115, 0.1], kit);
+        forma(ctx, [entre(sh, cot, 0.1), entre(sh, cot, 0.6)], [0.05, 0.04], 'rgba(255,255,255,.12)');
+        // os dedos apontam para cima na espera e para a bola no pulo
+        const dx = h[0] - cot[0], dy = h[1] - cot[1], dd = Math.hypot(dx, dy) || 1;
+        const ux = lado * 0.35 * pronto + (dx / dd) * abre, uy = -1 * pronto + (dy / dd) * abre, uu = Math.hypot(ux, uy) || 1;
+        luvas.push([h, [ux / uu, uy / uu], lado]);
+      });
+      // a cabeça é a foto de quem defende
+      ctx.save(); ctx.scale(1 / s, 1 / s);
+      const rc = 0.17 * s; avatarAt(ctx, kick.gk, kit, 0, -0.86 * s, rc);
+      ctx.strokeStyle = kit; ctx.lineWidth = Math.max(2, rc * 0.18); ctx.beginPath(); ctx.arc(0, -0.86 * s, rc, 0, 6.283); ctx.stroke();
+      ctx.restore();
+      luvas.forEach(([h, u, lado]) => luva(ctx, h, u, -lado, kit));
+      ctx.restore();
     });
-    // calção escuro com listra da cor da camisa
-    ctx.fillStyle = '#1c2026'; ctx.beginPath(); ctx.moveTo(-0.24, -0.04); ctx.lineTo(0.24, -0.04); ctx.lineTo(0.27, 0.24); ctx.lineTo(0.03, 0.25); ctx.lineTo(0, 0.17); ctx.lineTo(-0.03, 0.25); ctx.lineTo(-0.27, 0.24); ctx.closePath(); ctx.fill();
-    ctx.lineCap = 'butt'; traco(ctx, [-0.245, -0.02], [-0.265, 0.23], 0.03, kit); traco(ctx, [0.245, -0.02], [0.265, 0.23], 0.03, kit); ctx.lineCap = 'round';
-    // pescoço e camisa (ombros, sombra dos lados, listras finas na diagonal e a gola em V)
-    ctx.fillStyle = peleG; rr(ctx, -0.06, -0.78, 0.12, 0.14, 0.03); ctx.fill();
-    const tronco = () => { ctx.beginPath(); ctx.moveTo(-0.215, 0.04); ctx.lineTo(0.215, 0.04); ctx.quadraticCurveTo(0.245, -0.3, 0.29, -0.55); ctx.quadraticCurveTo(0.28, -0.66, 0.1, -0.68); ctx.quadraticCurveTo(0, -0.63, -0.1, -0.68); ctx.quadraticCurveTo(-0.28, -0.66, -0.29, -0.55); ctx.quadraticCurveTo(-0.245, -0.3, -0.215, 0.04); ctx.closePath(); };
-    const gk = ctx.createLinearGradient(-0.3, 0, 0.3, 0); gk.addColorStop(0, tom(kit, 0.12)); gk.addColorStop(0.45, kit); gk.addColorStop(1, tom(kit, -0.32));
-    tronco(); ctx.fillStyle = gk; ctx.fill();
-    ctx.save(); tronco(); ctx.clip(); ctx.lineCap = 'butt';
-    for (let k = -5; k <= 5; k++) traco(ctx, [k * 0.11 - 0.35, 0.1], [k * 0.11 + 0.35, -0.75], 0.03, 'rgba(0,0,0,.07)');
-    ctx.restore(); ctx.lineCap = 'round';
-    ctx.strokeStyle = tom(kit, -0.5); ctx.lineWidth = 0.035; ctx.beginPath(); ctx.moveTo(-0.09, -0.665); ctx.lineTo(0, -0.56); ctx.lineTo(0.09, -0.665); ctx.stroke();
-    ctx.save(); ctx.scale(1 / s, 1 / s); ctx.fillStyle = tintaG; ctx.globalAlpha = 0.92; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = FONT(900, 0.24 * s, 'd'); ctx.fillText('1', 0.11 * s, -0.36 * s); ctx.restore();
-    // braços de manga comprida e as luvas (com o punho escuro)
-    const luvas = [];
-    [-1, 1].forEach((lado) => {
-      const sh = [lado * 0.25, -0.56], h = [lado * (0.5 - 0.32 * abre), -0.1 - 1.2 * abre], el = junta(sh, h, 0.36, h[1] < sh[1] ? lado : -lado);
-      traco(ctx, sh, el, 0.135, kit); traco(ctx, el, h, 0.115, tom(kit, -0.1));
-      luvas.push([h, el]);
-    });
-    // a cabeça é a foto de quem defende
-    ctx.save(); ctx.scale(1 / s, 1 / s);
-    const rc = 0.17 * s; avatarAt(ctx, kick.gk, kit, 0, -0.86 * s, rc);
-    ctx.strokeStyle = kit; ctx.lineWidth = Math.max(2, rc * 0.18); ctx.beginPath(); ctx.arc(0, -0.86 * s, rc, 0, 6.283); ctx.stroke();
-    ctx.restore();
-    luvas.forEach(([h, el]) => {
-      const d = Math.hypot(el[0] - h[0], el[1] - h[1]) || 1, ux = (el[0] - h[0]) / d, uy = (el[1] - h[1]) / d;
-      ctx.fillStyle = '#1c2026'; ctx.beginPath(); ctx.arc(h[0] + ux * 0.075, h[1] + uy * 0.075, 0.065, 0, 6.283); ctx.fill();
-      ctx.fillStyle = '#f4f6f8'; ctx.beginPath(); ctx.arc(h[0], h[1], 0.105, 0, 6.283); ctx.fill();
-      ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 0.014; ctx.stroke();
-      ctx.fillStyle = kit; ctx.beginPath(); ctx.arc(h[0] - ux * 0.02, h[1] - uy * 0.02, 0.045, 0, 6.283); ctx.fill();
-    });
-    ctx.restore();
     if (B.Z >= 0.3) bola();
 
     // o batedor, de costas: corre, chuta e depois comemora (ou põe a mão na cabeça)
@@ -2120,81 +2191,119 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
     const passo = corre < 1 ? Math.sin(corre * Math.PI * 5) : 0, pulo = gol && depois > 0.05 ? Math.abs(Math.sin(depois * 14)) * 0.28 : passo ? Math.abs(passo) * 0.05 : 0;
     const chute = clamp((t - (PEN_CHUTE - 0.06)) / 0.12, 0, 1), recolhe = clamp((t - PEN_CHUTE - 0.06) / 0.14, 0, 1);
     const hk = semNome(kick.who.name), pele = PELES[hk % PELES.length], cabelo = CABELOS[(hk >> 3) % CABELOS.length], estilo = (hk >> 6) % 4;
-    const chuteira = CHUTEIRAS[(hk >> 9) % CHUTEIRAS.length], meia = tom(cor, -0.12);
+    const chuteira = CHUTEIRAS[(hk >> 9) % CHUTEIRAS.length], meia = tom(cor, -0.12), friso = isLight(cor) ? tom(cor, -0.55) : '#f2f2f2';
+    const risca = isLight(chuteira) ? '#15171b' : '#f4f4f4';
     // perna do chute (a direita): puxa para trás (a sola aparece), vai para a frente, para dentro da tela, e volta
     let levR = corre < 1 && !chute ? Math.max(0, passo) * 0.3 : 0, frente = 0;
     if (chute > 0) { const pm = chute < 0.4 ? -(chute / 0.4) * 0.9 : -0.9 + 1.9 * easeOut((chute - 0.4) / 0.6); if (pm < 0) levR = -pm * 0.55; else frente = Math.min(1, pm) * (1 - recolhe); }
     const levL = corre < 1 ? Math.max(0, -passo) * 0.3 : 0;
-    ctx.save(); ctx.translate(pe.x, pe.y - pulo * k2);
-    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(0, pulo * k2, 0.45 * k2, 0.09 * k2, 0, 0, 6.283); ctx.fill();
-    ctx.scale(k2, k2); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    const pernaDe = (lado, lev, fr) => {
-      const q = [lado * 0.1, -0.93], j = [lado * 0.11, -0.47 - fr * 0.16 + lev * 0.06];
-      const p = fr > 0 ? [lado * 0.07, j[1] + 0.44 - fr * 0.6] : [lado * 0.13, -lev];
-      traco(ctx, q, j, 0.16, pele); traco(ctx, j, entre(j, p, 0.24), 0.13, pele); traco(ctx, entre(j, p, 0.2), p, 0.125, meia);
-      ctx.lineCap = 'butt'; traco(ctx, entre(j, p, 0.2), entre(j, p, 0.3), 0.128, 'rgba(255,255,255,.55)'); ctx.lineCap = 'round';
-      if (lev > 0.1 && !fr) {
-        // pé para trás: a sola com as travas virada para a câmera
-        ctx.fillStyle = '#121418'; ctx.beginPath(); ctx.ellipse(p[0], p[1] + 0.03, 0.062, 0.045 + Math.min(1, lev * 2.5) * 0.06, 0, 0, 6.283); ctx.fill();
-        ctx.fillStyle = '#9aa0a8'; [[-0.025, -0.03], [0.025, -0.03], [-0.025, 0.04], [0.025, 0.04]].forEach(([a, b]) => { ctx.beginPath(); ctx.arc(p[0] + a, p[1] + 0.03 + b * Math.min(1, lev * 2.5), 0.011, 0, 6.283); ctx.fill(); });
+    const fim = t > PEN_CALL + 0.05, baseY = pe.y - pulo * k2;
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(pe.x, pe.y, 0.45 * k2, 0.09 * k2, 0, 0, 6.283); ctx.fill();
+    comContorno(ctx, pe.x - 0.85 * k2, baseY - 2.45 * k2, 1.7 * k2, 2.65 * k2, (ctx) => {
+      ctx.save(); ctx.translate(pe.x, baseY); ctx.scale(k2, k2); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      const pernaDe = (lado, lev, fr) => {
+        const q = [lado * 0.1, -0.93], j = [lado * 0.11, -0.47 - fr * 0.16 + lev * 0.06];
+        const p = fr > 0 ? [lado * 0.07, j[1] + 0.44 - fr * 0.6] : [lado * 0.13, -lev];
+        pernaForma(ctx, q, j, p, pele, meia, friso);
+        if (lev > 0.1 && !fr) {
+          // pé para trás: a sola com as travas virada para a câmera
+          const alt = 0.05 + Math.min(1, lev * 2.5) * 0.065, cy = p[1] + 0.03;
+          ctx.fillStyle = chuteira; ctx.beginPath(); ctx.ellipse(p[0], cy, 0.07, alt + 0.01, 0, 0, 6.283); ctx.fill();
+          ctx.fillStyle = '#121418'; ctx.beginPath(); ctx.ellipse(p[0], cy, 0.058, alt, 0, 0, 6.283); ctx.fill();
+          ctx.fillStyle = '#b8bec6';
+          [[-0.025, -0.7], [0.025, -0.7], [-0.03, -0.2], [0.03, -0.2], [-0.022, 0.6], [0.022, 0.6]].forEach(([a, b]) => { ctx.beginPath(); ctx.arc(p[0] + a, cy + b * alt, 0.011, 0, 6.283); ctx.fill(); });
+        } else {
+          // chuteira vista de trás: calcanhar, a risca do lado e a sola
+          ctx.fillStyle = chuteira; rr(ctx, p[0] - 0.07, p[1] - 0.055, 0.14, 0.09, 0.04); ctx.fill();
+          ctx.fillStyle = risca; ctx.fillRect(p[0] - 0.07, p[1] - 0.025, 0.14, 0.018);
+          ctx.fillStyle = 'rgba(0,0,0,.45)'; rr(ctx, p[0] - 0.07, p[1] + 0.014, 0.14, 0.022, 0.011); ctx.fill();
+          ctx.fillStyle = tom(chuteira, -0.3); rr(ctx, p[0] - 0.02, p[1] - 0.07, 0.04, 0.04, 0.012); ctx.fill();
+        }
+      };
+      if (frente > 0) pernaDe(1, 0, frente);
+      pernaDe(-1, levL, 0);
+      if (!(frente > 0)) pernaDe(1, levR, 0);
+      // calção: dobras, a sombra entre as pernas e a listra da cor do time
+      const calB = () => { ctx.beginPath(); ctx.moveTo(-0.235, -1.02); ctx.lineTo(0.235, -1.02); ctx.lineTo(0.278, -0.73); ctx.quadraticCurveTo(0.14, -0.69, 0.025, -0.75); ctx.lineTo(0, -0.81); ctx.lineTo(-0.025, -0.75); ctx.quadraticCurveTo(-0.14, -0.69, -0.278, -0.73); ctx.closePath(); };
+      const gc = ctx.createLinearGradient(-0.28, 0, 0.28, 0); gc.addColorStop(0, tom(calcao, -0.12)); gc.addColorStop(0.45, calcao); gc.addColorStop(1, tom(calcao, -0.22));
+      calB(); ctx.fillStyle = gc; ctx.fill();
+      ctx.save(); calB(); ctx.clip();
+      traco(ctx, [0, -0.98], [0, -0.8], 0.03, 'rgba(0,0,0,.12)');
+      traco(ctx, [-0.14, -0.9], [-0.1, -0.76], 0.015, 'rgba(0,0,0,.08)'); traco(ctx, [0.16, -0.92], [0.12, -0.76], 0.015, 'rgba(0,0,0,.08)');
+      ctx.restore();
+      ctx.lineCap = 'butt'; traco(ctx, [-0.242, -1.0], [-0.27, -0.74], 0.032, cor); traco(ctx, [0.242, -1.0], [0.27, -0.74], 0.032, cor); ctx.lineCap = 'round';
+      // pescoço e camisa: ombros largos, omoplatas, costuras, barra e a gola
+      ctx.fillStyle = pele; rr(ctx, -0.056, -1.69, 0.112, 0.17, 0.03); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,.16)'; rr(ctx, -0.056, -1.66, 0.112, 0.05, 0.02); ctx.fill();
+      const costas = () => { ctx.beginPath(); ctx.moveTo(-0.205, -0.95); ctx.quadraticCurveTo(0, -0.92, 0.205, -0.95); ctx.quadraticCurveTo(0.235, -1.2, 0.3, -1.41); ctx.quadraticCurveTo(0.29, -1.54, 0.1, -1.565); ctx.quadraticCurveTo(0, -1.545, -0.1, -1.565); ctx.quadraticCurveTo(-0.29, -1.54, -0.3, -1.41); ctx.quadraticCurveTo(-0.235, -1.2, -0.205, -0.95); ctx.closePath(); };
+      const g = ctx.createLinearGradient(-0.3, 0, 0.3, 0); g.addColorStop(0, tom(cor, -0.25)); g.addColorStop(0.45, cor); g.addColorStop(1, tom(cor, -0.35));
+      costas(); ctx.fillStyle = g; ctx.fill();
+      ctx.save(); costas(); ctx.clip();
+      ctx.fillStyle = 'rgba(0,0,0,.08)'; [-1, 1].forEach((lado) => { ctx.beginPath(); ctx.ellipse(lado * 0.13, -1.3, 0.085, 0.13, lado * 0.25, 0, 6.283); ctx.fill(); });
+      ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.beginPath(); ctx.ellipse(-0.06, -1.47, 0.18, 0.06, 0, 0, 6.283); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,.14)'; ctx.fillRect(-0.32, -1.0, 0.64, 0.06);
+      traco(ctx, [0, -1.52], [0, -0.99], 0.012, 'rgba(0,0,0,.1)');
+      [-1, 1].forEach((lado) => traco(ctx, [lado * 0.1, -1.555], [lado * 0.29, -1.46], 0.012, 'rgba(0,0,0,.18)'));
+      ctx.restore();
+      ctx.strokeStyle = friso; ctx.lineWidth = 0.036; ctx.beginPath(); ctx.moveTo(-0.1, -1.552); ctx.quadraticCurveTo(0, -1.515, 0.1, -1.552); ctx.stroke();
+      // nome e número nas costas (com contorno para ler em qualquer cor)
+      ctx.save(); ctx.scale(1 / k2, 1 / k2);
+      const tinta = isLight(cor) ? '#15181d' : '#ffffff', nome = kick.who.name.toUpperCase();
+      ctx.fillStyle = tinta; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+      // o nome cabe entre as mangas: diminui a letra até caber
+      const nm = nome.length > 14 ? nome.slice(0, 13) + '…' : nome;
+      let fn = 0.08 * k2; ctx.font = FONT(800, fn, 'd');
+      const larg = ctx.measureText(nm).width; if (larg > 0.36 * k2) { fn *= (0.36 * k2) / larg; ctx.font = FONT(800, fn, 'd'); }
+      ctx.fillText(nm, 0, -1.42 * k2);
+      const idx = Math.max(0, T[ka].players.indexOf(kick.who));
+      ctx.font = FONT(900, 0.27 * k2, 'd'); ctx.strokeStyle = isLight(cor) ? 'rgba(255,255,255,.5)' : 'rgba(0,0,0,.35)'; ctx.lineWidth = 0.022 * k2;
+      ctx.strokeText(String(NUMEROS[idx] || 7), 0, -1.2 * k2); ctx.fillText(String(NUMEROS[idx] || 7), 0, -1.2 * k2);
+      ctx.restore();
+      // braços (manga curta com punho e cotovelo): balançam na corrida; no gol, para cima; no erro, mãos na cabeça
+      const maos = [];
+      [-1, 1].forEach((lado) => {
+        let hx = lado * 0.36, hy = -1.05 + lado * passo * 0.12;
+        if (chute > 0 && !fim) { hx = lado * 0.55; hy = -1.35; }
+        if (fim && gol) { hx = lado * 0.42; hy = -2.05; }
+        if (fim && !kick.goal) { hx = lado * 0.16; hy = -1.84; }
+        const sh = [lado * 0.25, -1.44], h = [hx, hy], cot = junta(sh, h, 0.31, hy < sh[1] ? lado : -lado);
+        forma(ctx, [sh, entre(sh, cot, 0.5), cot], [0.12, 0.105, 0.085], pele);
+        forma(ctx, [cot, entre(cot, h, 0.4), h], [0.088, 0.09, 0.064], pele);
+        forma(ctx, [[sh[0], sh[1] - 0.02], entre(sh, cot, 0.55)], [0.17, 0.135], tom(cor, -0.06), 1);
+        forma(ctx, [entre(sh, cot, 0.49), entre(sh, cot, 0.55)], [0.139, 0.135], friso, 0);
+        maos.push([h, cot, lado]);
+      });
+      // cabeça de costas: orelhas, nuca e o cabelo (curto, raspado, black power ou rabo de cavalo)
+      [-1, 1].forEach((lado) => { ctx.fillStyle = pele; ctx.beginPath(); ctx.ellipse(lado * 0.118, -1.745, 0.028, 0.036, 0, 0, 6.283); ctx.fill(); ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(lado * 0.122, -1.745, 0.012, 0.02, 0, 0, 6.283); ctx.fill(); });
+      ctx.fillStyle = pele; ctx.beginPath(); ctx.arc(0, -1.76, 0.12, 0, 6.283); ctx.fill();
+      const fio = tom(cabelo, 0.22), rh = seeded(hk);
+      ctx.fillStyle = cabelo;
+      if (estilo === 2) {
+        ctx.beginPath(); ctx.arc(0, -1.79, 0.155, 0, 6.283); ctx.fill();
+        for (let k = 0; k < 14; k++) { const a = (k / 14) * 6.283; ctx.beginPath(); ctx.arc(Math.cos(a) * 0.152, -1.79 + Math.sin(a) * 0.152, 0.034, 0, 6.283); ctx.fill(); }
+        ctx.fillStyle = fio; for (let k = 0; k < 26; k++) { const a = rh() * 6.283, r = Math.sqrt(rh()) * 0.15; ctx.beginPath(); ctx.arc(Math.cos(a) * r, -1.79 + Math.sin(a) * r, 0.01, 0, 6.283); ctx.fill(); }
       } else {
-        ctx.fillStyle = chuteira; rr(ctx, p[0] - 0.068, p[1] - 0.05, 0.136, 0.085, 0.035); ctx.fill();
-        ctx.fillStyle = 'rgba(0,0,0,.28)'; rr(ctx, p[0] - 0.068, p[1] + 0.01, 0.136, 0.025, 0.012); ctx.fill();
+        const cab = () => { ctx.beginPath(); ctx.arc(0, -1.765, 0.127, Math.PI * 0.78, Math.PI * 2.22); ctx.quadraticCurveTo(0, -1.71, -0.098, -1.685); ctx.closePath(); };
+        ctx.globalAlpha = estilo === 1 ? 0.62 : 1; cab(); ctx.fill(); ctx.globalAlpha = 1;
+        ctx.save(); cab(); ctx.clip();
+        if (estilo === 1) { ctx.fillStyle = 'rgba(0,0,0,.25)'; for (let k = 0; k < 40; k++) { ctx.beginPath(); ctx.arc((rh() - 0.5) * 0.25, -1.765 + (rh() - 0.5) * 0.25, 0.006, 0, 6.283); ctx.fill(); } }
+        else { ctx.strokeStyle = fio; ctx.lineWidth = 0.011; for (let k = 0; k < 9; k++) { const x = -0.1 + k * 0.025; ctx.beginPath(); ctx.moveTo(x * 0.3, -1.88); ctx.quadraticCurveTo(x * 1.1, -1.8, x * 1.05, -1.69); ctx.stroke(); } }
+        ctx.restore();
+        if (estilo === 3) {
+          forma(ctx, [[0, -1.72], [0.012, -1.62], [0.02, -1.52]], [0.065, 0.075, 0.035], cabelo);
+          ctx.strokeStyle = fio; ctx.lineWidth = 0.009; traco(ctx, [0.005, -1.69], [0.018, -1.55], 0.009, fio);
+          ctx.fillStyle = tom(cor, -0.1); ctx.beginPath(); ctx.ellipse(0, -1.705, 0.03, 0.018, 0, 0, 6.283); ctx.fill();
+        }
       }
-    };
-    if (frente > 0) pernaDe(1, 0, frente);
-    pernaDe(-1, levL, 0);
-    if (!(frente > 0)) pernaDe(1, levR, 0);
-    // calção com a listra da cor do time
-    ctx.fillStyle = calcao; ctx.beginPath(); ctx.moveTo(-0.235, -1.02); ctx.lineTo(0.235, -1.02); ctx.lineTo(0.275, -0.73); ctx.quadraticCurveTo(0.14, -0.7, 0.025, -0.75); ctx.lineTo(0, -0.81); ctx.lineTo(-0.025, -0.75); ctx.quadraticCurveTo(-0.14, -0.7, -0.275, -0.73); ctx.closePath(); ctx.fill();
-    ctx.lineCap = 'butt'; traco(ctx, [-0.242, -1.0], [-0.268, -0.74], 0.03, cor); traco(ctx, [0.242, -1.0], [0.268, -0.74], 0.03, cor); ctx.lineCap = 'round';
-    // pescoço e camisa: ombros, sombra dos lados, costura das costas e a gola
-    ctx.fillStyle = pele; rr(ctx, -0.055, -1.69, 0.11, 0.16, 0.03); ctx.fill();
-    const g = ctx.createLinearGradient(-0.3, 0, 0.3, 0); g.addColorStop(0, tom(cor, -0.25)); g.addColorStop(0.45, cor); g.addColorStop(1, tom(cor, -0.35));
-    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-0.215, -0.96); ctx.quadraticCurveTo(0, -0.93, 0.215, -0.96); ctx.quadraticCurveTo(0.245, -1.2, 0.29, -1.42); ctx.quadraticCurveTo(0.28, -1.53, 0.1, -1.56); ctx.quadraticCurveTo(0, -1.54, -0.1, -1.56); ctx.quadraticCurveTo(-0.28, -1.53, -0.29, -1.42); ctx.quadraticCurveTo(-0.245, -1.2, -0.215, -0.96); ctx.closePath(); ctx.fill();
-    traco(ctx, [0, -1.5], [0, -0.99], 0.012, 'rgba(0,0,0,.1)');
-    ctx.strokeStyle = tom(cor, -0.45); ctx.lineWidth = 0.032; ctx.beginPath(); ctx.moveTo(-0.1, -1.552); ctx.quadraticCurveTo(0, -1.515, 0.1, -1.552); ctx.stroke();
-    // nome e número nas costas (com contorno para ler em qualquer cor)
-    ctx.save(); ctx.scale(1 / k2, 1 / k2);
-    const tinta = isLight(cor) ? '#15181d' : '#ffffff', nome = kick.who.name.toUpperCase();
-    ctx.fillStyle = tinta; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-    // o nome cabe entre as mangas: diminui a letra até caber
-    const nm = nome.length > 14 ? nome.slice(0, 13) + '…' : nome;
-    let fn = 0.08 * k2; ctx.font = FONT(800, fn, 'd');
-    const larg = ctx.measureText(nm).width; if (larg > 0.36 * k2) { fn *= (0.36 * k2) / larg; ctx.font = FONT(800, fn, 'd'); }
-    ctx.fillText(nm, 0, -1.42 * k2);
-    const idx = Math.max(0, T[ka].players.indexOf(kick.who));
-    ctx.font = FONT(900, 0.27 * k2, 'd'); ctx.strokeStyle = isLight(cor) ? 'rgba(255,255,255,.5)' : 'rgba(0,0,0,.35)'; ctx.lineWidth = 0.022 * k2;
-    ctx.strokeText(String(NUMEROS[idx] || 7), 0, -1.2 * k2); ctx.fillText(String(NUMEROS[idx] || 7), 0, -1.2 * k2);
-    ctx.restore();
-    // braços (manga curta e cotovelo): balançam na corrida; no gol, para cima; no erro, mãos na cabeça
-    const fim = t > PEN_CALL + 0.05, maos = [];
-    [-1, 1].forEach((lado) => {
-      let hx = lado * 0.36, hy = -1.05 + lado * passo * 0.12;
-      if (chute > 0 && !fim) { hx = lado * 0.55; hy = -1.35; }
-      if (fim && gol) { hx = lado * 0.42; hy = -2.05; }
-      if (fim && !kick.goal) { hx = lado * 0.16; hy = -1.84; }
-      const sh = [lado * 0.25, -1.44], h = [hx, hy], el = junta(sh, h, 0.31, hy < sh[1] ? lado : -lado);
-      traco(ctx, sh, el, 0.095, pele); traco(ctx, el, h, 0.085, pele); traco(ctx, sh, entre(sh, el, 0.5), 0.135, tom(cor, -0.08));
-      maos.push(h);
+      ctx.strokeStyle = 'rgba(255,255,255,.14)'; ctx.lineWidth = 0.02; ctx.beginPath(); ctx.arc(0, -1.78, estilo === 2 ? 0.12 : 0.09, Math.PI * 1.2, Math.PI * 1.6); ctx.stroke();
+      // mãos com o polegar
+      maos.forEach(([h, cot, lado]) => {
+        const dx = h[0] - cot[0], dy = h[1] - cot[1], dd = Math.hypot(dx, dy) || 1;
+        ctx.fillStyle = pele; ctx.beginPath(); ctx.ellipse(h[0] + (dx / dd) * 0.02, h[1] + (dy / dd) * 0.02, 0.05, 0.042, Math.atan2(dy, dx), 0, 6.283); ctx.fill();
+        ctx.beginPath(); ctx.arc(h[0] - lado * 0.035, h[1] - 0.01, 0.02, 0, 6.283); ctx.fill();
+      });
+      ctx.restore();
     });
-    // cabeça de costas: orelhas, nuca e o cabelo (curto, raspado, black power ou rabo de cavalo)
-    ctx.fillStyle = pele;
-    [-1, 1].forEach((lado) => { ctx.beginPath(); ctx.arc(lado * 0.118, -1.745, 0.03, 0, 6.283); ctx.fill(); });
-    ctx.beginPath(); ctx.arc(0, -1.76, 0.12, 0, 6.283); ctx.fill();
-    ctx.fillStyle = cabelo;
-    if (estilo === 2) {
-      ctx.beginPath(); ctx.arc(0, -1.79, 0.155, 0, 6.283); ctx.fill();
-      for (let k = 0; k < 12; k++) { const a = (k / 12) * 6.283; ctx.beginPath(); ctx.arc(Math.cos(a) * 0.15, -1.79 + Math.sin(a) * 0.15, 0.035, 0, 6.283); ctx.fill(); }
-    } else {
-      ctx.globalAlpha = estilo === 1 ? 0.6 : 1;
-      ctx.beginPath(); ctx.arc(0, -1.765, 0.127, Math.PI * 0.78, Math.PI * 2.22); ctx.quadraticCurveTo(0, -1.71, -0.098, -1.685); ctx.closePath(); ctx.fill();
-      ctx.globalAlpha = 1;
-      if (estilo === 3) { traco(ctx, [0, -1.72], [0.015, -1.53], 0.07, cabelo); ctx.fillStyle = tom(cor, -0.1); ctx.beginPath(); ctx.arc(0, -1.705, 0.026, 0, 6.283); ctx.fill(); }
-    }
-    ctx.strokeStyle = 'rgba(255,255,255,.13)'; ctx.lineWidth = 0.02; ctx.beginPath(); ctx.arc(0, -1.78, estilo === 2 ? 0.12 : 0.09, Math.PI * 1.2, Math.PI * 1.6); ctx.stroke();
-    ctx.fillStyle = pele; maos.forEach((h) => { ctx.beginPath(); ctx.arc(h[0], h[1], 0.048, 0, 6.283); ctx.fill(); });
-    ctx.restore();
     // um pouco de escuro nas bordas (foco no gol)
     const vin = ctx.createRadialGradient(W / 2, H * 0.45, H * 0.3, W / 2, H * 0.45, W * 0.7); vin.addColorStop(0, 'rgba(0,0,0,0)'); vin.addColorStop(1, 'rgba(0,0,0,.42)');
     ctx.fillStyle = vin; ctx.fillRect(0, 0, W, H);
@@ -2376,7 +2485,7 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
   function groupTable(gr, destaque) {
     return el('table', { class: 'cp-table' }, [
       el('thead', {}, [el('tr', {}, ['Time', 'P', 'J', 'V', 'E', 'D', 'SG'].map((h) => el('th', { text: h })))]),
-      el('tbody', {}, sorted(gr).map((r, i) => el('tr', { class: (i < 2 ? 'cl' : '') + (destaque && destaque.includes(r.t.id) ? ' agora' : '') }, [
+      el('tbody', {}, sorted(gr).map((r, i) => el('tr', { class: (i < vagasPorGrupo() ? 'cl' : '') + (destaque && destaque.includes(r.t.id) ? ' agora' : '') }, [
         el('td', {}, [teamTag(r.t)]), el('td', { text: String(r.pts) }), el('td', { text: String(r.j) }), el('td', { text: String(r.v) }), el('td', { text: String(r.e) }), el('td', { text: String(r.d) }), el('td', { text: String(r.gp - r.gc) })
       ])))
     ]);
@@ -2470,8 +2579,8 @@ const attr = () => Math.max(55, Math.min(95, Math.round(GERAL + (Math.random() +
 
   // ---------- topo do palco, chats e controles ----------
   function etapas() {
-    const g = groups.length;
-    const ko = g >= 8 ? ['Oitavas', 'Quartas', 'Semi', 'Final'] : g >= 4 ? ['Quartas', 'Semi', 'Final'] : g >= 2 ? ['Semi', 'Final'] : ['Final'];
+    const v = semiDoGrupo() ? 4 : groups.length * 2; // times no mata-mata
+    const ko = v >= 16 ? ['Oitavas', 'Quartas', 'Semi', 'Final'] : v >= 8 ? ['Quartas', 'Semi', 'Final'] : v >= 4 ? ['Semi', 'Final'] : ['Final'];
     return ['Inscrição', 'Times', 'Grupos'].concat(ko);
   }
   function renderTopo() {
