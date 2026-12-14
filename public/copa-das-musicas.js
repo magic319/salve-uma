@@ -79,7 +79,7 @@
     recriando = true;
     try {
       await api('/sala', { json: { sala: copa.sala, dono: copa.dono, convite: copa.convite } });
-      enviarChave(); enviarEstado(); entrar();
+      enviarChave(); enviarEstado(); entrar(); garantirPessoas();
     } catch { setTimeout(() => { recriando = false; recriar(); }, 3000); return; }
     recriando = false;
   }
@@ -117,6 +117,10 @@
       if (!souDono) pub = j.pub || pub;
       // a sala reiniciou do zero (deploy): entra de novo
       if (eu && !(j.placar.streamers || []).some((s) => s.sid === eu.sid)) entrarDeNovo();
+      if (souDono && (copa.pessoas || []).length && Date.now() - garantiuEm > 5000) {
+        const ali = new Set((j.placar.streamers || []).filter((s) => s.pessoa).map((s) => s.canal.toLowerCase()));
+        if (copa.pessoas.some((n) => !ali.has(n.toLowerCase()))) garantirPessoas();
+      }
       aoMudarSala();
     };
     es.onerror = () => {
@@ -187,6 +191,77 @@
     mandando = false;
   }
 
+  // ---------- quem vota sem live (na casa do dono) ----------
+  // O dono põe o nome; a pessoa entra na sala e vale 1 voto, igual a um streamer. O dono marca o voto dela
+  // nos controles (fora do palco). Os nomes ficam na Copa do dono e voltam sozinhos depois de um deploy.
+  const pessoas = new Map(); // nome em minúsculas -> { sid, jogo, meu }
+  let garantindo = false, garantiuEm = 0;
+  async function garantirPessoas() {
+    if (!souDono || !sala || garantindo || !(copa.pessoas || []).length) return;
+    garantindo = true; garantiuEm = Date.now();
+    for (const nome of copa.pessoas.slice()) {
+      try {
+        const j = await api('/' + sala + '/pessoa', { headers: { 'X-Dono': copa.dono }, json: { nome } });
+        const p = pessoas.get(nome.toLowerCase()) || { jogo: -1, meu: 0 };
+        p.sid = j.sid;
+        pessoas.set(nome.toLowerCase(), p);
+        // pega o voto guardado (a página recarregou)
+        const v = await api('/' + sala + '/voto-pessoa', { headers: { 'X-Dono': copa.dono }, json: { sid: j.sid, jogo: copa.jogo } });
+        if (p.jogo !== copa.jogo || p.meu !== v.meu) { p.jogo = copa.jogo; p.meu = v.meu || 0; }
+      } catch (e) { if (e.code === 'sala-cheia') note('A sala está cheia: não coube ' + nome + '.', true); }
+    }
+    garantindo = false;
+    renderPessoas();
+  }
+  function adicionarPessoa() {
+    if (!souDono) return;
+    const nome = String(prompt('Nome de quem vai votar sem live (está jogando junto com você):') || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+    if (!nome) return;
+    if (!/^[\p{L}\p{N} _.'-]+$/u.test(nome)) { note('Use só letras, números e espaço no nome.', true); return; }
+    copa.pessoas = copa.pessoas || [];
+    if (copa.pessoas.some((n) => n.toLowerCase() === nome.toLowerCase())) { note(nome + ' já está na sala.'); return; }
+    copa.pessoas.push(nome);
+    salvarCopa();
+    garantirPessoas();
+    renderPessoas();
+  }
+  function removerPessoa(nome) {
+    if (!confirm('Tirar ' + nome + ' da sala?')) return;
+    copa.pessoas = (copa.pessoas || []).filter((n) => n.toLowerCase() !== nome.toLowerCase());
+    salvarCopa();
+    const p = pessoas.get(nome.toLowerCase());
+    pessoas.delete(nome.toLowerCase());
+    if (p && p.sid) api('/' + sala + '/remover', { headers: { 'X-Dono': copa.dono }, json: { sid: p.sid } }).catch(() => {});
+    renderPessoas();
+  }
+  async function votarPessoa(nome, v) {
+    const p = pessoas.get(nome.toLowerCase());
+    if (!p || !p.sid || !podeVotar()) return;
+    if (p.jogo !== copa.jogo) { p.jogo = copa.jogo; p.meu = 0; }
+    p.meu = p.meu === v ? 0 : v;
+    renderPessoas();
+    try {
+      const j = await api('/' + sala + '/voto-pessoa', { headers: { 'X-Dono': copa.dono }, json: { sid: p.sid, jogo: copa.jogo, meu: p.meu } });
+      if (p.jogo === copa.jogo && [0, 1, 2].includes(j.meu)) p.meu = j.meu;
+    } catch (e) { if (e.status === 404) { p.sid = ''; garantirPessoas(); } }
+    renderPessoas();
+  }
+  function renderPessoas() {
+    const box = $('cm-pessoas');
+    const nomes = souDono ? copa.pessoas || [] : [];
+    box.hidden = !nomes.length;
+    const pode = podeVotar();
+    box.replaceChildren(...nomes.map((nome) => {
+      const p = pessoas.get(nome.toLowerCase()) || {};
+      const meu = p.jogo === copa.jogo ? p.meu : 0;
+      return el('div', { class: 'cm-pessoa' }, [
+        el('span', { class: 'cm-pessoa-n', text: '🏠 ' + nome }),
+        ...[1, 2].map((v) => btn(String(v), 'cm-voto mini' + (meu === v ? ' on v' + v : ''), () => votarPessoa(nome, v), { disabled: !pode || !p.sid, 'aria-pressed': String(meu === v), 'aria-label': 'Voto de ' + nome + ': ' + v })),
+        btn('×', 'cm-st-x', () => removerPessoa(nome), { title: 'Tirar da sala', 'aria-label': 'Tirar ' + nome + ' da sala' })
+      ]);
+    }));
+  }
+
   // ---------- o dono comanda ----------
   const jogoAtual = () => (souDono ? copa.jogo : pub.jogo);
   // a música de cada lado do confronto (-1 se ainda não dá para saber, ou se a lista ainda não carregou)
@@ -216,6 +291,7 @@
     catch (e) { if (e.code === 'codigo-em-uso') { $('cm-erro').textContent = 'Esse código de sala está em uso por outra pessoa. Descarte e crie outra.'; souDono = false; return; } }
     enviarChave(); enviarEstado();
     await entrar();
+    garantirPessoas();
     ouvir();
     marcarSala();
     view('play');
@@ -720,6 +796,7 @@
     renderStreamers();
     renderAcoes();
     renderVotoBtns();
+    renderPessoas();
     renderPlayer();
   }
 
@@ -730,7 +807,7 @@
     const chatTxt = (q) => (q.chat ? 'o chat foi na ' + q.chat + ' (' + pct(q.chat === 1 ? q.c1 : q.c2, q.chat === 1 ? q.c2 : q.c1) + '%)' : q.c1 + q.c2 ? 'o chat empatou' : 'o chat não votou');
     // quantos streamers já votaram (o voto em si só aparece na revelação)
     const sts = p ? p.streamers : [];
-    const votaram = sts.length ? ' ' + sts.filter((x) => x.votou).length + ' de ' + sts.length + ' streamers já votaram.' : '';
+    const votaram = sts.length ? ' ' + sts.filter((x) => x.votou).length + ' de ' + sts.length + (sts.some((x) => x.pessoa) ? '' : ' streamers') + ' já votaram.' : '';
     if (pub.votacao === 'antes') t = 'Ouçam as duas: a votação do chat abre já, já.' + votaram;
     else if (pub.votacao === 'aberta') t = 'Chat, mande 1 ou 2!';
     else if (pub.votacao === 'fechada') t = apurando ? 'Fechando a votação do chat…' : p ? chatTxt(p).replace(/^o/, 'O') + '. Agora é com os streamers.' : 'Chat fechado.';
@@ -766,10 +843,11 @@
       // os votos dos streamers só aparecem na revelação (para um não ir atrás do outro)
       const txt = revelado ? (s.meu ? '→ ' + s.meu : '—') : s.votou ? '✓ votou' : '…';
       const li = el('li', { class: 'cm-st' + (s.on ? '' : ' off') + (s.dono ? ' dono' : '') + (revelado && s.meu ? ' v' + s.meu : '') + (!revelado && s.votou ? ' votou' : '') }, [
-        el('span', { class: 'cm-st-n', text: s.canal + (s.dono ? ' ★' : '') }),
+        el('span', { class: 'cm-st-n', text: (s.pessoa ? '🏠 ' : '') + s.canal + (s.dono ? ' ★' : '') }),
         el('span', { class: 'cm-st-v', text: txt })
       ]);
-      if (souDono && !s.dono) li.append(btn('×', 'cm-st-x', () => { if (confirm('Tirar ' + s.canal + ' da sala?')) api('/' + sala + '/remover', { headers: { 'X-Dono': copa.dono }, json: { sid: s.sid } }).catch(() => {}); }, { title: 'Tirar da sala', 'aria-label': 'Tirar ' + s.canal + ' da sala' }));
+      if (souDono && s.pessoa) li.append(btn('×', 'cm-st-x', () => removerPessoa(s.canal), { title: 'Tirar da sala', 'aria-label': 'Tirar ' + s.canal + ' da sala' }));
+      else if (souDono && !s.dono) li.append(btn('×', 'cm-st-x', () => { if (confirm('Tirar ' + s.canal + ' da sala?')) api('/' + sala + '/remover', { headers: { 'X-Dono': copa.dono }, json: { sid: s.sid } }).catch(() => {}); }, { title: 'Tirar da sala', 'aria-label': 'Tirar ' + s.canal + ' da sala' }));
       itens.push(li);
     }
     ul.replaceChildren(...itens);
@@ -793,7 +871,7 @@
     if (!souDono) { box.replaceChildren(el('small', { class: 'cm-seguindo', text: 'O dono da sala abre o chat e revela o resultado. Seu voto pode mudar até a revelação.' })); return; }
     const a = [];
     const v = pub.votacao;
-    if (v === 'antes') a.push(btn('Abrir votação do chat', 'btn', abrirVotacao));
+    if (v === 'antes') a.push(btn('Abrir votação do chat', 'btn', abrirVotacao), btn('Revelar sem o chat', 'btn btn-ghost', revelar, { title: 'Decide só com o voto dos streamers: o chat não vota neste confronto' }));
     if (v === 'aberta') a.push(btn('✓ Fechar votação do chat', 'btn', encerrarVotacao));
     if (v === 'fechada') {
       a.push(btn(apurando ? 'Fechando o chat…' : 'Revelar resultado', 'btn btn-live', revelar, { disabled: !!apurando }));
@@ -948,6 +1026,7 @@
 
     $('cm-voto1').addEventListener('click', () => votar(1));
     $('cm-voto2').addEventListener('click', () => votar(2));
+    $('cm-pessoa-add').addEventListener('click', adicionarPessoa);
     $('cm-traduzir').checked = trOn();
     $('cm-traduzir').addEventListener('change', () => { save('conteudinho:cm-traduzir', $('cm-traduzir').checked); if ($('cm-traduzir').checked) letras.forEach((L) => traduzir(L)); letraKey = ''; });
     $('cm-clipes').addEventListener('change', () => { pub.clipes = $('cm-clipes').checked; enviarEstado(); });
@@ -989,9 +1068,9 @@
       else if (/^[A-Z0-9]{6}$/.test(salaUrl) && convite && (Live.saved().channel || '') && conviteSalvo) abrirComoConvidado(salaUrl, convite);
     });
     // a convite fica visível para o dono
-    const mostrarConvite = () => { $('cm-convidar').hidden = !souDono; $('cm-clipes').checked = !!pub.clipes; };
+    const mostrarConvite = () => { $('cm-convidar').hidden = !souDono; $('cm-pessoa-add').hidden = !souDono; $('cm-clipes').checked = !!pub.clipes; };
     setInterval(mostrarConvite, 1000);
-    window.__cm = { estado: () => ({ souDono, sala, eu, pub, snap, copa, alvo, SP: Object.assign({}, SP, { ctrl: !!SP.ctrl }), contJogo, cont: [...cont], meuVoto }), chat: onChat, musicaDe, lerVoto, encaixarClipe };
+    window.__cm = { estado: () => ({ souDono, sala, eu, pub, snap, copa, alvo, SP: Object.assign({}, SP, { ctrl: !!SP.ctrl }), contJogo, cont: [...cont], meuVoto, pessoas: [...pessoas] }), chat: onChat, musicaDe, lerVoto, encaixarClipe };
   }
   init();
 })();

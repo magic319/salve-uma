@@ -1573,7 +1573,7 @@ body.cm-jogando .cm-page { max-width: none; width: 100%; padding: 0; margin: 0; 
 .cm-podio span { font: 900 calc(var(--u) * .8)/1.1 var(--font-display); font-stretch: 85%; text-transform: uppercase; color: var(--st-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* barra de controles (fora do palco), nas caixas do Avaliar álbum */
-.cm-dock { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(220px, 300px) auto auto auto; gap: 10px; align-items: stretch; padding: 10px 14px; background: var(--surface); border-top: 1px solid var(--line); }
+.cm-dock { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(220px, 300px) auto fit-content(370px) fit-content(300px); gap: 10px; align-items: stretch; padding: 10px 14px; background: var(--surface); border-top: 1px solid var(--line); }
 .cm-dock-pl { gap: 4px; }
 .cm-player { display: grid; grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: "lados play info" "lados play time"; column-gap: 12px; row-gap: 4px; align-items: center; min-width: 0; }
 .cm-lados { grid-area: lados; display: flex; gap: 6px; }
@@ -1598,6 +1598,13 @@ body.cm-jogando .cm-page { max-width: none; width: 100%; padding: 0; margin: 0; 
 .cm-voto:disabled { opacity: .35; cursor: default; }
 .cm-voto#cm-voto1.on { border-color: #3ee6ff; background: rgb(62 230 255 / .18); }
 .cm-voto#cm-voto2.on { border-color: #ff5ca8; background: rgb(255 92 168 / .18); }
+.cm-pessoas { display: grid; gap: 6px; margin-top: 8px; width: 100%; }
+.cm-pessoa { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.cm-pessoa-n { flex: 1; min-width: 0; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 .85rem/1.2 var(--font-body); }
+.cm-voto.mini { width: 38px; height: 32px; border-radius: 10px; font-size: 1rem; }
+.cm-voto.mini.on.v1 { border-color: #3ee6ff; background: rgb(62 230 255 / .18); }
+.cm-voto.mini.on.v2 { border-color: #ff5ca8; background: rgb(255 92 168 / .18); }
+.cm-pessoa .cm-st-x { color: var(--muted, #888); font-size: 1.1rem; }
 .cm-acoes, .cm-sala-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .cm-dock .btn { padding: 8px 14px; font-size: .88rem; white-space: nowrap; }
 .cm-dock .btn:disabled { opacity: .35; cursor: default; }
