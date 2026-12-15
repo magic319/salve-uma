@@ -31,6 +31,15 @@
     <section id="setup" class="setup">
       <p class="lede"><strong id="cm-lede-lista">As 256 maiores músicas de 2026</strong> num mata-mata sorteado, até sobrar uma. Vários streamers jogam juntos na mesma sala: em cada confronto o chat de todo mundo manda <strong>1</strong> ou <strong>2</strong>, e o chat inteiro vale 1 voto. Cada streamer também vale 1 voto.</p>
 
+      <div class="aa-box cm-box cm-aviso-som">
+        <h2 class="cm-h">🎧 Antes de começar: como a sala ouve as músicas</h2>
+        <p class="note">A Copa não manda o som de um navegador para o outro. Quem cria a sala escolhe um dos dois jeitos:</p>
+        <ul class="cm-aviso-modos">
+          <li><strong>Cada um no próprio Spotify.</strong> Todo mundo da sala entra no Spotify neste navegador e libera os cookies (senão toca só a prévia de 30 s). O site toca a mesma música para todos, ao mesmo tempo.</li>
+          <li><strong>O dono transmite o som.</strong> O dono passa o áudio do PC dele para os outros por um serviço de transmissão, como o <strong>Parsec</strong> ou o compartilhamento de tela do <strong>Discord</strong>. Quem está na sala não toca nada aqui, para o som não sair em dobro.</li>
+        </ul>
+      </div>
+
       <div class="aa-box cm-box" id="cm-retomar" hidden></div>
 
       <div class="cm-setup-grid">
@@ -38,6 +47,7 @@
           <h2 class="cm-h">Criar uma sala</h2>
           <p class="note">Você comanda: escolhe a música que toca, abre e fecha a votação e passa para o próximo confronto. Depois é só mandar o link de convite para os outros streamers.</p>
           <fieldset class="seg cm-ed"><legend>Edição</legend><div id="cm-edicao"></div></fieldset>
+          <fieldset class="seg cm-ed"><legend>Som da sala</legend><div id="cm-modo"></div></fieldset>
           <button type="button" class="btn" id="cm-criar">Criar sala e sortear a chave</button>
         </div>
         <div class="aa-box cm-box">
@@ -57,38 +67,6 @@
       </details>
     </section>
 
-    <!-- o som do dono vai para a sala: pela extensão (desta aba) ou por uma janela aberta em OUTRO navegador -->
-    <dialog class="aa-dlg" id="cm-somdlg" aria-labelledby="cm-somdlg-t">
-      <form method="dialog">
-        <h2 id="cm-somdlg-t">📡 Som da sala</h2>
-        <div id="cm-somdlg-off">
-          <p>Quem está na sala ouve a música pelo seu Spotify, sem precisar do próprio. O navegador mostra uma faixa cinza de "compartilhando" quando um site manda som; para ela não aparecer na live, há dois jeitos:</p>
-          <h3 class="cm-somdlg-h">Pela extensão (recomendado)</h3>
-          <ol>
-            <li>Baixe a extensão: <a href="/conteudinho-som.zip" download>conteudinho-som.zip</a>, e descompacte a pasta.</li>
-            <li>Abra <code>brave://extensions</code> (no Chrome, <code>chrome://extensions</code>; no Edge, <code>edge://extensions</code>), ligue o <strong>Modo de desenvolvedor</strong>, clique em <strong>Carregar sem compactação</strong> e escolha a pasta.</li>
-            <li>Nesta aba da Copa, clique no ícone da extensão (fica no 🧩) e em <strong>Mandar o som para a sala</strong>.</li>
-          </ol>
-          <p class="note">Instala uma vez só. O som sai desta aba, o seu Spotify continua tocando aqui e dá para dar F5 sem parar o som.</p>
-          <h3 class="cm-somdlg-h">Ou por outro navegador</h3>
-          <ol>
-            <li>Clique em <strong>Copiar o link</strong> e cole em outro navegador do PC (o <strong>Edge</strong> já vem no Windows).</li>
-            <li>Lá, entre no Spotify se precisar, clique em <strong>Começar a mandar o som</strong> e permita compartilhar o áudio.</li>
-          </ol>
-          <p class="note">A faixa cinza fica só nesse outro navegador, que pode ficar minimizado. O Spotify desta página fica parado e só comanda.</p>
-        </div>
-        <div id="cm-somdlg-on" hidden>
-          <p><strong>O som da sala está ligado</strong><span id="cm-somdlg-n"></span>: <span id="cm-somdlg-de"></span>.</p>
-        </div>
-        <p class="note" id="cm-somdlg-msg" role="status"></p>
-        <div class="aa-dlg-btns">
-          <button type="button" class="btn btn-ghost" id="cm-somdlg-copiar">Copiar o link</button>
-          <button type="button" class="btn btn-ghost" id="cm-somdlg-aqui" title="A faixa cinza aparece neste navegador também">Abrir neste navegador</button>
-          <button type="button" class="btn btn-ghost" id="cm-somdlg-parar" hidden>Parar o som da sala</button>
-          <button class="link-btn" value="">Fechar</button>
-        </div>
-      </form>
-    </dialog>
 
     <!-- fora das telas: abre tanto no começo quanto no meio da Copa (aviso de prévia) -->
     <dialog class="aa-dlg" id="cm-cookies" aria-labelledby="cm-cookies-t">
@@ -149,7 +127,6 @@
           <div class="cm-dock-opts">
             <label class="aa-pl-auto"><input type="checkbox" id="cm-traduzir"> Legenda traduzida</label>
             <label class="aa-pl-auto" id="cm-clipes-opt" hidden><input type="checkbox" id="cm-clipes"> Clipes do YouTube</label>
-            <label class="aa-pl-auto" id="cm-meusp-opt" hidden title="O dono está mandando o som dele; marque para ouvir pelo seu Spotify"><input type="checkbox" id="cm-meusp"> Ouvir pelo meu Spotify</label>
             <button type="button" class="link-btn cm-cookies-link" id="cm-cookies-how2">Só toca a prévia?</button>
           </div>
         </div>
@@ -171,7 +148,7 @@
           <div class="cm-sala-btns">
             <button type="button" class="btn btn-ghost" id="cm-ver-chave">Ver a chave</button>
             <button type="button" class="btn btn-ghost" id="cm-convidar" hidden>Copiar convite</button>
-            <button type="button" class="btn btn-ghost cm-som" id="cm-som" hidden title="Quem está na sala ouve a música pelo seu Spotify, sem precisar do próprio">📡 Mandar o som para a sala</button>
+            <button type="button" class="btn btn-ghost cm-som" id="cm-som" hidden title="Troca como a sala ouve: cada um no próprio Spotify, ou pela sua transmissão (Parsec, Discord...)">🎧 Som: cada um no Spotify</button>
             <button type="button" class="btn btn-ghost" id="cm-pessoa-add" hidden title="Alguém jogando junto com você, sem live: você marca o voto dessa pessoa">+ Pessoa sem live</button>
           </div>
         </div>

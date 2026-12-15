@@ -137,7 +137,6 @@
         const ali = new Set((j.placar.streamers || []).filter((s) => s.pessoa).map((s) => s.canal.toLowerCase()));
         if (copa.pessoas.some((n) => !ali.has(n.toLowerCase()))) garantirPessoas();
       }
-      somMudou();
       aoMudarSala();
     };
     es.onerror = () => {
@@ -306,7 +305,8 @@
     try {
       await usarEdicao(setting('cm-edicao', '2026')); // a lista antes de criar a sala
       const j = await api('/sala', { json: {} });
-      copa = { sala: j.sala, dono: j.dono, convite: j.convite, ed, ordem: shuffle([...Array(N).keys()]), venc: Array(TOTAL).fill(0), res: {}, jogo: 0, criada: Date.now() };
+      const modoSom = setting('cm-modo-som', 'spotify') === 'transmissao' ? 'transmissao' : 'spotify';
+      copa = { sala: j.sala, dono: j.dono, convite: j.convite, ed, modoSom, ordem: shuffle([...Array(N).keys()]), venc: Array(TOTAL).fill(0), res: {}, jogo: 0, criada: Date.now() };
       save(KEY, copa); // salva já (o salvarCopa só salva depois de abrir como dono: recarregar logo depois de criar perdia a Copa)
       await abrirComoDono();
     } catch { $('cm-erro').textContent = 'Não deu para criar a sala agora. Tente de novo.'; }
@@ -317,7 +317,7 @@
     souDono = true;
     sala = copa.sala;
     eu = Object.assign({}, load(KEY_EU, {})[sala] || {}, { convite: copa.convite });
-    pub = { jogo: copa.jogo, votacao: copa.jogo >= TOTAL ? 'fim' : 'antes', escolha: 0, clipes: pub.clipes, tocando: null };
+    pub = { jogo: copa.jogo, votacao: copa.jogo >= TOTAL ? 'fim' : 'antes', escolha: 0, clipes: pub.clipes, modoSom: copa.modoSom === 'transmissao' ? 'transmissao' : 'spotify', tocando: null };
     const r = copa.res[copa.jogo];
     if (r && copa.jogo < TOTAL) { pub.votacao = 'revelado'; pub.escolha = r.escolha || 0; } // parou depois de revelar o resultado
     try { await api('/sala', { json: { sala: copa.sala, dono: copa.dono, convite: copa.convite } }); }
@@ -481,190 +481,42 @@
   // a posição de verdade (a do player que está tocando)
   function posAgora() {
     if (alvo && alvo.src === 'yt' && !ytRuim.has(alvo.yt) && yt && ytPronto && ytVid === alvo.yt) return (yt.getCurrentTime() || 0) * 1000;
-    if (alvo && souDono && somFora()) return Math.min(esperado(alvo), durDe(alvo)); // o som sai da janela do som: a posição anda pelo relógio
-    if (alvo && ouvindoDono()) return Math.max(0, esperado(alvo) - 700);
+    if (alvo && pelaTransmissao()) return esperado(alvo); // nada toca aqui: a posição anda pelo relógio do dono
     return SP.pos + (SP.tocando && SP.andando ? performance.now() - SP.at : 0);
   }
-  const durDe = (a) => { const i = a ? ladoMusica(a.lado) : -1; return i >= 0 && musicas[i].d ? musicas[i].d * 1000 : Infinity; };
   // o dono conta onde está (de 5 em 5 s, para quem acompanha não sair do tempo)
   setInterval(() => {
     if (!souDono || !alvo || !alvo.tocando || !pub.tocando) return;
     const pos = posAgora();
-    // com a janela do som, a música acaba pelo relógio
-    const acabou = somFora() && alvo.src !== 'yt' && pos >= durDe(alvo);
-    alvo = Object.assign({}, alvo, { pos, em: Date.now(), tocando: !acabou });
-    pub.tocando = Object.assign({}, pub.tocando, { pos, tocando: !acabou });
+    alvo = Object.assign({}, alvo, { pos, em: Date.now() });
+    pub.tocando = Object.assign({}, pub.tocando, { pos });
     enviarEstado();
-    if (acabou) { seguir(); render(); }
   }, 5000);
 
-  // ---------- o som do dono para a sala ----------
-  // O som sai da janela do som (copa-som.html), que o dono abre por um link, de preferência em outro navegador:
-  // o navegador que compartilha o som mostra a faixa "compartilhando" em todas as abas dele, e assim ela fica
-  // fora da janela da Copa que vai para a live. A janela do som segue o que a sala manda tocar (pelo servidor),
-  // toca no Spotify do dono e manda o som dela em pacotes Opus de 20 ms pelo servidor (ninguém vê o IP de
-  // ninguém). Enquanto ela manda, o Spotify desta página fica parado e só comanda (a posição anda pelo relógio).
-  // Os clipes do YouTube não vão junto: cada um toca o clipe com o som do próprio navegador.
-  const MEU_SP = 'conteudinho:cm-meu-spotify'; // quem acompanha prefere ouvir pelo próprio Spotify
-  const podeMandarSom = () => !!(window.crypto && crypto.subtle);
-  const somVivo = () => !!(snap && snap.somVivo); // alguém está mandando o som para a sala
-  const somAba = () => somVivo() && !!snap.somAba; // pela extensão: o som sai desta aba, e o Spotify daqui continua tocando
-  const somFora = () => somVivo() && !snap.somAba; // pela janela do som (outro navegador): o Spotify daqui fica parado
-  let linkSomCache = '', linkSomDe = '';
-  async function linkSom() {
-    if (!linkSomCache || linkSomDe !== sala + copa.dono) {
-      const de = sala + copa.dono;
-      const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(copa.dono + ':som'));
-      const k = [...new Uint8Array(h)].slice(0, 16).map((x) => x.toString(16).padStart(2, '0')).join('');
-      linkSomCache = location.origin + '/copa-som#sala=' + sala + '&k=' + k; linkSomDe = de;
-    }
-    return linkSomCache;
-  }
-  // a extensão "Conteudinho: som da sala" lê o link daqui (só o dono tem): sala e chave para mandar o som desta aba
-  function marcarLinkSom() {
-    const r = document.documentElement;
-    if (!souDono || !sala || !copa || !podeMandarSom()) { delete r.dataset.cmSom; return; }
-    linkSom().then((l) => { if (souDono && sala) r.dataset.cmSom = l; }).catch(() => {});
-  }
-  function ligarSom() {
-    if (!souDono || !sala) return;
-    if (!podeMandarSom()) { note('Este navegador não consegue abrir a janela do som.', true); return; }
-    const d = $('cm-somdlg'), on = somVivo(), n = (snap && snap.ouvintes) || 0;
-    $('cm-somdlg-on').hidden = !on; $('cm-somdlg-off').hidden = on;
-    $('cm-somdlg-copiar').hidden = on; $('cm-somdlg-aqui').hidden = on; $('cm-somdlg-parar').hidden = !on;
-    $('cm-somdlg-de').textContent = somAba() ? 'a extensão está mandando o som desta aba' : 'a janela do som está tocando as músicas da Copa';
-    $('cm-somdlg-n').textContent = n ? ' (' + n + ' ouvindo)' : '';
-    $('cm-somdlg-msg').textContent = '';
-    d.showModal();
-  }
-  async function copiarLinkSom() {
-    const link = await linkSom();
-    try { await navigator.clipboard.writeText(link); $('cm-somdlg-msg').textContent = 'Link copiado. Cole no outro navegador.'; }
-    catch { $('cm-somdlg-msg').textContent = link; } // sem acesso à área de transferência: mostra o link para copiar
-  }
-  async function abrirSomAqui() {
-    const link = await linkSom();
-    const w = window.open(link, 'cm-som', 'popup=yes,width=480,height=460');
-    if (!w) { $('cm-somdlg-msg').textContent = 'O navegador bloqueou a janela: libere as janelas pop-up deste site.'; return; }
-    $('cm-somdlg').close();
-  }
-  // o dono para o som pela Copa: a janela do som vê o número mudar e para
-  function desligarSom() {
-    if (!souDono) return;
-    pub.somFim = ((pub.somFim || 0) + 1) % 1e9;
-    enviarEstado();
-  }
-  // a janela do som ligou ou desligou: o Spotify daqui para ou volta (do mesmo ponto)
-  let somAntes = '';
-  function somMudou() {
-    const v = somAba() ? 'aba' : somFora() ? 'fora' : '';
-    if (v === somAntes) return;
-    const antes = somAntes;
-    somAntes = v;
-    if (souDono) {
-      if (v === 'aba') note('A extensão está mandando o som desta aba para a sala.');
-      else if (v === 'fora') note('A janela do som está mandando o som para a sala. O Spotify desta página fica parado enquanto isso.');
-      else if (antes === 'fora') note('A janela do som parou: o Spotify voltou a tocar nesta página.');
-      else note('O som parou de ir para a sala: cada um ouve pelo próprio Spotify.');
-    }
-    seguir(true); render();
-  }
-
-  // quem acompanha: recebe os pacotes, decodifica e toca com uma folga de meio segundo (para não picotar)
-  const RX = { ctrl: null, ctx: null, ganho: null, dec: null, ts: 0, prox: 0, ultimo: 0, quadros: 0, folga: 0.6, desde: 0 };
-  const podeOuvirDono = () => !!(window.AudioDecoder && window.EncodedAudioChunk && window.AudioContext && window.ReadableStream);
-  let meuSp = !!load(MEU_SP, false);
-  const ouvindoDono = () => !souDono && somVivo() && !!sala && !!(eu && eu.sid) && podeOuvirDono() && !meuSp;
-  function somDono() {
-    if (ouvindoDono()) { if (!RX.ctrl) receberSom(); }
-    else if (RX.ctrl) { RX.ctrl.abort(); RX.ctrl = null; }
-  }
-  function rxContexto() {
-    if (!RX.ctx) {
-      try { RX.ctx = new AudioContext({ latencyHint: 'playback', sampleRate: 48000 }); } catch { RX.ctx = new AudioContext(); }
-      RX.ganho = RX.ctx.createGain();
-      RX.ganho.connect(RX.ctx.destination);
-    }
-    if (RX.ctx.state === 'suspended' && somLiberado) RX.ctx.resume().catch(() => {});
-    return RX.ctx;
-  }
-  async function receberSom() {
-    const ctrl = new AbortController();
-    RX.ctrl = ctrl; RX.desde = performance.now();
-    rxContexto();
-    try {
-      const r = await fetch(API + '/' + sala + '/som', { headers: { 'X-Streamer': eu.sid + ':' + eu.chave }, signal: ctrl.signal, cache: 'no-store' });
-      if (!r.ok || !r.body) throw new Error('som ' + r.status);
-      const leitor = r.body.getReader();
-      let resto = new Uint8Array(0);
-      for (;;) {
-        const { value, done } = await leitor.read();
-        if (done) break;
-        let b = value;
-        if (resto.length) { const j = new Uint8Array(resto.length + b.length); j.set(resto); j.set(b, resto.length); b = j; }
-        let i = 0;
-        while (i + 2 <= b.length) {
-          const n = (b[i] << 8) | b[i + 1];
-          if (i + 2 + n > b.length) break;
-          if (n) tocarPacote(b.subarray(i + 2, i + 2 + n)); // tamanho 0: só mantém a conexão
-          i += 2 + n;
-        }
-        resto = b.slice(i);
-      }
-    } catch {}
-    if (RX.ctrl === ctrl) { RX.ctrl = null; setTimeout(somDono, 2000); } // a conexão caiu: tenta de novo
-  }
-  setInterval(() => {
-    if (!RX.ctrl || !ouvindoDono() || !alvo || !alvo.tocando || (alvo.src === 'yt' && !ytRuim.has(alvo.yt))) return;
-    const agora = performance.now();
-    if (agora - RX.desde > 6000 && agora - Math.max(RX.ultimo, RX.desde) > 6000) { const c = RX.ctrl; RX.ctrl = null; c.abort(); somDono(); }
-  }, 2000);
-  function tocarPacote(p) {
-    RX.ultimo = performance.now();
-    if (!RX.ctx || RX.ctx.state !== 'running') { // som ainda não liberado (ou o navegador suspendeu): descarta e começa ao vivo
-      if (RX.ctx && somLiberado && RX.ctx.state === 'suspended') RX.ctx.resume().catch(() => {});
-      return;
-    }
-    if (!RX.dec || RX.dec.state === 'closed') {
-      RX.dec = new AudioDecoder({ output: tocarAudio, error: () => { RX.dec = null; } });
-      RX.dec.configure({ codec: 'opus', sampleRate: 48000, numberOfChannels: 2 });
-      RX.ts = 0;
-    }
-    try { RX.dec.decode(new EncodedAudioChunk({ type: 'key', timestamp: RX.ts, data: p })); RX.ts += 20000; } catch {}
-  }
-  function tocarAudio(a) {
-    try {
-      const ctx = RX.ctx, agora = ctx.currentTime;
-      if (RX.prox > agora + RX.folga + 1.5) return; // ficou muito atrás do ao vivo: pula este pedaço
-      if (RX.prox < agora + 0.03) {
-        // faltou som no meio da música (a internet deu uma travada): passa a guardar mais som, até 2 s
-        if (RX.prox > 0 && agora - RX.prox < 2) RX.folga = Math.min(2, RX.folga + 0.25);
-        RX.prox = agora + RX.folga; // uma folga para não picotar
-      }
-      const n = a.numberOfFrames, ch = a.numberOfChannels;
-      const buf = ctx.createBuffer(ch, n, a.sampleRate);
-      for (let c = 0; c < ch; c++) { const arr = new Float32Array(n); a.copyTo(arr, { planeIndex: c, format: 'f32-planar' }); buf.copyToChannel(arr, c); }
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
-      src.connect(RX.ganho);
-      src.start(RX.prox);
-      RX.prox += buf.duration;
-      RX.quadros++;
-    } catch {} finally { a.close(); }
-  }
+  // ---------- como a sala ouve as músicas (o dono escolhe) ----------
+  // spotify: cada um ouve no próprio Spotify, logado neste navegador (o site toca a mesma música para todos).
+  // transmissao: o dono transmite o som dele por um serviço de transmissão (Parsec, Discord...); quem acompanha
+  // não toca nada aqui (senão sai em dobro). Os clipes aparecem, sem som.
+  const MODO_KEY = 'conteudinho:cm-modo-som';
+  const pelaTransmissao = () => !souDono && pub.modoSom === 'transmissao';
   function ytMudo(m) { if (yt && ytPronto) { try { if (m) yt.mute(); else if (yt.isMuted()) yt.unMute(); } catch {} } }
+  function trocarModoSom() {
+    if (!souDono || !copa) return;
+    copa.modoSom = copa.modoSom === 'transmissao' ? 'spotify' : 'transmissao';
+    pub.modoSom = copa.modoSom;
+    save(MODO_KEY, copa.modoSom);
+    salvarCopa(); enviarEstado(); render();
+    note(copa.modoSom === 'transmissao' ? 'Agora a sala ouve pela sua transmissão (Parsec, Discord...): o som da Copa não toca para quem está na sala.' : 'Agora cada um ouve no próprio Spotify.');
+  }
 
-  // faz os players daqui ficarem iguais ao alvo (ouvindo o som do dono, o Spotify daqui fica parado)
+  // faz os players daqui ficarem iguais ao alvo
   function seguir(forcarPos) {
-    somDono();
-    // clipe do YouTube: cada um ouve o clipe no próprio navegador (o som que vem do dono fica mudo, senão sai em dobro)
-    if (RX.ganho) RX.ganho.gain.value = alvo && alvo.src === 'yt' && !ytRuim.has(alvo.yt) ? 0 : 1;
     if (!alvo) { spPausar(); ytPausar(); return; }
     const i = ladoMusica(alvo.lado);
     if (i < 0) return;
-    const doDono = ouvindoDono() || (souDono && somFora());
-    if (alvo.src === 'yt' && !ytRuim.has(alvo.yt)) { spPausar(); ytSeguir(alvo, forcarPos); ytMudo(false); }
-    else if (doDono) { ytPausar(); spPausar(); }
+    const mudo = pelaTransmissao();
+    if (alvo.src === 'yt' && !ytRuim.has(alvo.yt)) { spPausar(); ytSeguir(alvo, forcarPos); ytMudo(mudo); }
+    else if (mudo) { ytPausar(); spPausar(); }
     else { ytPausar(); spSeguir('spotify:track:' + musicas[i].id, alvo, forcarPos); }
     renderPlayer();
   }
@@ -713,7 +565,7 @@
   // se em 4 s não começar a andar, manda tocar de novo
   function spVigiar() {
     clearTimeout(SP.vigia);
-    const deveTocar = () => alvo && alvo.tocando && alvo.src !== 'yt' && !SP.andando && SP.ctrl && somLiberado && !ouvindoDono();
+    const deveTocar = () => alvo && alvo.tocando && alvo.src !== 'yt' && !SP.andando && SP.ctrl && somLiberado && !pelaTransmissao();
     SP.vigia = setTimeout(() => {
       if (!deveTocar()) return;
       SP.ctrl.play();
@@ -885,7 +737,7 @@
     $('play').hidden = name !== 'play';
     document.body.classList.toggle('cm-jogando', name === 'play'); // jogando: tela cheia, sem o topo do site
     if (name === 'play') { spCriar(); prepararLetras(); render(); }
-    if (name === 'setup') { if (souDono && somVivo()) desligarSom(); renderSetup(); }
+    if (name === 'setup') renderSetup();
   }
   function note(text, warn) {
     const n = $('cm-note');
@@ -914,7 +766,7 @@
   // tocando a prévia: avisa com o botão do passo a passo (uma vez; na próxima vez pergunta de novo antes de começar)
   function avisoPrevia() {
     const n = $('cm-note');
-    if (!n || n.dataset.previa) return;
+    if (!n || n.dataset.previa || pelaTransmissao()) return; // pela transmissão do dono, o Spotify daqui não toca
     save(COOKIE_KEY, false);
     n.dataset.previa = '1';
     n.classList.add('error');
@@ -927,10 +779,16 @@
   let ultimoTocando = '', ultimoJogo = -2, ultimaVotacao = '', ultimoSom = null, perguntouCookies = false;
   function aoMudarSala() {
     if (!souDono) {
-      const s = ouvindoDono();
-      if (s !== ultimoSom) { ultimoSom = s; if (s && $('cm-note').dataset.previa) note(''); seguir(true); } // ouvindo o dono, a prévia daqui não importa
-      // ouvindo pelo próprio Spotify: o aviso dos cookies (uma vez; com o som do dono não precisa)
-      if (!perguntouCookies && snap) { perguntouCookies = true; if (!s && !load(COOKIE_KEY, false)) pedirCookies(() => {}); }
+      const s = pelaTransmissao();
+      if (s !== ultimoSom) {
+        const antes = ultimoSom;
+        ultimoSom = s;
+        if (s) note('Esta sala ouve pela transmissão do dono (Parsec, Discord...): o som da Copa não toca aqui, para não sair em dobro.');
+        else if (antes === true) note('Agora cada um ouve no próprio Spotify.');
+        seguir(true);
+      }
+      // ouvindo pelo próprio Spotify: o aviso dos cookies (uma vez; pela transmissão não precisa, mas vale se o dono trocar)
+      if (!perguntouCookies && snap && !s) { perguntouCookies = true; if (!load(COOKIE_KEY, false)) pedirCookies(() => {}); }
     }
     const jogo = jogoAtual();
     if (jogo !== ultimoJogo) { ultimoJogo = jogo; if (!souDono) { alvo = null; spPausar(); ytPausar(); } prepararLetras(); }
@@ -1180,13 +1038,13 @@
     const on = !!(alvo && alvo.tocando);
     const play = $('cm-play');
     // quem acompanha: o botão só serve para liberar o som (o navegador pede um clique)
-    play.textContent = !souDono ? (somLiberado ? '🔊' : '🔈') : on ? '⏸' : '▶';
-    play.setAttribute('aria-label', !souDono ? 'Ouvir junto' : on ? 'Pausar' : 'Tocar');
-    const doDono = ouvindoDono();
-    const pedeClique = !souDono && !!alvo && alvo.tocando && (!somLiberado || (doDono ? !RX.ctx || RX.ctx.state !== 'running' : !!SP.parado));
+    const trans = pelaTransmissao();
+    play.textContent = !souDono ? (trans ? '📺' : somLiberado ? '🔊' : '🔈') : on ? '⏸' : '▶';
+    play.setAttribute('aria-label', !souDono ? (trans ? 'Ouvindo pela transmissão do dono' : 'Ouvir junto') : on ? 'Pausar' : 'Tocar');
+    const pedeClique = !souDono && !trans && !!alvo && alvo.tocando && (!somLiberado || !!SP.parado);
     play.classList.toggle('call', pedeClique);
     $('cm-ouvir').hidden = !pedeClique;
-    $('cm-pl-src').textContent = !souDono && !somLiberado ? 'Clique no 🔈 para ouvir junto' : pedeClique ? 'O navegador barrou o som: clique para ouvir' : doDono && alvo && !(alvo.src === 'yt' && !ytRuim.has(alvo.yt)) ? (performance.now() - RX.ultimo < 3000 ? 'Som do dono · música ' + alvo.lado : 'Esperando o som do dono… · música ' + alvo.lado) : !alvo ? 'Nada tocando' : alvo.src === 'yt' && !ytRuim.has(alvo.yt) ? 'Clipe do YouTube · música ' + alvo.lado : 'Spotify · música ' + alvo.lado;
+    $('cm-pl-src').textContent = trans ? (alvo ? 'Pela transmissão do dono · música ' + alvo.lado : 'Nada tocando') : !souDono && !somLiberado ? 'Clique no 🔈 para ouvir junto' : pedeClique ? 'O navegador barrou o som: clique para ouvir' : !alvo ? 'Nada tocando' : alvo.src === 'yt' && !ytRuim.has(alvo.yt) ? 'Clipe do YouTube · música ' + alvo.lado : 'Spotify · música ' + alvo.lado;
     $('cm-pl-t').textContent = i >= 0 ? musicas[i].t : '';
     $('cm-pl-pos').textContent = mmss(pos);
     $('cm-pl-dur').textContent = mmss(dur);
@@ -1197,11 +1055,10 @@
   }
   // dono: a música que já está tocando pausa/continua; a outra começa do início
   function tocarLado(lado) { if (alvo && alvo.lado === lado) pausarOuTocar(); else tocar(lado); }
-  function liberarSom() { somLiberado = true; SP.parado = false; if (RX.ctx) RX.ctx.resume().catch(() => {}); seguir(); renderPlayer(); }
+  function liberarSom() { somLiberado = true; SP.parado = false; seguir(); renderPlayer(); }
   // o navegador só deixa tocar som depois de um clique na página: qualquer clique serve (o de Entrar, o de votar...),
   // para quem acompanha não ficar sem som só porque não achou o 🔈
   function cliqueLibera(e) {
-    if (RX.ctx && RX.ctx.state === 'suspended') RX.ctx.resume().catch(() => {});
     if (somLiberado || (e.target && e.target.closest && e.target.closest('#cm-play, #cm-ouvir'))) return;
     somLiberado = true;
     if (alvo) seguir(); else renderPlayer();
@@ -1331,12 +1188,7 @@
     $('cm-cookies-how').addEventListener('click', () => pedirCookies(null));
     $('cm-cookies-how2').addEventListener('click', () => pedirCookies(null));
     $('cm-ouvir').addEventListener('click', liberarSom);
-    $('cm-som').addEventListener('click', ligarSom);
-    $('cm-somdlg-copiar').addEventListener('click', copiarLinkSom);
-    $('cm-somdlg-aqui').addEventListener('click', abrirSomAqui);
-    $('cm-somdlg-parar').addEventListener('click', () => { desligarSom(); $('cm-somdlg').close(); note('Pedi para a janela do som parar.'); });
-    $('cm-meusp').checked = meuSp;
-    $('cm-meusp').addEventListener('change', () => { meuSp = $('cm-meusp').checked; save(MEU_SP, meuSp); ultimoSom = null; aoMudarSala(); });
+    $('cm-som').addEventListener('click', trocarModoSom);
     $('cm-traduzir').checked = trOn();
     $('cm-traduzir').addEventListener('change', () => { save('conteudinho:cm-traduzir', $('cm-traduzir').checked); if ($('cm-traduzir').checked) letras.forEach((L) => traduzir(L)); letraKey = ''; });
     $('cm-clipes').addEventListener('change', () => { pub.clipes = $('cm-clipes').checked; enviarEstado(); });
@@ -1368,6 +1220,7 @@
     Live.simulator(() => (Math.random() < 0.15 ? ['kkkk', 'que confronto', 'essa é fácil', '10/10'][Math.floor(Math.random() * 4)] : Math.random() < 0.58 ? '1' : '2'));
 
     Kit.seg('cm-edicao', [['2026', '2026 · 256 músicas'], ['2016', '2016 · 128 músicas']], 'cm-edicao', '2026', mostrarEdicao);
+    Kit.seg('cm-modo', [['spotify', '🎧 Cada um no Spotify'], ['transmissao', '📺 Eu transmito o som']], 'cm-modo-som', 'spotify');
     mostrarEdicao(setting('cm-edicao', '2026'));
     usarEdicao('2026').then(() => {
       renderSetup();
@@ -1381,14 +1234,10 @@
       $('cm-convidar').hidden = !souDono; $('cm-pessoa-add').hidden = !souDono; $('cm-clipes').checked = !!pub.clipes;
       const b = $('cm-som');
       b.hidden = !souDono;
-      const n = (snap && snap.ouvintes) || 0;
-      b.textContent = somVivo() ? '📡 Som da sala ligado' + (n ? ' (' + n + ' ouvindo)' : '') : '📡 Mandar o som para a sala';
-      b.classList.toggle('on', somVivo());
-      marcarLinkSom();
-      $('cm-meusp-opt').hidden = souDono || !somVivo() || !podeOuvirDono();
+      b.textContent = pub.modoSom === 'transmissao' ? '📺 Som: pela sua transmissão' : '🎧 Som: cada um no Spotify';
     };
     setInterval(mostrarConvite, 1000);
-    window.__cm = { estado: () => ({ souDono, sala, eu, pub, snap, copa, alvo, SP: Object.assign({}, SP, { ctrl: !!SP.ctrl }), contJogo, cont: [...cont], meuVoto, pessoas: [...pessoas] }), chat: onChat, aviso: spAviso, som: () => ({ tx: somVivo(), aba: somAba(), rx: { ligado: !!RX.ctrl, ctx: RX.ctx && RX.ctx.state, quadros: RX.quadros, prox: RX.ctx ? +(RX.prox - RX.ctx.currentTime).toFixed(2) : null }, ouvindo: ouvindoDono() }), rxGanho: () => RX.ganho, rxCtx: () => RX.ctx, musicaDe, lerVoto, encaixarClipe };
+    window.__cm = { estado: () => ({ souDono, sala, eu, pub, snap, copa, alvo, SP: Object.assign({}, SP, { ctrl: !!SP.ctrl }), contJogo, cont: [...cont], meuVoto, pessoas: [...pessoas] }), chat: onChat, aviso: spAviso, modo: () => ({ modoSom: pub.modoSom, transmissao: pelaTransmissao() }), musicaDe, lerVoto, encaixarClipe };
   }
   init();
 })();
