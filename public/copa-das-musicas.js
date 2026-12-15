@@ -1,5 +1,5 @@
 /*
- * Conteudinho — Copa do Mundo das Músicas: mata-mata (2026 com 256 músicas, 2016 com 128), vários streamers na mesma sala.
+ * Conteudinho — Copa do Mundo das Músicas: mata-mata (2026 e 2016, 128 músicas cada), vários streamers na mesma sala.
  *
  * O dono da sala comanda (toca a música, abre e fecha a votação, passa de confronto); a chave e os
  * resultados ficam guardados no navegador dele. O servidor junta os votos de todos e manda a sala ao
@@ -15,12 +15,20 @@
   const KEY = 'conteudinho:copa-musicas'; // a Copa do dono: { sala, dono, convite, ordem, venc, res, jogo }
   const KEY_EU = 'conteudinho:copa-musicas-eu'; // por sala: { sid, chave, convite }
   const CLIP_CHAVE = 'conteudinho:aa-clipe-chave'; // a mesma chave do link especial do Avaliar álbum
-  // as edições: cada uma com a sua lista (256 músicas = 8 fases e 255 jogos; 128 = 7 fases e 127 jogos)
+  // as edições: cada uma com a sua lista (128 músicas = 7 fases e 127 jogos; 256 = 8 fases e 255 jogos)
+  // "2026-256" é a lista antiga de 2026, só para terminar uma Copa que já tinha começado com ela
   const EDICOES = {
-    2026: { ano: '2026', n: 256, arquivo: '/copa-musicas-2026.json', lista: 'as 256 maiores músicas de 2026' },
-    2016: { ano: '2016', n: 128, arquivo: '/copa-musicas-2016.json', lista: 'as 128 músicas mais hypadas de 2016' }
+    2026: { ano: '2026', n: 128, arquivo: '/copa-musicas-2026.json', lista: 'as 128 maiores músicas de 2026' },
+    2016: { ano: '2016', n: 128, arquivo: '/copa-musicas-2016.json', lista: 'as 128 músicas mais hypadas de 2016' },
+    '2026-256': { ano: '2026', n: 256, arquivo: '/copa-musicas-2026-256.json', lista: 'as 256 maiores músicas de 2026' }
   };
   const edDe = (x) => (EDICOES[x] ? String(x) : '2026'); // Copa salva antes de existir a escolha: 2026
+  // a Copa salva no navegador: uma de 2026 com 256 posições é da lista antiga
+  function lerCopaSalva() {
+    const c = load(KEY, null);
+    if (c && Array.isArray(c.ordem) && c.ordem.length === 256 && edDe(c.ed) !== '2026-256') c.ed = '2026-256';
+    return c;
+  }
   // as fases de um mata-mata com n músicas: jogos por fase, nomes e o primeiro jogo de cada fase
   function estrutura(n) {
     const jogos = [];
@@ -29,7 +37,7 @@
     const curto = (j) => (j === 8 ? 'Oitavas' : j === 4 ? 'Quartas' : j === 2 ? 'Semi' : j === 1 ? 'Final' : String(2 * j));
     return { JOGOS: jogos, FASES: jogos.map(nome), FASE_CURTA: jogos.map(curto), INICIO: jogos.map((_, r) => jogos.slice(0, r).reduce((a, b) => a + b, 0)) };
   }
-  let ed = '2026', N = 256, TOTAL = 255; // a edição aberta: músicas e jogos (o jogo TOTAL é o fim)
+  let ed = '2026', N = 128, TOTAL = 127; // a edição aberta: músicas e jogos (o jogo TOTAL é o fim)
   let FASES = [], JOGOS = [], INICIO = [], FASE_CURTA = [];
   function montarEdicao(e) { ed = edDe(e); N = EDICOES[ed].n; TOTAL = N - 1; ({ FASES, JOGOS, INICIO, FASE_CURTA } = estrutura(N)); }
   montarEdicao('2026');
@@ -38,7 +46,7 @@
 
   let musicas = [];
   let souDono = false;
-  let copa = null; // só no dono: { sala, dono, convite, ordem, venc: [0|1|2 x255], res: { jogo: {...} }, jogo }
+  let copa = null; // só no dono: { sala, dono, convite, ordem, venc: [0|1|2 x127], res: { jogo: {...} }, jogo }
   let sala = '', eu = null; // eu: { sid, chave, convite } nesta sala
   let snap = null; // a última foto da sala que chegou do servidor
   let es = null, relogio = -Infinity; // relogio: diferença servidor - este computador (ms)
@@ -1120,7 +1128,7 @@
 
   // ---------- tela inicial ----------
   function renderSetup() {
-    const salvo = load(KEY, null);
+    const salvo = lerCopaSalva();
     const box = $('cm-retomar');
     if (salvo && salvo.sala && Array.isArray(salvo.ordem)) {
       const E = EDICOES[edDe(salvo.ed)], es = estrutura(E.n), tot = E.n - 1;
@@ -1166,7 +1174,7 @@
     fetch('/api/clipe/status', { headers: clipHdr() }).then((r) => r.json()).then((j) => { clipLiberado = !!(j && j.on); $('cm-clipes-opt').hidden = !clipLiberado; }).catch(() => {});
 
     $('cm-criar').addEventListener('click', () => {
-      if (load(KEY, null) && !confirm('Criar uma sala nova descarta a Copa que está em andamento. Continuar?')) return;
+      if (lerCopaSalva() && !confirm('Criar uma sala nova descarta a Copa que está em andamento. Continuar?')) return;
       antesDeComecar(criar);
     });
     // convite: pelo link (ou guardado de antes, ao recarregar a página)
@@ -1219,13 +1227,13 @@
     // canal "teste": chat de mentira votando 1 ou 2
     Live.simulator(() => (Math.random() < 0.15 ? ['kkkk', 'que confronto', 'essa é fácil', '10/10'][Math.floor(Math.random() * 4)] : Math.random() < 0.58 ? '1' : '2'));
 
-    Kit.seg('cm-edicao', [['2026', '2026 · 256 músicas'], ['2016', '2016 · 128 músicas']], 'cm-edicao', '2026', mostrarEdicao);
+    Kit.seg('cm-edicao', [['2026', '2026 · 128 músicas'], ['2016', '2016 · 128 músicas']], 'cm-edicao', '2026', mostrarEdicao);
     Kit.seg('cm-modo', [['spotify', '🎧 Cada um no Spotify'], ['transmissao', '📺 Eu transmito o som']], 'cm-modo-som', 'spotify');
     mostrarEdicao(setting('cm-edicao', '2026'));
     usarEdicao('2026').then(() => {
       renderSetup();
       // o dono recarregou a página no meio da Copa: volta direto
-      const salvo = load(KEY, null);
+      const salvo = lerCopaSalva();
       if (salvo && salaUrl && salvo.sala === salaUrl) { copa = salvo; abrirComoDono(); }
       else if (/^[A-Z0-9]{6}$/.test(salaUrl) && convite && (Live.saved().channel || '') && conviteSalvo) abrirComoConvidado(salaUrl, convite);
     });
