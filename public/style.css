@@ -1595,6 +1595,7 @@ body.cm-jogando .cm-page { max-width: none; width: 100%; padding: 0; margin: 0; 
 .cm-ouvir { width: 100%; animation: aa-call 1.2s ease-in-out infinite; }
 .cm-som.call { animation: aa-call 1.2s ease-in-out infinite; }
 .cm-tempo { display: inline-flex; gap: 4px; align-items: center; }
+.cm-ed { margin: 0 0 14px; }
 .cm-tempo .seg-btn { padding: 6px 9px; font-size: .8rem; }
 .cm-vst.acabando { color: #ff8a65; background: rgb(255 138 101 / .16); }
 @media (prefers-reduced-motion: reduce) { .cm-ouvir, .cm-som.call { animation: none; } }
@@ -2542,3 +2543,16 @@ a.game.game-is-novo:hover { border-color: var(--acc); box-shadow: 0 0 0 1px colo
 .cc-mapa-pular:hover { background: rgb(255 255 255 / .22); }
 @media (prefers-reduced-motion: reduce) { .cc-mapa-j.now, .cc-mapa-taca-ic, .cc-mapa-ceu { animation: none; } }
 .cc-tecla { margin-left: .6em; padding: .15em .5em; border-radius: 6px; border: 1px solid rgb(0 0 0 / .25); background: rgb(0 0 0 / .18); font: 700 .72em/1.3 var(--font-mono); letter-spacing: .04em; vertical-align: middle; }
+
+/* Copa das Músicas: a janela do som (o Spotify do dono toca lá e o som vai para a sala) */
+.cs-body { min-height: 100vh; }
+.cs { max-width: 520px; margin: 0 auto; padding: 18px 18px 24px; }
+.cs-t { font-size: 1.3rem; margin: 0 0 8px; }
+.cs-status { color: var(--muted); margin: 0 0 14px; }
+.cs-status.error { color: var(--danger); }
+.cs-btns { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.cs-btns [hidden] { display: none; }
+.cs-sp { margin-bottom: 12px; }
+.cs-sp iframe { display: block; border-radius: 12px; }
+.cs-dica { color: var(--muted); font-size: .85rem; margin: 0; }
+.cm-sp-fora { margin: 0; padding: 10px 12px; color: var(--muted); font-size: .9rem; }
