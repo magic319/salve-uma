@@ -2562,3 +2562,6 @@ a.game.game-is-novo:hover { border-color: var(--acc); box-shadow: 0 0 0 1px colo
 .cm-som.on { border-color: var(--live, #3ddc84); color: var(--live, #3ddc84); }
 #cm-somdlg-msg { word-break: break-all; }
 #cm-somdlg-msg:empty { display: none; }
+#cm-somdlg { max-height: calc(100vh - 32px); overflow: auto; }
+.cm-somdlg-h { margin: 14px 0 6px; font-size: 1rem; }
+#cm-somdlg code { font-size: .85em; padding: 1px 5px; border-radius: 6px; background: rgb(255 255 255 / .08); }

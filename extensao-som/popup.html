@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Som da sala</title>
+  <style>
+    body { width: 300px; margin: 0; padding: 14px 16px 16px; background: #17151c; color: #f3efe8; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    h1 { margin: 0 0 8px; font-size: 16px; }
+    h1 span { color: #a59fb0; font-size: 13px; font-weight: 500; }
+    p { margin: 0 0 12px; }
+    #status.ruim { color: #ff8a7a; }
+    button { width: 100%; padding: 10px 12px; border: 0; border-radius: 10px; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+    #ligar { background: #53fc18; color: #0b1a05; }
+    #parar { background: #2a2730; color: #f3efe8; border: 1px solid #3a3642; }
+    button[hidden] { display: none; }
+    .dica { margin: 12px 0 0; color: #a59fb0; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <h1>📡 Som da sala <span id="sala"></span></h1>
+  <p id="status" role="status">Abrindo…</p>
+  <button type="button" id="ligar" hidden>Mandar o som para a sala</button>
+  <button type="button" id="parar" hidden>Parar o som da sala</button>
+  <p class="dica">O som desta aba da Copa vai para quem está na sala, sem a faixa cinza de compartilhamento. Dá para dar F5 na Copa que o som continua.</p>
+  <script src="popup.js"></script>
+</body>
+</html>

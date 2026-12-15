@@ -2,7 +2,7 @@
  * Roda num worker, fora da página: uma travada da página (ou ela ficar atrás de outra janela) não corta o som.
  * Envio: [2 bytes: tamanho][pacote]... um POST por vez, para os pacotes chegarem na ordem. */
 'use strict';
-let url = '', som = '', ativo = false, leitor = null;
+let url = '', som = '', aba = false, ativo = false, leitor = null, fimVisto = null;
 let enc = null, formato = '', fila = [], enviando = false, ouvintes = -1;
 
 function novoEncoder(a) {
@@ -49,11 +49,18 @@ function enviar() {
   let i = 0;
   for (const p of pac) { dv.setUint16(i, p.length); body.set(p, i + 2); i += 2 + p.length; }
   enviando = true;
-  fetch(url, { method: 'POST', headers: { 'X-Som': som, 'Content-Type': 'application/octet-stream' }, body, signal: AbortSignal.timeout(5000) })
+  const headers = { 'X-Som': som, 'Content-Type': 'application/octet-stream' };
+  if (aba) headers['X-Som-Aba'] = '1'; // o som é da própria aba da Copa (extensão)
+  fetch(url, { method: 'POST', headers, body, signal: AbortSignal.timeout(5000) })
     .then((r) => {
       return r.ok ? r.json() : null; // 404: o servidor reiniciou e o dono ainda não recriou a sala (segue tentando)
     })
-    .then((j) => { if (j && typeof j.ouvintes === 'number' && j.ouvintes !== ouvintes) { ouvintes = j.ouvintes; postMessage({ ouvintes }); } })
+    .then((j) => {
+      if (!j) return;
+      if (typeof j.ouvintes === 'number' && j.ouvintes !== ouvintes) { ouvintes = j.ouvintes; postMessage({ ouvintes }); }
+      // o dono clicou em "Parar o som da sala" na Copa: o número muda
+      if (typeof j.fim === 'number') { if (fimVisto === null) fimVisto = j.fim; else if (j.fim !== fimVisto) { fimVisto = j.fim; if (ativo) postMessage({ parou: true }); } }
+    })
     .catch(() => {}) // caiu ou demorou demais: segue com os próximos
     .finally(() => { enviando = false; if (fila.length >= 10) enviar(); });
 }
@@ -61,7 +68,7 @@ setInterval(enviar, 250); // manda o que sobrou (fim de música, som baixinho)
 
 onmessage = (e) => {
   const m = e.data || {};
-  if (m.cmd === 'ligar') { url = m.url; som = m.som; ativo = true; ler(m.readable); }
+  if (m.cmd === 'ligar') { url = m.url; som = m.som; aba = !!m.aba; ativo = true; fimVisto = null; ler(m.readable); }
   else if (m.cmd === 'parar') {
     ativo = false;
     try { if (leitor) leitor.cancel(); } catch {}

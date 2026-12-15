@@ -20,7 +20,14 @@
     $('cs-ligar').hidden = !valido || !conectado || !!stream;
     $('cs-ligar').textContent = parou ? '📡 Mandar o som de novo' : '📡 Começar a mandar o som';
     $('cs-parar').hidden = !stream;
-    if (!valido) status('Link incompleto. Na Copa das Músicas, clique em "📡 Mandar o som para a sala" e copie o link de novo.', true);
+    if (!valido) {
+      // aberta sem o link: quase sempre pela página da Copa de antes da atualização (ela abria esta janela sozinha)
+      let pelaCopa = false;
+      try { pelaCopa = !!(window.opener && window.opener.location.pathname.startsWith('/copa-das-musicas')); } catch {}
+      status(pelaCopa
+        ? 'A página da Copa que abriu esta janela é da versão antiga. Feche esta janela, dê F5 na Copa das Músicas e clique em "📡 Mandar o som para a sala" de novo: ela vai dar um link para abrir em outro navegador.'
+        : 'Link incompleto. Na Copa das Músicas, clique em "📡 Mandar o som para a sala", use "Copiar o link" e cole o link inteiro aqui.', true);
+    }
     else if (salaSumiu) status('A sala ' + sala + ' não está aberta agora. Abra a Copa no navegador do dono; esta janela continua sozinha quando a sala voltar.', true);
     else if (!conectado) status('Conectando à sala…');
     else if (stream) {

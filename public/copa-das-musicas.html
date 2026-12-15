@@ -57,26 +57,32 @@
       </details>
     </section>
 
-    <!-- o som do dono sai de uma janela aberta em OUTRO navegador: a faixa cinza de "compartilhando" fica só lá -->
+    <!-- o som do dono vai para a sala: pela extensão (desta aba) ou por uma janela aberta em OUTRO navegador -->
     <dialog class="aa-dlg" id="cm-somdlg" aria-labelledby="cm-somdlg-t">
       <form method="dialog">
         <h2 id="cm-somdlg-t">📡 Som da sala</h2>
         <div id="cm-somdlg-off">
-          <p>O navegador mostra uma faixa cinza de "compartilhando" em <strong>todas as abas e janelas</strong> dele enquanto manda o som. Para ela não aparecer na live, o som sai de <strong>outro navegador</strong>:</p>
+          <p>Quem está na sala ouve a música pelo seu Spotify, sem precisar do próprio. O navegador mostra uma faixa cinza de "compartilhando" quando um site manda som; para ela não aparecer na live, há dois jeitos:</p>
+          <h3 class="cm-somdlg-h">Pela extensão (recomendado)</h3>
           <ol>
-            <li>Clique em <strong>Copiar o link</strong>.</li>
-            <li>Abra outro navegador no seu PC (o <strong>Edge</strong> já vem no Windows; serve Chrome, Opera ou Brave) e cole o link.</li>
-            <li>Lá, entre na sua conta do Spotify se precisar, clique em <strong>Começar a mandar o som</strong> e permita compartilhar o áudio.</li>
+            <li>Baixe a extensão: <a href="/conteudinho-som.zip" download>conteudinho-som.zip</a>, e descompacte a pasta.</li>
+            <li>Abra <code>brave://extensions</code> (no Chrome, <code>chrome://extensions</code>; no Edge, <code>edge://extensions</code>), ligue o <strong>Modo de desenvolvedor</strong>, clique em <strong>Carregar sem compactação</strong> e escolha a pasta.</li>
+            <li>Nesta aba da Copa, clique no ícone da extensão (fica no 🧩) e em <strong>Mandar o som para a sala</strong>.</li>
           </ol>
-          <p class="note">A música toca nessa janela e vai para a sala. O Spotify desta página fica parado e só comanda; o som que você ouve vem de lá. A janela pode ficar minimizada, mas não feche.</p>
+          <p class="note">Instala uma vez só. O som sai desta aba, o seu Spotify continua tocando aqui e dá para dar F5 sem parar o som.</p>
+          <h3 class="cm-somdlg-h">Ou por outro navegador</h3>
+          <ol>
+            <li>Clique em <strong>Copiar o link</strong> e cole em outro navegador do PC (o <strong>Edge</strong> já vem no Windows).</li>
+            <li>Lá, entre no Spotify se precisar, clique em <strong>Começar a mandar o som</strong> e permita compartilhar o áudio.</li>
+          </ol>
+          <p class="note">A faixa cinza fica só nesse outro navegador, que pode ficar minimizado. O Spotify desta página fica parado e só comanda.</p>
         </div>
         <div id="cm-somdlg-on" hidden>
-          <p><strong>O som da sala está ligado</strong><span id="cm-somdlg-n"></span>: a janela do som está tocando as músicas da Copa para quem está na sala.</p>
-          <p class="note">Para mandar de outro navegador, pare aqui e abra o link de novo lá.</p>
+          <p><strong>O som da sala está ligado</strong><span id="cm-somdlg-n"></span>: <span id="cm-somdlg-de"></span>.</p>
         </div>
         <p class="note" id="cm-somdlg-msg" role="status"></p>
         <div class="aa-dlg-btns">
-          <button type="button" class="btn btn-live" id="cm-somdlg-copiar">Copiar o link</button>
+          <button type="button" class="btn btn-ghost" id="cm-somdlg-copiar">Copiar o link</button>
           <button type="button" class="btn btn-ghost" id="cm-somdlg-aqui" title="A faixa cinza aparece neste navegador também">Abrir neste navegador</button>
           <button type="button" class="btn btn-ghost" id="cm-somdlg-parar" hidden>Parar o som da sala</button>
           <button class="link-btn" value="">Fechar</button>
