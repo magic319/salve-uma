@@ -54,15 +54,34 @@
 
   // ---------- a chave ----------
   const faseDe = (g, ini = INICIO) => { let r = 0; while (r < ini.length - 1 && g >= ini[r + 1]) r++; return r; };
-  // a música do lado (1 ou 2) do jogo g: na 1ª fase vem do sorteio; depois, de quem venceu os dois jogos de baixo
-  function musicaDe(g, lado, ordem, venc) {
-    const r = faseDe(g), k = g - INICIO[r];
-    if (r === 0) return ordem[2 * k + (lado - 1)];
-    const filho = INICIO[r - 1] + 2 * k + (lado - 1);
-    const v = venc[filho];
-    return v ? musicaDe(filho, v, ordem, venc) : -1;
+  // sorteio de uma fase: embaralha as n vagas com um gerador que parte da semente da Copa e do número da
+  // fase (o dono e quem acompanha chegam no mesmo sorteio sem mandar nada além da semente)
+  const sorteios = new Map();
+  function sorteioFase(sem, r, n) {
+    const chave = sem + ':' + r + ':' + n;
+    if (sorteios.has(chave)) return sorteios.get(chave);
+    let a = (sem ^ Math.imul(r + 1, 0x9e3779b1)) >>> 0;
+    const rnd = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const p = [...Array(n).keys()];
+    for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
+    sorteios.set(chave, p);
+    return p;
   }
-  const chaveAtual = () => (souDono ? { ordem: copa.ordem, venc: copa.venc } : snap && snap.chave && edDe(snap.chave.ed) === ed ? { ordem: snap.chave.ordem, venc: [...snap.chave.venc].map((c) => (c === '-' ? 0 : Number(c))) } : null);
+  // a fase r já foi sorteada? (com semente, só quando todos os jogos da fase de baixo acabaram)
+  const faseSorteada = (r, c) => { if (r === 0 || c.sem == null) return true; for (let x = INICIO[r - 1]; x < INICIO[r]; x++) if (!c.venc[x]) return false; return true; };
+  // a música do lado (1 ou 2) do jogo g: na 1ª fase vem do sorteio; depois, de quem venceu os jogos de baixo.
+  // Copa com semente (c.sem): a cada fase os vencedores são sorteados de novo nos confrontos.
+  // Copa antiga, sem semente: a chave fixa (o jogo k pega os vencedores dos jogos 2k e 2k+1 de baixo).
+  function musicaDe(g, lado, c) {
+    const r = faseDe(g), k = g - INICIO[r];
+    if (r === 0) return c.ordem[2 * k + (lado - 1)];
+    if (!faseSorteada(r, c)) return -1;
+    const vaga = 2 * k + (lado - 1);
+    const filho = INICIO[r - 1] + (c.sem == null ? vaga : sorteioFase(c.sem, r, 2 * JOGOS[r])[vaga]);
+    const v = c.venc[filho];
+    return v ? musicaDe(filho, v, c) : -1;
+  }
+  const chaveAtual = () => (souDono ? { ordem: copa.ordem, venc: copa.venc, sem: copa.sem } : snap && snap.chave && edDe(snap.chave.ed) === ed ? { ordem: snap.chave.ordem, venc: [...snap.chave.venc].map((c) => (c === '-' ? 0 : Number(c))), sem: snap.chave.sem } : null);
 
   // ---------- conversa com o servidor ----------
   async function api(path, opts) {
@@ -81,7 +100,7 @@
     if (!souDono) return;
     clearTimeout(envioChave);
     envioChave = setTimeout(() => {
-      const body = JSON.stringify({ ed, ordem: copa.ordem, venc: copa.venc.map((v) => (v ? String(v) : '-')).join('') });
+      const body = JSON.stringify({ ed, ordem: copa.ordem, venc: copa.venc.map((v) => (v ? String(v) : '-')).join(''), ...(copa.sem != null ? { sem: copa.sem } : {}) });
       fetch(API + '/' + sala + '/chave', { method: 'POST', headers: { 'X-Dono': copa.dono, 'Content-Type': 'text/plain' }, body })
         .then((r) => { if (r.status === 404) recriar(); })
         .catch(() => setTimeout(enviarChave, 3000));
@@ -303,7 +322,7 @@
     $('cm-segs').replaceChildren(); // as fases mudam (8 ou 7)
     return j;
   }
-  const ladoMusica = (lado) => { const c = chaveAtual(), g = jogoAtual(); const i = c && g >= 0 ? musicaDe(g, lado, c.ordem, c.venc) : -1; return musicas[i] ? i : -1; };
+  const ladoMusica = (lado) => { const c = chaveAtual(), g = jogoAtual(); const i = c && g >= 0 ? musicaDe(g, lado, c) : -1; return musicas[i] ? i : -1; };
   function salvarCopa() { if (souDono) save(KEY, copa); }
 
   async function criar() {
@@ -314,7 +333,7 @@
       await usarEdicao(setting('cm-edicao', '2026')); // a lista antes de criar a sala
       const j = await api('/sala', { json: {} });
       const modoSom = setting('cm-modo-som', 'spotify') === 'transmissao' ? 'transmissao' : 'spotify';
-      copa = { sala: j.sala, dono: j.dono, convite: j.convite, ed, modoSom, ordem: shuffle([...Array(N).keys()]), venc: Array(TOTAL).fill(0), res: {}, jogo: 0, criada: Date.now() };
+      copa = { sala: j.sala, dono: j.dono, convite: j.convite, ed, modoSom, ordem: shuffle([...Array(N).keys()]), sem: Math.floor(Math.random() * 4294967296), venc: Array(TOTAL).fill(0), res: {}, jogo: 0, criada: Date.now() };
       save(KEY, copa); // salva já (o salvarCopa só salva depois de abrir como dono: recarregar logo depois de criar perdia a Copa)
       await abrirComoDono();
     } catch { $('cm-erro').textContent = 'Não deu para criar a sala agora. Tente de novo.'; }
@@ -920,7 +939,8 @@
     const fim = pub.votacao === 'fim' || g >= TOTAL;
     const r = g >= 0 && g < TOTAL ? faseDe(g) : JOGOS.length - 1;
     $('cm-fase').textContent = fim ? 'Fim da Copa' : FASES[r];
-    $('cm-jogo').textContent = fim || g < 0 ? '' : JOGOS[r] > 1 ? 'Confronto ' + (g - INICIO[r] + 1) + ' de ' + JOGOS[r] : 'Valendo a taça';
+    const ch = chaveAtual(), novoSorteio = !fim && g >= 0 && r > 0 && g === INICIO[r] && JOGOS[r] > 1 && ch && ch.sem != null; // 1º confronto de uma fase sorteada de novo
+    $('cm-jogo').textContent = fim || g < 0 ? '' : JOGOS[r] > 1 ? 'Confronto ' + (g - INICIO[r] + 1) + ' de ' + JOGOS[r] + (novoSorteio ? ' · 🎲 confrontos sorteados de novo' : '') : 'Valendo a taça';
     $('cm-salatag').textContent = [fim || g < 0 ? '' : 'Jogo ' + (g + 1) + ' de ' + TOTAL, sala ? 'Sala ' + sala : ''].filter(Boolean).join(' · ');
     $('cm-screen').classList.toggle('fim', fim);
     renderSegs(g, fim);
@@ -1080,9 +1100,9 @@
     const c = chaveAtual();
     if (!c) return;
     const F = TOTAL - 1; // a final
-    const campea = musicaDe(F, c.venc[F] || 1, c.ordem, c.venc);
-    const vice = musicaDe(F, c.venc[F] === 1 ? 2 : 1, c.ordem, c.venc);
-    const semis = [F - 2, F - 1].map((g) => musicaDe(g, c.venc[g] === 1 ? 2 : 1, c.ordem, c.venc));
+    const campea = musicaDe(F, c.venc[F] || 1, c);
+    const vice = musicaDe(F, c.venc[F] === 1 ? 2 : 1, c);
+    const semis = [F - 2, F - 1].map((g) => musicaDe(g, c.venc[g] === 1 ? 2 : 1, c));
     const m = (i) => musicas[i] || { t: '—', a: '', c: '' };
     const k = 'fim|' + campea;
     if (box.dataset.k === k) return;
@@ -1115,8 +1135,9 @@
     const itens = [];
     for (let k = 0; k < JOGOS[faseVista]; k++) {
       const j = INICIO[faseVista] + k;
-      const a = musicaDe(j, 1, c.ordem, c.venc), b = musicaDe(j, 2, c.ordem, c.venc), v = c.venc[j];
-      const lado = (i, n) => el('span', { class: 'cm-ch-m' + (v === n ? ' v' : v ? ' x' : '') }, [i >= 0 ? el('img', { src: musicas[i].c, alt: '', loading: 'lazy' }) : null, el('span', { text: i >= 0 ? musicas[i].t + ' · ' + musicas[i].a : 'a definir' })]);
+      const a = musicaDe(j, 1, c), b = musicaDe(j, 2, c), v = c.venc[j];
+      const aDefinir = faseSorteada(faseVista, c) ? 'a definir' : 'sorteio quando a fase anterior acabar';
+      const lado = (i, n) => el('span', { class: 'cm-ch-m' + (v === n ? ' v' : v ? ' x' : '') }, [i >= 0 ? el('img', { src: musicas[i].c, alt: '', loading: 'lazy' }) : null, el('span', { text: i >= 0 ? musicas[i].t + ' · ' + musicas[i].a : aDefinir })]);
       const r = res[j];
       itens.push(el('li', { class: 'cm-ch-jogo' + (j === jogoAtual() ? ' atual' : '') }, [
         el('small', { text: '#' + (k + 1) + (r && r.c1 + r.c2 ? ' · chat ' + pct(r.c1, r.c2) + '% × ' + pct(r.c2, r.c1) + '%' : '') }),
