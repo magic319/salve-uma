@@ -482,20 +482,25 @@
     if (pub.clipes) { const id = await clipeDe(i); if (id) { src = 'yt'; yt = id; } }
     pub.tocando = { lado, src, yt, id: musicas[i].id, tocando: true, pos: 0 };
     alvo = { lado, src, yt, tocando: true, pos: 0, em: Date.now() };
-    seguir();
+    esperarInicio();
+    seguir(true);
     enviarEstado(); render();
   }
   function pausarOuTocar() {
     somLiberado = true;
     if (!souDono) return liberarSom();
     if (!alvo) return tocar(1);
-    const pos = posAgora();
+    let pos = alvo.tocando ? posAgora() : esperado(alvo);
+    if (!alvo.tocando && acabou(pos)) pos = 0; // acabou: toca de novo do começo
     alvo = Object.assign({}, alvo, { tocando: !alvo.tocando, pos, em: Date.now() });
     pub.tocando = Object.assign({}, pub.tocando, { tocando: alvo.tocando, pos });
-    seguir(); enviarEstado(); render();
+    if (alvo.tocando) esperarInicio(); else SP.esperaInicio = 0;
+    seguir(true); enviarEstado(); render();
   }
   function irPara(ms) {
     if (!souDono || !alvo) return;
+    const i = ladoMusica(alvo.lado);
+    ms = Math.max(0, Math.min(ms, (i >= 0 ? musicas[i].d * 1000 : ms) - 1000)) || 0;
     alvo = Object.assign({}, alvo, { pos: ms, em: Date.now() });
     pub.tocando = Object.assign({}, pub.tocando, { pos: ms });
     seguir(true); enviarEstado();
@@ -508,12 +513,20 @@
   // a posição de verdade (a do player que está tocando)
   function posAgora() {
     if (alvo && alvo.src === 'yt' && !ytRuim.has(alvo.yt) && yt && ytPronto && ytVid === alvo.yt) return (yt.getCurrentTime() || 0) * 1000;
-    if (alvo && pelaTransmissao()) return esperado(alvo); // nada toca aqui: a posição anda pelo relógio do dono
-    return SP.pos + (SP.tocando && SP.andando ? performance.now() - SP.at : 0);
+    // no Spotify vale a posição combinada (o dono vai copiando a do player dele quando ela é confiável): um
+    // soluço do player (avisar 0 no meio da música, demorar a obedecer um pulo) não manda a sala de volta para o começo
+    if (alvo) return posSala(alvo);
+    return SP.pos;
+  }
+  // o que esta pessoa está ouvindo agora (para a letra): o player daqui, quando ele está andando direitinho
+  function posOuvida() {
+    const agora = performance.now();
+    if (alvo && alvo.tocando && spAtivo() && agora - SP.ultimoAndando < 2500 && agora - SP.seekEm > 2500 && agora - SP.trocouEm > 2500) return SP.pos + (agora - SP.at);
+    return posAgora();
   }
   // o dono conta onde está (de 5 em 5 s, para quem acompanha não sair do tempo)
   setInterval(() => {
-    if (!souDono || !alvo || !alvo.tocando || !pub.tocando) return;
+    if (!souDono || !alvo || !alvo.tocando || !pub.tocando || esperandoInicio()) return;
     const pos = posAgora();
     alvo = Object.assign({}, alvo, { pos, em: Date.now() });
     pub.tocando = Object.assign({}, pub.tocando, { pos });
@@ -549,82 +562,298 @@
   }
 
   // Spotify (o player pequeno no rodapé é quem toca; o site comanda)
-  const SP = { ctrl: null, uri: '', pos: 0, dur: 0, tocando: false, andando: false, at: 0, novo: true, trocouEm: 0, seekEm: 0, vigia: null };
-  let spApi = null;
+  // geracao: o número do player que vale agora (cada player criado ganha um); avisos de outro player são ignorados.
+  // cmdEm: quando o site mandou o último comando (o Spotify demora um pouco a obedecer e avisar).
+  // esperaInicio: o dono mandou tocar e o Spotify dele ainda não começou (o relógio da sala espera por ele).
+  const SP = { ctrl: null, caixa: null, uri: '', pos: 0, dur: 0, tocando: false, andando: false, at: 0, ultimoAndando: 0, repulos: 0, novo: true, trocouEm: 0, seekEm: 0, cmdEm: 0, pronto: false, criando: false, criadoEm: 0, prontoEm: 0, geracao: 0, tentativas: 0, recriacoes: 0, parado: false, retomar: 0, fim: false, esperaInicio: 0, querTocar: false };
+  // o player reserva: fica carregado, escondido atrás do outro, com a mesma música. Se o player trava,
+  // a troca é na hora (criar um player do zero leva alguns segundos)
+  const RES = { ctrl: null, caixa: null, uri: '', pronto: false, criando: false, criadoEm: 0, geracao: 0 };
+  let spApi = null, spSeq = 0;
   const spEspera = [];
   window.onSpotifyIframeApiReady = (a) => { spApi = a; spEspera.splice(0).forEach((f) => f(a)); };
+  // a biblioteca do player do Spotify. Se não chegar em 15 s, este pedido desiste (o vigia pede de novo depois);
+  // ela continua carregando e não é pedida duas vezes (só de novo se o carregamento deu erro)
   function spotifyApi() {
-    return new Promise((resolve) => {
-      if (spApi) return resolve(spApi);
+    if (spApi) return Promise.resolve(spApi);
+    return new Promise((resolve, reject) => {
       spEspera.push(resolve);
-      if (!document.querySelector('script[data-spotify]')) document.head.append(el('script', { src: 'https://open.spotify.com/embed/iframe-api/v1', async: true, 'data-spotify': '1' }));
+      if (!document.querySelector('script[data-spotify]')) {
+        const s = el('script', { src: 'https://open.spotify.com/embed/iframe-api/v1', async: true, 'data-spotify': '1' });
+        s.onerror = () => s.remove();
+        document.head.append(s);
+      }
+      setTimeout(() => {
+        if (spApi) return;
+        const k = spEspera.indexOf(resolve);
+        if (k >= 0) spEspera.splice(k, 1);
+        reject(new Error('spotify-api'));
+      }, 15000);
     });
   }
-  function spCriar() {
-    if (SP.criando) return;
-    SP.criando = true;
-    const primeira = ladoMusica(1) >= 0 ? ladoMusica(1) : 0;
-    const uri = 'spotify:track:' + musicas[primeira].id;
-    const pronto = (ctrl) => {
-      SP.ctrl = ctrl;
-      SP.uri = uri;
-      ctrl.addListener('ready', () => { SP.pronto = true; seguir(true); });
-      ctrl.addListener('playback_update', (e) => spAviso(e && e.data));
-    };
-    const holder = el('div');
-    $('cm-sp').replaceChildren(holder);
-    spotifyApi().then((a) => a.createController(holder, { uri, width: '100%', height: 80 }, pronto));
+  const spUriDe = (i) => 'spotify:track:' + musicas[i].id;
+  // a música que o player deve ter carregada (a que toca agora; antes de tocar, a 1 do confronto)
+  function spUriAlvo() {
+    let i = -1;
+    try { i = alvo && ladoMusica(alvo.lado) >= 0 ? ladoMusica(alvo.lado) : ladoMusica(1); } catch { /* ainda na tela inicial */ }
+    if (i < 0) i = 0;
+    return musicas[i] ? spUriDe(i) : '';
   }
+  // cria um player do Spotify dentro de uma caixa nova em #cm-sp (o Spotify troca o holder pelo iframe dele)
+  // vale(): este player ainda é o que se quer? criado(ctrl): o Spotify entregou o controle; pronto(): carregou
+  function spNovoPlayer(uri, reserva, meu, vale, criado, pronto) {
+    const holder = el('div'), caixa = el('div', { class: 'cm-sp-caixa' + (reserva ? ' reserva' : '') }, [holder]);
+    if (reserva) $('cm-sp').append(caixa);
+    else { [...$('cm-sp').children].forEach((n) => { if (n !== RES.caixa) n.remove(); }); $('cm-sp').prepend(caixa); }
+    return spotifyApi().then((a) => a.createController(holder, { uri, width: '100%', height: 80 }, (ctrl) => {
+      if (!vale()) { try { ctrl.destroy(); } catch { /* nada */ } caixa.remove(); return; }
+      criado(ctrl);
+      ctrl.addListener('ready', () => { if (vale()) pronto(); });
+      ctrl.addListener('playback_update', (e) => { if (meu === SP.geracao) spAviso(e && e.data); });
+    })).then(() => caixa);
+  }
+  function spCriar() {
+    if (SP.criando || SP.ctrl) return;
+    const uri = spUriAlvo();
+    if (!uri) return;
+    const meu = SP.geracao = ++spSeq;
+    Object.assign(SP, { criando: true, pronto: false, criadoEm: performance.now(), tentativas: 0 });
+    const vale = () => meu === SP.geracao;
+    spNovoPlayer(uri, false, meu, vale,
+      (ctrl) => Object.assign(SP, { ctrl, uri, novo: true, pos: 0, dur: 0, tocando: false, andando: false, fim: false, querTocar: false }),
+      () => { Object.assign(SP, { pronto: true, criando: false, prontoEm: performance.now() }); seguir(true); }
+    ).catch(() => { if (vale()) SP.criando = false; });
+    SP.caixa = $('cm-sp').firstElementChild;
+  }
+  // joga o player fora e cria outro (sem reserva pronta)
+  function spRecriar() {
+    spSemReserva();
+    SP.geracao = ++spSeq;
+    const velho = SP.ctrl;
+    Object.assign(SP, { ctrl: null, pronto: false, criando: false, uri: '', tocando: false, andando: false, recriacoes: SP.recriacoes + 1 });
+    try { if (velho) velho.destroy(); } catch { /* nada */ }
+    spCriar();
+  }
+  function spCriarReserva() {
+    if (RES.criando || RES.ctrl) return;
+    const uri = SP.uri || spUriAlvo();
+    if (!uri) return;
+    const meu = RES.geracao = ++spSeq;
+    Object.assign(RES, { criando: true, pronto: false, criadoEm: performance.now(), uri });
+    const vale = () => meu === RES.geracao;
+    spNovoPlayer(uri, true, meu, vale,
+      (ctrl) => { RES.ctrl = ctrl; },
+      () => {
+        Object.assign(RES, { pronto: true, criando: false });
+        // a música mudou enquanto ela carregava: carrega a de agora (parada)
+        if (SP.uri && RES.uri !== SP.uri) { try { RES.ctrl.loadUri(SP.uri); RES.uri = SP.uri; } catch { /* nada */ } }
+      }
+    ).catch(() => { if (vale()) spSemReserva(); });
+    RES.caixa = $('cm-sp').lastElementChild;
+  }
+  function spSemReserva() {
+    if (!RES.caixa && !RES.ctrl && !RES.criando) return;
+    RES.geracao = ++spSeq;
+    const { ctrl, caixa } = RES;
+    Object.assign(RES, { ctrl: null, caixa: null, uri: '', pronto: false, criando: false });
+    try { if (ctrl) ctrl.destroy(); } catch { /* nada */ }
+    if (caixa) caixa.remove();
+  }
+  // o player travou: a reserva (já carregada) passa a ser o player, e o travado vai embora
+  function spUsarReserva() {
+    const velho = SP.ctrl, caixaVelha = SP.caixa;
+    Object.assign(SP, { ctrl: RES.ctrl, caixa: RES.caixa, geracao: RES.geracao, uri: RES.uri, pronto: true, criando: false, prontoEm: performance.now(), novo: true, pos: 0, dur: 0, tocando: false, andando: false, fim: false, retomar: 0, querTocar: false, trocouEm: performance.now(), recriacoes: SP.recriacoes + 1 });
+    RES.caixa.classList.remove('reserva');
+    Object.assign(RES, { ctrl: null, caixa: null, uri: '', pronto: false, criando: false });
+    try { if (velho) velho.destroy(); } catch { /* nada */ }
+    if (caixaVelha) caixaVelha.remove();
+    seguir(true);
+  }
+  function spComando(nome) {
+    if (!SP.ctrl || !SP.pronto) return;
+    SP.cmdEm = performance.now();
+    SP.querTocar = nome !== 'pause';
+    if (nome !== 'pause') SP.fim = false;
+    try { (SP.ctrl[nome] || SP.ctrl.play).call(SP.ctrl); } catch { /* o vigia tenta de novo */ }
+  }
+  function spSeek(ms) {
+    if (!SP.ctrl || !SP.pronto) return;
+    SP.seekEm = SP.cmdEm = performance.now(); SP.fim = false;
+    // o Spotify só pula de segundo em segundo e ignora pulo para menos de 1 s: o começo é restart()
+    const seg = Math.round(Math.max(0, ms) / 1000);
+    try { if (seg < 1) (SP.ctrl.restart || SP.ctrl.play).call(SP.ctrl); else SP.ctrl.seek(seg); } catch { /* nada */ }
+  }
+  // tocar: no meio da música, resume() (play() volta para o começo); do começo ou depois do fim, play()
+  // e, se a sala já está mais adiante, pula para lá assim que começar
+  function spTocar(quer) {
+    if (SP.pos > 1500 && !SP.fim && SP.ctrl && SP.ctrl.resume) { if (Math.abs(SP.pos - quer) > 1500) spSeek(quer); spComando('resume'); }
+    else { spComando('play'); if (quer > 3000) SP.retomar = quer; }
+  }
+  // carrega a música de novo e toca (o que resolvia na mão: trocar de música e voltar)
+  function spRecarregar() { SP.uri = ''; seguir(true); }
   function spSeguir(uri, a, forcarPos) {
-    if (!SP.ctrl) return spCriar();
+    if (!SP.ctrl || !SP.pronto) { if (!SP.ctrl && !SP.criando) spCriar(); return; } // quando ficar pronto, ele segue sozinho
+    const quer = posSala(a);
     if (SP.uri !== uri) {
-      SP.uri = uri; SP.novo = false; SP.trocouEm = performance.now();
-      SP.pos = 0; SP.andando = false;
-      SP.ctrl.loadUri(uri);
-      if (a.tocando && somLiberado) { SP.ctrl.play(); if (forcarPos && esperado(a) > 3000) SP.retomar = esperado(a); spVigiar(); }
+      Object.assign(SP, { uri, novo: false, trocouEm: performance.now(), pos: 0, dur: 0, andando: false, tocando: false, fim: false, retomar: 0, querTocar: false });
+      SP.cmdEm = performance.now();
+      try { SP.ctrl.loadUri(uri); } catch { /* o vigia tenta de novo */ }
+      if (a.tocando && somLiberado) { spComando('play'); if ((forcarPos || !souDono) && quer > 3000) SP.retomar = quer; }
+      // a reserva acompanha a música (carregada, parada)
+      if (RES.ctrl && RES.pronto && RES.uri !== uri) { try { RES.ctrl.loadUri(uri); RES.uri = uri; } catch { /* nada */ } }
       return;
     }
     if (a.tocando && somLiberado) {
-      if (!SP.tocando || !SP.andando) { (SP.pos > 1500 ? (SP.ctrl.resume || SP.ctrl.togglePlay) : SP.ctrl.play).call(SP.ctrl); spVigiar(); }
-      if (forcarPos) { SP.ctrl.seek(esperado(a) / 1000); SP.seekEm = performance.now(); }
-    } else if (SP.tocando) SP.ctrl.pause();
+      if (acabou(quer)) return; // a música já acabou
+      // já está tocando (ou carregando para tocar): só acerta o lugar. Mandar play() de novo faz o Spotify
+      // voltar para o começo, e era isso que desfazia os pulos
+      if (SP.tocando) { if (forcarPos) spSeek(quer); return; }
+      if (forcarPos || performance.now() - SP.cmdEm > 1500) spTocar(quer);
+    } else if (SP.tocando || SP.querTocar) spComando('pause');
   }
-  // se em 4 s não começar a andar, manda tocar de novo
-  function spVigiar() {
-    clearTimeout(SP.vigia);
-    const deveTocar = () => alvo && alvo.tocando && alvo.src !== 'yt' && !SP.andando && SP.ctrl && somLiberado && !pelaTransmissao();
-    SP.vigia = setTimeout(() => {
-      if (!deveTocar()) return;
-      SP.ctrl.play();
-      // continuou parado: o navegador barrou o som (quem acompanha precisa clicar de novo)
-      SP.vigia = setTimeout(() => { if (deveTocar() && !souDono) { SP.parado = true; renderPlayer(); } }, 4000);
-    }, 4000);
+  function spPausar() { if (SP.ctrl && SP.pronto && (SP.tocando || SP.querTocar)) spComando('pause'); }
+  // dono: começou a tocar depois de esperar; a sala conta a partir de onde o player dele está
+  function recomecarRelogio(pos) {
+    SP.esperaInicio = 0;
+    if (Math.abs(pos - esperado(alvo)) <= 800) return;
+    alvo = Object.assign({}, alvo, { pos, em: Date.now() });
+    pub.tocando = Object.assign({}, pub.tocando, { pos });
+    enviarEstado();
   }
-  function spPausar() { if (SP.ctrl && SP.tocando) SP.ctrl.pause(); }
   function spAviso(d) {
     if (!d) return;
-    const pos = d.position || 0;
+    const agora = performance.now(), pos = d.position || 0;
     if (!SP.novo) { if (pos < 3000) SP.novo = true; else return; } // ainda é a música anterior
-    if (SP.retomar && !d.isPaused && pos > 0) { const r = SP.retomar; SP.retomar = 0; if (r < (d.duration || Infinity) - 1500) { SP.ctrl.seek(r / 1000); SP.seekEm = performance.now(); return; } }
+    if (SP.retomar && !d.isPaused && pos > 0) { const r = SP.retomar; SP.retomar = 0; if (r < (d.duration || Infinity) - 1500) { spSeek(r); return; } }
+    const antes = SP.pos, tocavaAntes = SP.andando;
     const andando = !d.isPaused && pos > 0 && pos !== SP.pos;
-    Object.assign(SP, { tocando: !d.isPaused, andando, pos, dur: d.duration || SP.dur, at: performance.now() });
-    if (andando && SP.parado) { SP.parado = false; renderPlayer(); }
+    // a música acabou: o Spotify para no fim (ou volta para o começo parado)
+    const fim = !!d.duration && d.isPaused && (tocavaAntes || agora - SP.cmdEm > 2500) && (pos >= d.duration - 1500 || (pos < 1500 && tocavaAntes && antes >= d.duration - 3000));
+    Object.assign(SP, { tocando: !d.isPaused, andando, pos: fim ? d.duration : pos, dur: d.duration || SP.dur, at: agora, fim: SP.fim || fim });
+    if (andando) { SP.tentativas = 0; SP.ultimoAndando = agora; if (SP.parado) { SP.parado = false; renderPlayer(); } }
     // prévia de 30 s: o player não achou o login do Spotify neste navegador
     const i = alvo ? ladoMusica(alvo.lado) : -1;
     const previa = i >= 0 && d.duration && d.duration <= 31500 && musicas[i].d > 40;
     if (previa) avisoPrevia();
-    // quem acompanha: saiu mais de 2,5 s do dono, pula para o lugar certo
-    if (!souDono && !previa && alvo && alvo.tocando && alvo.src !== 'yt' && andando && performance.now() - SP.seekEm > 4000 && performance.now() - SP.trocouEm > 2500) {
-      const quer = esperado(alvo);
-      if (Math.abs(quer - pos) > 2500 && quer < (d.duration || Infinity) - 1000) { SP.ctrl.seek(quer / 1000); SP.seekEm = performance.now(); }
+    if (!alvo || alvo.src === 'yt' && !ytRuim.has(alvo.yt)) return;
+    const semComando = agora - SP.cmdEm > 2500 && agora - SP.trocouEm > 3000;
+    if (souDono) {
+      if (fim && alvo.tocando) return fimDaMusica(d.duration);
+      if (andando && alvo.tocando && SP.esperaInicio) {
+        if (agora - SP.seekEm < 4000 && Math.abs(pos - alvo.pos) > 2500) return; // o pulo para onde ele mandou ainda vai pegar
+        return recomecarRelogio(pos);
+      }
+      // o dono mexeu no próprio player do Spotify (play/pause lá dentro): vale para a sala toda
+      if (semComando && !fim) {
+        if (alvo.tocando && d.isPaused && !d.isBuffering && tocavaAntes) return mudarPeloPlayer(false, pos);
+        if (!alvo.tocando && andando && !SP.querTocar) return mudarPeloPlayer(true, pos);
+      }
+      if (andando && alvo.tocando) {
+        const diff = pos - esperado(alvo);
+        if (Math.abs(diff) <= 3000) { if (agora - SP.seekEm > 1500) { alvo.pos = pos; alvo.em = Date.now(); SP.repulos = 0; } }
+        else if (agora - SP.seekEm < 6000 && SP.repulos < 3) { if (agora - SP.seekEm > 2000) { SP.repulos++; spSeek(esperado(alvo)); } } // o pulo ainda não pegou: pede de novo
+        else if (semComando) mudarPeloPlayer(true, pos); // o dono pulou no próprio player do Spotify
+      }
+      // o Spotify começou atrasado um play que já não vale (o dono pausou antes de ele começar): para
+      if (!alvo.tocando && !d.isPaused && SP.querTocar && agora - SP.cmdEm > 800) spComando('pause');
+      return;
     }
-    // pediram para parar, mas o Spotify continuou (ele segue tocando ao trocar de música)
-    if (alvo && !alvo.tocando && !d.isPaused && SP.ctrl) SP.ctrl.pause();
-    if (souDono && alvo && alvo.src !== 'yt' && andando) { alvo.pos = pos; alvo.em = Date.now(); }
+    // quem acompanha: saiu mais de 2,5 s do dono, pula para o lugar certo
+    if (!previa && alvo.tocando && andando && agora - SP.seekEm > 4000 && agora - SP.trocouEm > 2500) {
+      const quer = esperado(alvo);
+      if (Math.abs(quer - pos) > 2500 && quer < (d.duration || Infinity) - 1000) spSeek(quer);
+    }
+    // o dono pausou e este player continuou (ou a pessoa apertou play no player): para de novo
+    if (!alvo.tocando && !d.isPaused && agora - SP.cmdEm > 1500) spComando('pause');
+  }
+  // dono: a música chegou ao fim; fica parada no fim para todo mundo
+  function fimDaMusica(dur) {
+    SP.esperaInicio = 0;
+    alvo = Object.assign({}, alvo, { tocando: false, pos: dur, em: Date.now() });
+    pub.tocando = Object.assign({}, pub.tocando, { tocando: false, pos: dur });
+    enviarEstado(); renderPlayer();
+  }
+  function mudarPeloPlayer(tocando, pos) {
+    SP.esperaInicio = 0;
+    alvo = Object.assign({}, alvo, { tocando, pos, em: Date.now() });
+    pub.tocando = Object.assign({}, pub.tocando, { tocando, pos });
+    enviarEstado(); render();
+  }
+  // a duração de verdade do que está tocando (a prévia do Spotify tem 30 s; o clipe tem a dele)
+  function durAgora() {
+    if (!alvo) return 0;
+    if (alvo.src === 'yt' && !ytRuim.has(alvo.yt) && yt && ytPronto && ytVid === alvo.yt) return (yt.getDuration() || 0) * 1000;
+    const i = ladoMusica(alvo.lado);
+    if (i < 0) return 0;
+    return SP.uri === spUriDe(i) && SP.dur ? SP.dur : musicas[i].d * 1000;
+  }
+  const acabou = (ms) => { const d = durAgora(); return d > 0 && ms >= d - 1500; };
+  const spAtivo = () => !!alvo && !(alvo.src === 'yt' && !ytRuim.has(alvo.yt)) && !pelaTransmissao() && ladoMusica(alvo.lado) >= 0;
+  // dono: enquanto o Spotify dele não começa a tocar (carregando, ou travado e sendo consertado), o relógio da
+  // sala espera; a música começa de onde ele mandou, não alguns segundos adiante. No máximo 10 s.
+  const esperandoInicio = () => souDono && !!alvo && alvo.tocando && SP.esperaInicio > 0 && performance.now() - SP.esperaInicio < 10000 && spAtivo();
+  const posSala = (a) => (a === alvo && esperandoInicio() ? a.pos : esperado(a));
+  function esperarInicio() { if (souDono) SP.esperaInicio = performance.now(); }
+
+  // conserta o player que não está tocando: troca pela reserva (na hora); sem reserva pronta, carrega a
+  // música de novo e já prepara uma reserva; depois disso, alterna entre carregar de novo e criar outro player
+  function spConsertar() {
+    const agora = performance.now();
+    if (RES.pronto && RES.ctrl) { SP.tentativas++; spUsarReserva(); }
+    else if (RES.criando && agora - RES.criadoEm < 8000 && SP.tentativas > 0) return; // a reserva já vem
+    else {
+      SP.tentativas++;
+      if (SP.tentativas % 2 || !SP.pronto) spRecarregar(); else spRecriar();
+      spCriarReserva();
+    }
+    // quem acompanha e não sai do lugar: talvez o navegador tenha barrado o som (pede um clique)
+    if (!souDono && SP.tentativas >= 3 && !SP.parado) { SP.parado = true; renderPlayer(); }
   }
 
+  // o vigia: a cada meio segundo confere se o Spotify está fazendo o que devia e conserta
+  setInterval(() => {
+    if (!musicas.length) return;
+    const agora = performance.now();
+    // ainda na tela inicial: o player já vai carregando, mas o Spotify só termina de carregar com ele à mostra;
+    // o prazo de 15 s para ficar pronto começa a contar quando a Copa aparece
+    if ($('play').hidden) { if (SP.criando && !SP.pronto) SP.criadoEm = agora; else if (!SP.ctrl && !SP.criando) spCriar(); return; }
+    if (SP.criando && !SP.pronto && agora - SP.criadoEm > 15000 && !RES.criando) { if (SP.ctrl) spRecriar(); else { SP.criando = false; SP.geracao = ++spSeq; } return; }
+    if (RES.criando && !RES.pronto && agora - RES.criadoEm > 15000) spSemReserva();
+    const ativo = spAtivo();
+    if (!SP.pronto) {
+      // demorando para carregar: uma reserva carrega junto, e fica o player que ficar pronto primeiro
+      if (SP.criando && agora - SP.criadoEm > 5000) { if (RES.pronto && RES.ctrl) spUsarReserva(); else spCriarReserva(); }
+      else if (!SP.ctrl && !SP.criando && (ativo || !SP.recriacoes)) spCriar();
+      return;
+    }
+    // o player sumiu da página: a reserva entra (ou cria outro) na hora
+    if (!SP.caixa || !SP.caixa.isConnected || !SP.caixa.querySelector('iframe')) { if (RES.pronto && RES.ctrl) spUsarReserva(); else spRecriar(); return; }
+    // o dono esperou 10 s e o Spotify dele não começou: o relógio da sala volta a andar de onde parou
+    if (SP.esperaInicio && !esperandoInicio()) {
+      const venceu = souDono && alvo && alvo.tocando && agora - SP.esperaInicio >= 10000;
+      SP.esperaInicio = 0;
+      if (venceu) { alvo = Object.assign({}, alvo, { em: Date.now() }); pub.tocando = Object.assign({}, pub.tocando, { pos: alvo.pos }); enviarEstado(); }
+    }
+    // dono: pela conta a música já acabou, mas o player parou de dar notícia: fecha a música para a sala
+    if (souDono && ativo && alvo.tocando && acabou(posSala(alvo)) && agora - SP.at > 4000 && agora - SP.cmdEm > 3000) { SP.tocando = SP.andando = false; return fimDaMusica(durAgora()); }
+    // nada deve tocar no Spotify (clipe, transmissão do dono, nada tocando): se tocar, para
+    if (!ativo) { if (SP.tocando && agora - SP.cmdEm > 2500) spComando('pause'); spSemReserva(); return; }
+    const deve = alvo.tocando && somLiberado && !acabou(posSala(alvo)) && !SP.fim;
+    // a reserva fica pronta atrás do player, sem disputar com ele: só depois que ele já carregou e já está
+    // tocando (ou parado de propósito); se ele travar antes disso, o conserto cria a reserva na hora
+    if (!RES.caixa && agora - SP.prontoEm > 3000 && (!deve || agora - SP.ultimoAndando < 1500)) spCriarReserva();
+    if (!deve) { if (SP.tocando && !SP.fim && agora - SP.cmdEm > 2500) spComando('pause'); return; }
+    if (agora - SP.ultimoAndando < 2500) { SP.tentativas = 0; return; } // tocando direitinho
+    if (!souDono && SP.parado) return; // esperando o clique de quem acompanha
+    // espera o Spotify obedecer: tocar costuma levar menos de 1 s e trocar de música uns 1,5 s; se ele diz
+    // que está tocando mas o tempo não anda (carregando o som), espera mais um pouco
+    const carregando = SP.tocando && agora - SP.at < 2500;
+    if (agora - SP.cmdEm < (carregando ? 4000 : 1500) || agora - SP.trocouEm < (carregando ? 4500 : 2500)) return;
+    spConsertar();
+  }, 500);
+
   // YouTube (clipe): o vídeo aparece em cima da capa de quem está tocando
-  let yt = null, ytPronto = false, ytVid = '', ytCarga = null, ytEstado = -1, ytSeekEm = 0;
+  let yt = null, ytPronto = false, ytVid = '', ytCarga = null, ytEstado = -1, ytSeekEm = 0, ytCmdEm = 0, ytCriadoEm = 0;
   const ytRuim = new Set(); // clipes que não tocam fora do YouTube: toca pelo Spotify
   function ytApi() {
     if (ytCarga) return ytCarga;
@@ -636,48 +865,77 @@
     });
     return ytCarga;
   }
+  // o clipe não toca (erro, ou o player do YouTube não carregou): essa música vai pelo Spotify
+  function ytFalhou(vid) {
+    if (vid) ytRuim.add(vid);
+    if (ytVid === vid) ytVid = '';
+    if (souDono && alvo && pub.tocando && pub.tocando.src === 'yt' && pub.tocando.yt === vid) {
+      alvo = Object.assign({}, alvo, { src: 'sp' });
+      pub.tocando = Object.assign({}, pub.tocando, { src: 'sp', yt: '' });
+      enviarEstado();
+    }
+    seguir(true);
+  }
   function ytSeguir(a, forcarPos) {
     $('cm-video').hidden = false;
     $('cm-video').dataset.lado = String(a.lado);
     encaixarClipe();
     if (!yt) {
-      ytApi().then((Y) => {
-        if (yt) return;
-        yt = new Y.Player('cm-yt', {
-          width: 1280, height: 720,
-          playerVars: { autoplay: 0, controls: 0, rel: 0, playsinline: 1, modestbranding: 1, iv_load_policy: 3, disablekb: 1 },
-          events: {
-            onReady: () => { ytPronto = true; seguir(); },
-            onStateChange: (e) => { ytEstado = e.data; },
-            onError: () => { if (ytVid) ytRuim.add(ytVid); ytVid = ''; seguir(); if (souDono && pub.tocando && pub.tocando.src === 'yt') { pub.tocando = Object.assign({}, pub.tocando, { src: 'sp', yt: '' }); alvo.src = 'sp'; enviarEstado(); } }
-          }
+      if (!ytCriadoEm) {
+        ytCriadoEm = performance.now();
+        ytApi().then((Y) => {
+          if (yt) return;
+          yt = new Y.Player('cm-yt', {
+            width: 1280, height: 720,
+            playerVars: { autoplay: 0, controls: 0, rel: 0, playsinline: 1, modestbranding: 1, iv_load_policy: 3, disablekb: 1 },
+            events: {
+              onReady: () => { ytPronto = true; seguir(true); },
+              onStateChange: (e) => {
+                ytEstado = e.data;
+                // o clipe acabou: para no fim para todo mundo
+                if (e.data === 0 && souDono && alvo && alvo.tocando && alvo.src === 'yt' && alvo.yt === ytVid) fimDaMusica((yt.getDuration() || 0) * 1000);
+              },
+              onError: () => ytFalhou(ytVid)
+            }
+          });
         });
-      });
+      }
       return;
     }
     if (!ytPronto) return;
     const quer = esperado(a) / 1000;
     if (ytVid !== a.yt) {
-      ytVid = a.yt;
+      ytVid = a.yt; ytCmdEm = performance.now();
       if (a.tocando && somLiberado) yt.loadVideoById({ videoId: a.yt, startSeconds: quer }); else yt.cueVideoById({ videoId: a.yt, startSeconds: quer });
       return;
     }
     if (a.tocando && somLiberado) {
-      if (ytEstado !== 1 && ytEstado !== 3) yt.playVideo();
+      if (acabou(esperado(a))) return;
+      if (ytEstado !== 1 && ytEstado !== 3) { ytCmdEm = performance.now(); yt.playVideo(); }
       if (forcarPos) { yt.seekTo(quer, true); ytSeekEm = performance.now(); }
-    } else if (ytEstado === 1) yt.pauseVideo();
+    } else if (ytEstado === 1 || ytEstado === 3) { ytCmdEm = performance.now(); yt.pauseVideo(); }
   }
   function ytPausar() {
     $('cm-video').hidden = true;
     encaixarClipe();
-    if (yt && ytPronto && (ytEstado === 1 || ytEstado === 3)) yt.pauseVideo();
+    if (yt && ytPronto && (ytEstado === 1 || ytEstado === 3)) { ytCmdEm = performance.now(); yt.pauseVideo(); }
   }
-  // quem acompanha: confere o tempo do clipe a cada segundo
+  // o vigia do clipe: o player do YouTube não carregou em 15 s, ou o clipe não obedece
   setInterval(() => {
-    if (souDono || !alvo || alvo.src !== 'yt' || !alvo.tocando || !yt || !ytPronto || ytVid !== alvo.yt || ytEstado !== 1) return;
-    if (performance.now() - ytSeekEm < 4000) return;
-    const quer = esperado(alvo) / 1000, tem = yt.getCurrentTime();
-    if (Math.abs(quer - tem) > 2.5) { yt.seekTo(quer, true); ytSeekEm = performance.now(); }
+    if (!alvo || alvo.src !== 'yt' || ytRuim.has(alvo.yt)) return;
+    const agora = performance.now();
+    if (!ytPronto) { if (ytCriadoEm && agora - ytCriadoEm > 15000) ytFalhou(alvo.yt); return; }
+    if (ytVid !== alvo.yt) return;
+    const deve = alvo.tocando && somLiberado && !acabou(esperado(alvo));
+    try {
+      if (deve && ytEstado !== 1 && ytEstado !== 3 && ytEstado !== 0 && agora - ytCmdEm > 3000) { ytCmdEm = agora; yt.playVideo(); }
+      else if (!deve && ytEstado === 1 && agora - ytCmdEm > 2000) { ytCmdEm = agora; yt.pauseVideo(); }
+      // quem acompanha: confere o tempo do clipe
+      if (!souDono && deve && ytEstado === 1 && agora - ytSeekEm > 4000) {
+        const quer = esperado(alvo) / 1000, tem = yt.getCurrentTime();
+        if (Math.abs(quer - tem) > 2.5) { yt.seekTo(quer, true); ytSeekEm = agora; }
+      }
+    } catch { /* o player do YouTube ainda não está inteiro */ }
   }, 1000);
 
   // clipe da música (só o dono procura: a busca gasta a cota do YouTube; quem acompanha recebe o id)
@@ -744,7 +1002,7 @@
     if (!L || !L.lines.length || offClip || !alvo) { if (!box.hidden) { box.hidden = true; letraKey = ''; } return; }
     box.hidden = false;
     box.dataset.lado = String(alvo.lado);
-    const pos = posAgora() + 250;
+    const pos = posOuvida() + 250;
     let k = -1;
     for (let j = 0; j < L.lines.length && L.lines[j].t <= pos; j++) k = j;
     const tr = trOn() && Array.isArray(L.tr) ? L.tr : null;
@@ -1083,7 +1341,7 @@
   }
   // dono: a música que já está tocando pausa/continua; a outra começa do início
   function tocarLado(lado) { if (alvo && alvo.lado === lado) pausarOuTocar(); else tocar(lado); }
-  function liberarSom() { somLiberado = true; SP.parado = false; seguir(); renderPlayer(); }
+  function liberarSom() { somLiberado = true; SP.parado = false; SP.tentativas = 0; seguir(true); renderPlayer(); }
   // o navegador só deixa tocar som depois de um clique na página: qualquer clique serve (o de Entrar, o de votar...),
   // para quem acompanha não ficar sem som só porque não achou o 🔈
   function cliqueLibera(e) {
@@ -1266,7 +1524,7 @@
       b.textContent = pub.modoSom === 'transmissao' ? '📺 Som: pela sua transmissão' : '🎧 Som: cada um no Spotify';
     };
     setInterval(mostrarConvite, 1000);
-    window.__cm = { estado: () => ({ souDono, sala, eu, pub, snap, copa, alvo, SP: Object.assign({}, SP, { ctrl: !!SP.ctrl }), contJogo, cont: [...cont], meuVoto, pessoas: [...pessoas] }), chat: onChat, aviso: spAviso, modo: () => ({ modoSom: pub.modoSom, transmissao: pelaTransmissao() }), musicaDe, lerVoto, encaixarClipe };
+    window.__cm = { estado: () => ({ souDono, sala, eu, pub, snap, copa, alvo, SP: Object.assign({}, SP, { ctrl: !!SP.ctrl }), contJogo, cont: [...cont], meuVoto, pessoas: [...pessoas] }), chat: onChat, aviso: spAviso, modo: () => ({ modoSom: pub.modoSom, transmissao: pelaTransmissao() }), musicaDe, lerVoto, encaixarClipe, sp: () => SP, res: () => RES, alvoPos: () => (alvo ? posSala(alvo) : 0), irPara };
   }
   init();
 })();
