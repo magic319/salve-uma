@@ -626,12 +626,26 @@
     const q = { artist_name: artist, track_name: t.title, duration: String(Math.round(t.dur)) };
     if (a.kind !== 'playlist') q.album_name = a.title;
     let r = await get('get?' + new URLSearchParams(q));
-    if (!r || (!r.syncedLyrics && !r.instrumental)) {
+    // o LRCLIB tem muita letra marcada como "instrumental" por engano (comum em álbum de produtor, como Metro Boomin,
+    // em que a faixa sai no nome dele e quem canta é o convidado): "instrumental" só vale se não achar letra nenhuma
+    const clean = t.title.replace(/\s*[([][^)\]]*[)\]]/g, '').replace(/\s+-\s+.*$/, '').trim() || t.title;
+    const perto = (x, seg) => Math.abs((x.duration || 0) - t.dur) <= seg;
+    const melhor = (xs) => xs.sort((x, y) => (!!y.syncedLyrics - !!x.syncedLyrics) || Math.abs(x.duration - t.dur) - Math.abs(y.duration - t.dur))[0];
+    if (!r || !r.syncedLyrics) {
       // pela busca: nome sem "(feat. …)", "- Remastered" etc., com duração parecida; pelo artista da faixa
       // (numa playlist o "artista do álbum" é "Playlist de fulano")
-      const clean = t.title.replace(/\s*[([][^)\]]*[)\]]/g, '').replace(/\s+-\s+.*$/, '').trim() || t.title;
       const list = await get('search?' + new URLSearchParams({ track_name: clean, artist_name: artist }));
-      if (Array.isArray(list)) r = list.filter((x) => (x.syncedLyrics || x.instrumental) && Math.abs((x.duration || 0) - t.dur) <= 6).sort((x, y) => Math.abs(x.duration - t.dur) - Math.abs(y.duration - t.dur))[0] || r;
+      if (Array.isArray(list)) r = melhor(list.filter((x) => (x.syncedLyrics || x.instrumental) && perto(x, 6))) || r;
+    }
+    if (!r || !r.syncedLyrics) {
+      // ainda sem letra: pelo nome da faixa, de qualquer artista (a letra pode estar no nome de quem canta),
+      // só com o mesmo nome e quase a mesma duração
+      const chave = (x) => Kit.norm(String(x || '').replace(/\s*[([][^)\]]*[)\]]/g, '').replace(/\s+-\s+.*$/, ''));
+      for (const nome of clean === t.title ? [clean] : [t.title, clean]) {
+        const list = await get('search?' + new URLSearchParams({ track_name: nome }));
+        if (Array.isArray(list)) r = melhor(list.filter((x) => x.syncedLyrics && perto(x, 3) && chave(x.trackName) === chave(clean))) || r;
+        if (r && r.syncedLyrics) break;
+      }
     }
     if (album !== a) return; // trocou de álbum no meio
     const lines = [];
