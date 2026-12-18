@@ -373,7 +373,7 @@
     $('aa-bg').style.backgroundImage = 'url("' + album.cover + '")';
     $('aa-disc-l').style.backgroundImage = $('aa-halo').style.backgroundImage = 'url("' + album.cover + '")';
     $('aa-artist').textContent = album.artist;
-    feed.length = 0; renderFeed();
+    chatTela().limpar();
     lyrKey = '';
     view('play');
     setupPlayer();
@@ -431,39 +431,17 @@
     const v = parseNota(msg.text);
     const idx = v == null ? -1 : trackAt(Date.now() - Kit.delayMs());
     if (idx >= 0) { votes[idx].set(msg.user, { name: msg.name, v }); voteVer[idx] = (voteVer[idx] || 0) + 1; sessDirty = true; }
-    feed.push({ name: msg.name, text: msg.text, vote: v != null, counted: idx >= 0, k: ++feedSeq });
-    if (feed.length > 40) feed.splice(0, feed.length - 40);
-    schedule();
+    chatTela().push(msg, idx >= 0 ? 'vote' : v != null ? 'late' : '');
+    if (idx >= 0) schedule(); // só voto contado muda o palco
   }
-  // ---------- chat reconstruído na tela ----------
-  const feed = [];
-  let feedSeq = 0, feedShown = 0;
-  const nameColor = (n) => { let h = 0; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) % 360; return 'hsl(' + h + ' 75% 68%)'; };
-  // emotes da Kick vêm como [emote:id:nome]
-  function msgNodes(text) {
-    const out = [], re = /\[emote:(\d+):([^\]]*)\]/g;
-    let last = 0, m;
-    while ((m = re.exec(text))) {
-      if (m.index > last) out.push(document.createTextNode(text.slice(last, m.index)));
-      out.push(el('img', { class: 'aa-emote', src: 'https://files.kick.com/emotes/' + m[1] + '/fullsize', alt: m[2], title: m[2] }));
-      last = re.lastIndex;
-    }
-    if (last < text.length) out.push(document.createTextNode(text.slice(last)));
-    return out;
-  }
-  function renderFeed() {
-    const box = $('aa-feed');
-    box.replaceChildren(...feed.slice(-14).map((m) => el('li', { class: (m.counted ? 'vote' : m.vote ? 'late' : '') + (m.k > feedShown ? ' new' : '') }, [
-      el('strong', { style: 'color:' + nameColor(m.name), text: m.name }),
-      el('span', {}, msgNodes(m.text))
-    ])));
-    feedShown = feedSeq;
-  }
-  let pending = false;
+  // ---------- chat reconstruído na tela (Kit.chatFeed: aguenta chat de live grande) ----------
+  let feedTela = null;
+  const chatTela = () => feedTela || (feedTela = Kit.chatFeed($('aa-feed'), 14));
+  let pending = false, ultimoPalco = 0;
   function schedule() {
     if (pending) return;
     pending = true;
-    requestAnimationFrame(() => { pending = false; renderCurrent(); renderList(); if (feedShown !== feedSeq) renderFeed(); });
+    setTimeout(() => requestAnimationFrame(() => { pending = false; ultimoPalco = performance.now(); renderCurrent(); renderList(); }), Math.max(0, 140 - (performance.now() - ultimoPalco)));
   }
   // média do chat de cada item, guardada até chegar voto novo naquele item: com chat lotado, a tela
   // é redesenhada a cada quadro e refazer a conta de todas as faixas toda vez engasgava
@@ -1553,7 +1531,7 @@
     liveBar($('livebar'), onChat, () => { if (!$('setup').hidden) renderHist(); }, { semAtraso: true });
     Live.simulator(simMsg);
     renderHist();
-    window.__aa = { state: () => ({ album, cur, sel, open: votingOpen(), ended, closed, begun, votes, mine, switches, P, spMap, spFallback, ctrl: spCtrl, lyr: [...lyr].map(([i, L]) => ({ i, id: L && L.id, n: L && L.lines.length, tr: L && (Array.isArray(L.tr) ? L.tr.length : String(L.tr)) })) }), chat: onChat, open: openAlbum, follow: onSpotify, parse: parseNota, yt: () => ({ ytState, ytVid, driving, shouldPlay, t: yt && ytReady ? yt.getCurrentTime() : null }) };
+    window.__aa = { chat: (m) => onChat(m), state: () => ({ album, cur, sel, open: votingOpen(), ended, closed, begun, votes, mine, switches, P, spMap, spFallback, ctrl: spCtrl, lyr: [...lyr].map(([i, L]) => ({ i, id: L && L.id, n: L && L.lines.length, tr: L && (Array.isArray(L.tr) ? L.tr.length : String(L.tr)) })) }), chat: onChat, open: openAlbum, follow: onSpotify, parse: parseNota, yt: () => ({ ytState, ytVid, driving, shouldPlay, t: yt && ytReady ? yt.getCurrentTime() : null }) };
   }
   init();
 })();

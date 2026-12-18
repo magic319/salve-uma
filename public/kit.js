@@ -564,5 +564,55 @@
     ]);
   }
 
-  window.Kit = { COOKIES_OK, cookieSteps, $, el, load, save, norm, shuffle, coverUrl, player, volumeControl, liveBar, Placar, placarPanel, answerVariants, matchAnswer, lev, setting, seg, countdown, rankingFinal, secretKeys, delayMs, delaySec, timerText, revealNames, HIDDEN, fresh, hideHits, hitsOption, now, isPaused, setPaused, sfx, timerSound, replay };
+  // chat reconstruído na tela, feito para live grande (dezenas de mensagens por segundo):
+  // - desenha no máximo ~8 vezes por segundo, e só as mensagens novas viram elementos (as velhas saem por cima)
+  // - numa rajada, só as últimas "max" chegam a ser desenhadas (as do meio passariam rápido demais para ler)
+  // - mensagem cortada em 200 letras e no máximo 6 emotes; emote que não carrega some
+  // push(msg, cls): msg { name, text }; cls: classe da linha (ex.: 'vote', 'late')
+  function chatFeed(box, max, opts) {
+    max = max || 14;
+    const o = opts || {}, intervalo = o.intervalo || 125, fila = [];
+    let ultimo = 0, marcado = false;
+    const nameColor = (n) => { let h = 0; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) % 360; return 'hsl(' + h + ' 75% 68%)'; };
+    const cores = new Map();
+    const cor = (n) => { let c = cores.get(n); if (!c) { c = nameColor(n); if (cores.size > 3000) cores.clear(); cores.set(n, c); } return c; };
+    function nodes(text) {
+      const out = [], re = /\[emote:(\d+):([^\]]*)\]/g;
+      let last = 0, m, n = 0;
+      while ((m = re.exec(text))) {
+        if (m.index > last) out.push(document.createTextNode(text.slice(last, m.index)));
+        if (++n <= 6) {
+          const img = el('img', { class: 'aa-emote', src: 'https://files.kick.com/emotes/' + m[1] + '/fullsize', alt: m[2], title: m[2], decoding: 'async', loading: 'lazy' });
+          img.addEventListener('error', () => img.remove(), { once: true });
+          out.push(img);
+        }
+        last = re.lastIndex;
+      }
+      if (last < text.length) out.push(document.createTextNode(text.slice(last)));
+      return out;
+    }
+    function desenhar() {
+      marcado = false;
+      ultimo = performance.now();
+      const novas = fila.splice(0).slice(-max);
+      if (!novas.length || !box.isConnected) return;
+      const frag = document.createDocumentFragment();
+      for (const m of novas) frag.append(el('li', { class: (m.cls ? m.cls + ' ' : '') + 'new' }, [el('strong', { style: 'color:' + cor(m.name), text: m.name }), el('span', {}, nodes(m.text))]));
+      box.append(frag);
+      while (box.children.length > max) box.firstElementChild.remove(); // a animação de entrada roda uma vez só, em cada linha nova
+    }
+    return {
+      push(msg, cls) {
+        const text = String((msg && msg.text) || '');
+        fila.push({ name: String((msg && msg.name) || 'alguém').slice(0, 25), text: text.length > 200 ? text.slice(0, 200) + '…' : text, cls: cls || '' });
+        if (fila.length > max * 4) fila.splice(0, fila.length - max);
+        if (marcado) return;
+        marcado = true;
+        setTimeout(() => requestAnimationFrame(desenhar), Math.max(0, intervalo - (performance.now() - ultimo)));
+      },
+      limpar() { fila.length = 0; box.replaceChildren(); }
+    };
+  }
+
+  window.Kit = { chatFeed, COOKIES_OK, cookieSteps, $, el, load, save, norm, shuffle, coverUrl, player, volumeControl, liveBar, Placar, placarPanel, answerVariants, matchAnswer, lev, setting, seg, countdown, rankingFinal, secretKeys, delayMs, delaySec, timerText, revealNames, HIDDEN, fresh, hideHits, hitsOption, now, isPaused, setPaused, sfx, timerSound, replay };
 })();

@@ -185,9 +185,10 @@
   let contJogo = -1, cont = new Map(), meuVoto = 0, chatSujo = false, meuSujo = false, sincronizar = false, fechouVi = 0;
   function zerarVotos(jogo) { contJogo = jogo; cont = new Map(); meuVoto = 0; chatSujo = false; meuSujo = false; sincronizar = true; }
   // "1" ou "2" (com ou sem algo depois: "1!!", "2 essa"), mas não "10", "1,5" ou "12"
+  // "1", "2", "1111", "2 2 2", "1️⃣", "1 [emote]"... valem; "12", "1.5", "10" não
   function lerVoto(text) {
-    const t = String(text || '').replace(/\[emote:\d+:[^\]]*\]/g, ' ').trim();
-    const m = t.match(/^([12])(?![\d.,])/);
+    const t = String(text || '').slice(0, 60).replace(/\[emote:\d+:[^\]]*\]/g, ' ').replace(/([12])\uFE0F?\u20E3/g, '$1').trim();
+    const m = t.match(/^([12])(?:\s*\1)*(?![\d.,])/);
     return m ? Number(m[1]) : 0;
   }
   // o chat só vota na janela que o dono abre (e uns segundos depois de fechar, porque o chat chega atrasado)

@@ -203,33 +203,10 @@ window.Copa = (function () {
     if (left <= 0 && comando() && !fechando && phase === 'inscricao') closeRegistration();
   }
   // chat ao vivo embaixo da câmera (o da live de quem está nesta página), com os emotes da Kick
-  const feed = [];
-  let feedPend = false;
+  // (Kit.chatFeed: aguenta chat de live grande, desenhando no máximo ~8 vezes por segundo)
+  let feedTela = null;
   const nameColor = (n) => { let h = 0; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) % 360; return 'hsl(' + h + ' 75% 68%)'; };
-  function msgNodes(text) {
-    const out = [], re = /\[emote:(\d+):([^\]]*)\]/g;
-    let last = 0, m;
-    while ((m = re.exec(text))) {
-      if (m.index > last) out.push(document.createTextNode(text.slice(last, m.index)));
-      out.push(el('img', { class: 'aa-emote', src: 'https://files.kick.com/emotes/' + m[1] + '/fullsize', alt: m[2], title: m[2] }));
-      last = re.lastIndex;
-    }
-    if (last < text.length) out.push(document.createTextNode(text.slice(last)));
-    return out;
-  }
-  // só as mensagens novas entram (e só elas animam); as mais velhas saem por cima
-  function noFeed(msg) {
-    feed.push({ name: String(msg.name || 'alguém'), text: String(msg.text || '').slice(0, 300) });
-    if (feed.length > 24) feed.splice(0, feed.length - 24);
-    if (feedPend) return;
-    feedPend = true;
-    requestAnimationFrame(() => {
-      feedPend = false;
-      const box = $('cc-feed');
-      box.append(...feed.splice(0).map((m) => el('li', {}, [el('strong', { style: 'color:' + nameColor(m.name), text: m.name }), el('span', {}, msgNodes(m.text))])));
-      while (box.children.length > 24) box.firstElementChild.remove();
-    });
-  }
+  function noFeed(msg) { (feedTela || (feedTela = Kit.chatFeed($('cc-feed'), 24))).push(msg); }
   function onChat(msg) {
     noFeed(msg);
     torcedor(msg);
