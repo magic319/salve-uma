@@ -1529,6 +1529,8 @@ body.cm-jogando .cm-page { max-width: none; width: 100%; padding: 0; margin: 0; 
 .cm-video { position: absolute; z-index: 3; left: 0; top: 0; width: 0; height: 0; overflow: hidden; border-radius: calc(var(--u) * .8); background: #000; box-shadow: 0 0 0 1px rgb(255 255 255 / .1), 0 calc(var(--u) * 1) calc(var(--u) * 3) rgb(0 0 0 / .55); pointer-events: none; }
 .cm-video[hidden] { display: none; }
 .cm-video iframe, .cm-video > div { display: block; width: 100%; height: 100%; border: 0; }
+/* capa quadrada dentro do vídeo 16:9: o player fica mais largo que a caixa e as faixas pretas ficam de fora */
+.cm-video.quadrado > div, .cm-video.quadrado iframe { position: absolute; top: 0; left: -38.889%; width: 177.778%; height: 100%; }
 
 /* letra: cartão de legenda embaixo, com a borda na cor de quem está tocando */
 .cm-letra { min-height: calc(var(--u) * 7.5); display: grid; align-content: center; justify-items: center; gap: calc(var(--u) * .45); padding: calc(var(--u) * .9) calc(var(--u) * 1.8); text-align: center; text-shadow: 0 1px calc(var(--u) * .6) rgb(0 0 0 / .5); background: var(--st-panel); border: 1px solid rgb(255 255 255 / .06); border-radius: calc(var(--u) * 1.2); box-shadow: var(--st-well); }

@@ -1253,8 +1253,12 @@
     const media = $('cm-c' + lado).querySelector('.cm-media');
     if (!media) return;
     const a = $('cm-arena').getBoundingClientRect(), r = media.getBoundingClientRect();
-    let w = r.width, h = (w * 9) / 16;
-    if (h > r.height) { h = r.height; w = (h * 16) / 9; }
+    // q: o vídeo é a capa quadrada no meio de faixas pretas (a faixa oficial do YouTube Music): mostra só o quadrado
+    const im = ladoMusica(lado), quadrado = im >= 0 && !!musicas[im].q;
+    v.classList.toggle('quadrado', quadrado);
+    let w, h;
+    if (quadrado) w = h = Math.min(r.width, r.height);
+    else { w = r.width; h = (w * 9) / 16; if (h > r.height) { h = r.height; w = (h * 16) / 9; } }
     v.style.left = (r.left - a.left + (r.width - w) / 2).toFixed(1) + 'px';
     v.style.top = (r.top - a.top + (r.height - h) / 2).toFixed(1) + 'px';
     v.style.width = w.toFixed(1) + 'px';
