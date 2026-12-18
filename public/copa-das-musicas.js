@@ -1,5 +1,5 @@
 /*
- * Conteudinho — Copa do Mundo das Músicas: mata-mata (2026 e 2016, 128 músicas cada), vários streamers na mesma sala.
+ * Conteudinho — Copa do Mundo das Músicas: mata-mata (as 128 músicas de 2026), vários streamers na mesma sala.
  *
  * O dono da sala comanda (toca a música, abre e fecha a votação, passa de confronto); a chave e os
  * resultados ficam guardados no navegador dele. O servidor junta os votos de todos e manda a sala ao
@@ -19,7 +19,7 @@
   // "2026-256" e "2026-a" são listas antigas de 2026, só para terminar uma Copa que já tinha começado com elas
   const EDICOES = {
     2026: { ano: '2026', n: 128, arquivo: '/copa-musicas-2026.json', lista: 'as 128 maiores músicas de 2026', yt: true }, // yt: toca só pelo YouTube (sem Spotify)
-    2016: { ano: '2016', n: 128, arquivo: '/copa-musicas-2016.json', lista: 'as 128 músicas mais hypadas de 2016' },
+    2016: { ano: '2016', n: 128, arquivo: '/copa-musicas-2016.json', lista: 'as 128 músicas mais hypadas de 2016' }, // saiu do site: só para terminar uma Copa já começada
     '2026-256': { ano: '2026', n: 256, arquivo: '/copa-musicas-2026-256.json', lista: 'as 256 maiores músicas de 2026' },
     '2026-a': { ano: '2026', n: 128, arquivo: '/copa-musicas-2026-a.json', lista: 'as 128 maiores músicas de 2026' }
   };
@@ -334,7 +334,7 @@
     if (!(Live.saved().channel || '')) { $('cm-erro').textContent = 'Conecte o chat da sua live primeiro (no alto da página).'; return; }
     $('cm-criar').disabled = true;
     try {
-      await usarEdicao(setting('cm-edicao', '2026')); // a lista antes de criar a sala
+      await usarEdicao('2026'); // a lista antes de criar a sala
       const j = await api('/sala', { json: {} });
       const modoSom = setting('cm-modo-som', 'spotify') === 'transmissao' ? 'transmissao' : 'spotify';
       copa = { sala: j.sala, dono: j.dono, convite: j.convite, ed, ...(ed === '2026' ? { lista: LISTA_2026 } : {}), modoSom, ordem: shuffle([...Array(N).keys()]), sem: Math.floor(Math.random() * 4294967296), venc: Array(TOTAL).fill(0), res: {}, jogo: 0, criada: Date.now() };
@@ -554,7 +554,7 @@
     pub.modoSom = copa.modoSom;
     save(MODO_KEY, copa.modoSom);
     salvarCopa(); enviarEstado(); render();
-    note(copa.modoSom === 'transmissao' ? 'Agora a sala ouve pela sua transmissão (Parsec, Discord...): o som da Copa não toca para quem está na sala.' : soYT() ? 'Agora cada um ouve aqui no site, pelo YouTube.' : 'Agora cada um ouve no próprio Spotify.');
+    note(copa.modoSom === 'transmissao' ? 'Agora a sala ouve pela sua transmissão (Parsec, Discord...): o som da Copa não toca para quem está na sala.' : ''); // de volta ao normal: sem aviso (a linha some e os controles descem)
   }
 
   // faz os players daqui ficarem iguais ao alvo
@@ -908,7 +908,7 @@
     seguir(true);
   }
   function ytSeguir(a, forcarPos) {
-    $('cm-video').hidden = false;
+    $('cm-video').hidden = !a.tocando; // pausado: as duas capas voltam ao tamanho normal
     $('cm-video').dataset.lado = String(a.lado);
     encaixarClipe();
     if (!yt) {
@@ -1042,6 +1042,7 @@
     try {
       const r = await fetch('/api/traduzir-letra?' + new URLSearchParams({ id: L.id, album: '', ano: EDICOES[ed].ano, genero: '', v: 'g3' }));
       const j = r.ok ? await r.json() : {};
+      L.lang = j.lang || '';
       L.tr = Array.isArray(j.lines) && j.lines.length === L.lines.length && j.lines.some((x) => x) ? j.lines : false;
     } catch { L.tr = undefined; }
     letraKey = '';
@@ -1051,10 +1052,17 @@
     for (const lado of [1, 2]) { const i = ladoMusica(lado); if (i >= 0) letraDe(i); }
   }
   let letraKey = '';
+  function dicaTraducao(L) {
+    const d = $('cm-tr-dica');
+    if (!d) return;
+    const t = !L ? '' : !L.lines.length ? '(esta música não tem letra)' : L.lang === 'pt' ? '(esta música já é em português)' : !trOn() ? '' : L.tr === null ? '(traduzindo…)' : L.tr === false ? '(sem tradução para esta música)' : '';
+    if (d.textContent !== t) d.textContent = t;
+  }
   function renderLetra() {
     const box = $('cm-letra');
     const i = alvo ? ladoMusica(alvo.lado) : -1;
     const L = i >= 0 ? letras.get(i) : null;
+    dicaTraducao(L);
     // com o clipe, a letra só aparece se o vídeo tiver a mesma duração da música (senão sai fora do tempo)
     const offClip = alvo && alvo.src === 'yt' && !ytRuim.has(alvo.yt) && yt && ytPronto && Math.abs((yt.getDuration() || 0) - musicas[i].d) > 3;
     if (!L || !L.lines.length || offClip || !alvo) { if (!box.hidden) { box.hidden = true; letraKey = ''; } return; }
@@ -1127,7 +1135,7 @@
         const antes = ultimoSom;
         ultimoSom = s;
         if (s) note('Esta sala ouve pela transmissão do dono (Parsec, Discord...): o som da Copa não toca aqui, para não sair em dobro.');
-        else if (antes === true) note(soYT() ? 'Agora cada um ouve aqui no site, pelo YouTube.' : 'Agora cada um ouve no próprio Spotify.');
+        else if (antes === true) note('');
         seguir(true);
       }
       // ouvindo pelo próprio Spotify: o aviso dos cookies (uma vez; pela transmissão não precisa, mas vale se o dono trocar)
@@ -1197,7 +1205,8 @@
     meter.classList.toggle('tem', !!tot);
     meter.querySelector('u').style.transform = 'scaleX(' + (v / 100) + ')';
     meter.querySelector('b').textContent = tot ? v + '%' : '–';
-    meter.querySelector('small').textContent = tot ? c + (c === 1 ? ' voto' : ' votos') : 'manda ' + lado + ' no chat';
+    meter.querySelector('.cm-lab').textContent = 'Chat de todos' + (tot ? ' · ' + c + (c === 1 ? ' voto' : ' votos') : '');
+    meter.querySelector('small').textContent = 'digite ' + lado + ' no chat';
   }
 
   // clipe: o vídeo fica por cima da área da capa de quem está tocando, no tamanho 16:9 que cabe dentro dela
@@ -1257,7 +1266,7 @@
     $('cm-fase').textContent = fim ? 'Fim da Copa' : FASES[r];
     const ch = chaveAtual(), novoSorteio = !fim && g >= 0 && r > 0 && g === INICIO[r] && JOGOS[r] > 1 && ch && ch.sem != null; // 1º confronto de uma fase sorteada de novo
     $('cm-jogo').textContent = fim || g < 0 ? '' : JOGOS[r] > 1 ? 'Confronto ' + (g - INICIO[r] + 1) + ' de ' + JOGOS[r] + (novoSorteio ? ' · 🎲 confrontos sorteados de novo' : '') : 'Valendo a taça';
-    $('cm-salatag').textContent = [fim || g < 0 ? '' : 'Jogo ' + (g + 1) + ' de ' + TOTAL, sala ? 'Sala ' + sala : ''].filter(Boolean).join(' · ');
+    $('cm-salatag').textContent = fim || g < 0 ? '' : 'Jogo ' + (g + 1) + ' de ' + TOTAL;
     $('cm-screen').classList.toggle('fim', fim);
     renderSegs(g, fim);
     if (fim) { renderFinal(); renderStatus(); renderStreamers(); renderAcoes(); return; }
@@ -1556,7 +1565,7 @@
     $('cm-lede-lista').textContent = E.lista[0].toUpperCase() + E.lista.slice(1);
     $('cm-lista-t').textContent = 'Ver as ' + E.n + ' músicas de ' + E.ano;
     carregarLista(e).then((j) => {
-      if (edDe(setting('cm-edicao', '2026')) !== edDe(e)) return;
+      if (edDe('2026') !== edDe(e)) return;
       $('cm-lista-fonte').textContent = 'Fonte: ' + j.fonte + '. Atualizada em ' + j.geradoEm.split('-').reverse().join('/') + '.';
       renderLista(j.musicas);
     }).catch(() => { $('cm-lista-fonte').textContent = 'Não deu para carregar a lista.'; });
@@ -1580,7 +1589,7 @@
 
     $('cm-criar').addEventListener('click', () => {
       if (lerCopaSalva() && !confirm('Criar uma sala nova descarta a Copa que está em andamento. Continuar?')) return;
-      antesDeComecar(criar, setting('cm-edicao', '2026'));
+      antesDeComecar(criar, '2026');
     });
     // convite: pelo link (ou guardado de antes, ao recarregar a página)
     const conviteSalvo = salaUrl && (load(KEY_EU, {})[salaUrl] || {}).convite;
@@ -1599,13 +1608,11 @@
     $('cm-voto2').addEventListener('click', () => votar(2));
     $('cm-pessoa-add').addEventListener('click', adicionarPessoa);
     $('cm-cookies-how').addEventListener('click', () => pedirCookies(null));
-    $('cm-cookies-how2').addEventListener('click', () => pedirCookies(null));
     $('cm-ouvir').addEventListener('click', liberarSom);
     $('cm-som').addEventListener('click', trocarModoSom);
     $('cm-traduzir').checked = trOn();
     $('cm-traduzir').addEventListener('change', () => { save('conteudinho:cm-traduzir', $('cm-traduzir').checked); if ($('cm-traduzir').checked) letras.forEach((L) => traduzir(L)); letraKey = ''; });
     $('cm-clipes').addEventListener('change', () => { pub.clipes = $('cm-clipes').checked; enviarEstado(); });
-    $('cm-ver-chave').addEventListener('click', () => { faseVista = -1; renderChave(); $('cm-chave-dlg').showModal(); });
     $('cm-convidar').addEventListener('click', async () => {
       const link = location.origin + '/copa-das-musicas?sala=' + sala + '&convite=' + encodeURIComponent(copa.convite);
       try { await navigator.clipboard.writeText(link); note('Link de convite copiado. Mande só para os streamers (quem tiver o link entra e vota como streamer).'); }
@@ -1632,9 +1639,8 @@
     // canal "teste": chat de mentira votando 1 ou 2
     Live.simulator(() => (Math.random() < 0.15 ? ['kkkk', 'que confronto', 'essa é fácil', '10/10'][Math.floor(Math.random() * 4)] : Math.random() < 0.58 ? '1' : '2'));
 
-    Kit.seg('cm-edicao', [['2026', '2026 · 128 músicas'], ['2016', '2016 · 128 músicas']], 'cm-edicao', '2026', mostrarEdicao);
     Kit.seg('cm-modo', [['spotify', '🎧 Cada um ouve no site'], ['transmissao', '📺 Eu transmito o som']], 'cm-modo-som', 'spotify');
-    mostrarEdicao(setting('cm-edicao', '2026'));
+    mostrarEdicao('2026');
     ytApi(); // a biblioteca do YouTube já vai carregando (a Copa 2026 toca pelo YouTube)
     usarEdicao('2026').then(() => {
       renderSetup();

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Copa do Mundo das Músicas · Conteudinho</title>
   <meta name="robots" content="noindex, nofollow"><!-- fora da página inicial e das buscas: só pelo link -->
-  <meta name="description" content="Mata-mata com as 128 maiores músicas de 2026 ou as 128 mais hypadas de 2016: vários streamers numa sala, o chat de todos vota junto.">
+  <meta name="description" content="Mata-mata com as 128 maiores músicas de 2026: vários streamers numa sala, o chat de todos vota junto.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
@@ -35,7 +35,7 @@
         <h2 class="cm-h">🎧 Antes de começar: como a sala ouve as músicas</h2>
         <p class="note">A Copa não manda o som de um navegador para o outro. Quem cria a sala escolhe um dos dois jeitos:</p>
         <ul class="cm-aviso-modos">
-          <li><strong>Cada um ouve no site.</strong> O site toca a mesma música para todos, ao mesmo tempo, cada um no próprio computador. Na <strong>Copa 2026</strong> as músicas tocam pelo YouTube, sem login nenhum. Na <strong>Copa 2016</strong> tocam pelo Spotify: cada pessoa entra na conta dela do Spotify no navegador em que abre a Copa e libera os cookies (senão toca só a prévia de 30 s).</li>
+          <li><strong>Cada um ouve no site.</strong> O site toca a mesma música para todos, ao mesmo tempo, cada um no próprio computador, pelo YouTube. Ninguém precisa de login.</li>
           <li><strong>O dono transmite o som.</strong> O dono passa o áudio do PC dele para os outros por um serviço de transmissão, como o <strong>Parsec</strong> ou o compartilhamento de tela do <strong>Discord</strong>. Quem está na sala não toca nada aqui, para o som não sair em dobro.</li>
         </ul>
       </div>
@@ -46,7 +46,6 @@
         <div class="aa-box cm-box">
           <h2 class="cm-h">Criar uma sala</h2>
           <p class="note">Você comanda: escolhe a música que toca, abre e fecha a votação e passa para o próximo confronto. Depois é só mandar o link de convite para os outros streamers.</p>
-          <fieldset class="seg cm-ed"><legend>Edição</legend><div id="cm-edicao"></div></fieldset>
           <fieldset class="seg cm-ed"><legend>Som da sala</legend><div id="cm-modo"></div></fieldset>
           <button type="button" class="btn" id="cm-criar">Criar sala e sortear a chave</button>
         </div>
@@ -125,9 +124,8 @@
           <button type="button" class="btn btn-live cm-ouvir" id="cm-ouvir" hidden>🔊 O dono está tocando: clique para ouvir junto</button>
           <div class="cm-player" id="cm-player"></div>
           <div class="cm-dock-opts">
-            <label class="aa-pl-auto"><input type="checkbox" id="cm-traduzir"> Legenda traduzida</label>
+            <label class="aa-pl-auto"><input type="checkbox" id="cm-traduzir"> Legenda traduzida <small class="cm-tr-dica" id="cm-tr-dica"></small></label>
             <label class="aa-pl-auto" id="cm-clipes-opt" hidden><input type="checkbox" id="cm-clipes"> Clipes do YouTube</label>
-            <button type="button" class="link-btn cm-cookies-link" id="cm-cookies-how2">Só toca a prévia?</button>
           </div>
         </div>
         <div class="aa-sp-mini cm-sp" id="cm-sp"></div>
@@ -146,7 +144,6 @@
         <div class="aa-dock-box cm-dock-sala">
           <p class="aa-dock-t">Sala</p>
           <div class="cm-sala-btns">
-            <button type="button" class="btn btn-ghost" id="cm-ver-chave">Ver a chave</button>
             <button type="button" class="btn btn-ghost" id="cm-convidar" hidden>Copiar convite</button>
             <button type="button" class="btn btn-ghost cm-som" id="cm-som" hidden title="Troca como a sala ouve: cada um no próprio computador, ou pela sua transmissão (Parsec, Discord...)">🎧 Som: cada um no Spotify</button>
             <button type="button" class="btn btn-ghost" id="cm-pessoa-add" hidden title="Alguém jogando junto com você, sem live: você marca o voto dessa pessoa">+ Pessoa sem live</button>
