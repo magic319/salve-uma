@@ -918,12 +918,13 @@
           if (yt) return;
           yt = new Y.Player('cm-yt', {
             width: 1280, height: 720,
-            playerVars: { autoplay: 0, controls: 0, rel: 0, playsinline: 1, modestbranding: 1, iv_load_policy: 3, disablekb: 1 },
+            playerVars: { autoplay: 0, controls: 0, rel: 0, playsinline: 1, modestbranding: 1, iv_load_policy: 3, disablekb: 1, cc_load_policy: 0 },
             events: {
-              onReady: () => { ytPronto = true; seguir(true); },
+              onReady: () => { ytPronto = true; ytSemLegenda(); seguir(true); },
               onStateChange: (e) => {
                 const antes = ytEstado;
                 ytEstado = e.data;
+                if (e.data === 1 || e.data === 3 || e.data === 5) ytSemLegenda();
                 if (e.data === 1 && antes !== 1 && souDono && alvo && alvo.tocando && alvo.src === 'yt' && alvo.yt === ytVid) ytAcertarSala();
                 // o clipe acabou: para no fim para todo mundo
                 if (e.data === 0 && souDono && alvo && alvo.tocando && alvo.src === 'yt' && alvo.yt === ytVid) fimDaMusica((yt.getDuration() || 0) * 1000);
@@ -947,6 +948,12 @@
       if (ytEstado !== 1 && ytEstado !== 3) { ytCmdEm = performance.now(); yt.playVideo(); }
       if (forcarPos) { yt.seekTo(quer, true); ytSeekEm = performance.now(); }
     } else if (ytEstado === 1 || ytEstado === 3) { ytCmdEm = performance.now(); yt.pauseVideo(); }
+  }
+  // a legenda do próprio YouTube (a automática, ou a que o vídeo liga sozinho) nunca aparece: a legenda é a do site
+  function ytSemLegenda() {
+    if (!yt) return;
+    for (const mod of ['captions', 'cc']) { try { yt.unloadModule(mod); } catch { /* nada */ } }
+    try { yt.setOption('captions', 'track', {}); } catch { /* nada */ }
   }
   // dono: a sala segue o tempo do vídeo dele (quando ele começa atrasado, carregando ou depois de um anúncio)
   function ytAcertarSala() {
@@ -1017,8 +1024,9 @@
   const trOn = () => setting('cm-traduzir', true);
   async function letraDe(i) {
     if (letras.has(i)) return letras.get(i);
-    const L = { lines: [], id: null, tr: undefined };
+    const L = { lines: [], id: null, tr: undefined, br: !!musicas[i].br };
     letras.set(i, L);
+    if (L.br) return L; // música brasileira: sem legenda
     const m = musicas[i], artista = m.a.split(',')[0].trim();
     const get = async (path) => { try { const r = await fetch('https://lrclib.net/api/' + path); return r.ok ? r.json() : null; } catch { return null; } };
     let r = await get('get?' + new URLSearchParams({ artist_name: artista, track_name: m.t, duration: String(m.d) }));
@@ -1055,7 +1063,7 @@
   function dicaTraducao(L) {
     const d = $('cm-tr-dica');
     if (!d) return;
-    const t = !L ? '' : !L.lines.length ? '(esta música não tem letra)' : L.lang === 'pt' ? '(esta música já é em português)' : !trOn() ? '' : L.tr === null ? '(traduzindo…)' : L.tr === false ? '(sem tradução para esta música)' : '';
+    const t = !L || !trOn() || L.br ? '' : !L.lines.length ? '(esta música não tem letra)' : L.lang === 'pt' ? '(esta música já é em português)' : L.tr === null ? '(traduzindo…)' : L.tr === false ? '(sem tradução para esta música)' : '';
     if (d.textContent !== t) d.textContent = t;
   }
   function renderLetra() {
@@ -1065,7 +1073,7 @@
     dicaTraducao(L);
     // com o clipe, a letra só aparece se o vídeo tiver a mesma duração da música (senão sai fora do tempo)
     const offClip = alvo && alvo.src === 'yt' && !ytRuim.has(alvo.yt) && yt && ytPronto && Math.abs((yt.getDuration() || 0) - musicas[i].d) > 3;
-    if (!L || !L.lines.length || offClip || !alvo) { if (!box.hidden) { box.hidden = true; letraKey = ''; } return; }
+    if (!trOn() || !L || L.br || !L.lines.length || offClip || !alvo) { if (!box.hidden) { box.hidden = true; letraKey = ''; } return; }
     box.hidden = false;
     box.dataset.lado = String(alvo.lado);
     const pos = posOuvida() + 250;
@@ -1611,7 +1619,7 @@
     $('cm-ouvir').addEventListener('click', liberarSom);
     $('cm-som').addEventListener('click', trocarModoSom);
     $('cm-traduzir').checked = trOn();
-    $('cm-traduzir').addEventListener('change', () => { save('conteudinho:cm-traduzir', $('cm-traduzir').checked); if ($('cm-traduzir').checked) letras.forEach((L) => traduzir(L)); letraKey = ''; });
+    $('cm-traduzir').addEventListener('change', () => { save('conteudinho:cm-traduzir', $('cm-traduzir').checked); if ($('cm-traduzir').checked) letras.forEach((L) => traduzir(L)); letraKey = ''; renderLetra(); });
     $('cm-clipes').addEventListener('change', () => { pub.clipes = $('cm-clipes').checked; enviarEstado(); });
     $('cm-convidar').addEventListener('click', async () => {
       const link = location.origin + '/copa-das-musicas?sala=' + sala + '&convite=' + encodeURIComponent(copa.convite);
