@@ -1573,7 +1573,7 @@ body.cm-jogando .cm-page { max-width: none; width: 100%; padding: 0; margin: 0; 
 .cm-podio span { font: 900 calc(var(--u) * .8)/1.1 var(--font-display); font-stretch: 85%; text-transform: uppercase; color: var(--st-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* barra de controles (fora do palco), nas caixas do Avaliar álbum */
-.cm-dock { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(220px, 300px) auto fit-content(370px) fit-content(300px); gap: 10px; align-items: stretch; padding: 10px 14px; background: var(--surface); border-top: 1px solid var(--line); }
+.cm-dock { display: grid; grid-template-columns: minmax(380px, 1.6fr) auto auto fit-content(370px) fit-content(300px); gap: 10px; align-items: stretch; padding: 10px 14px; background: var(--surface); border-top: 1px solid var(--line); }
 .cm-dock-pl { gap: 4px; }
 .cm-player { display: grid; grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: "lados play info" "lados play time"; column-gap: 12px; row-gap: 4px; align-items: center; min-width: 0; }
 .cm-lados { grid-area: lados; display: flex; gap: 6px; }
@@ -1601,6 +1601,13 @@ body.cm-jogando .cm-page { max-width: none; width: 100%; padding: 0; margin: 0; 
 .cm-dock-opts { display: flex; flex-wrap: wrap; column-gap: 16px; row-gap: 2px; }
 .cm-dock-opts .aa-pl-auto { justify-content: flex-start; font-size: .76rem; }
 .cm-tr-dica { color: var(--muted); font-size: .72rem; }
+.cm-vol { display: inline-flex; align-items: center; gap: 6px; }
+.cm-mudo { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; font-size: 1rem; line-height: 1; cursor: pointer; }
+.cm-mudo:hover { background: var(--surface-2); }
+#cm-volume { --v: 100%; width: 120px; height: 6px; margin: 0; border-radius: 6px; appearance: none; -webkit-appearance: none; background: linear-gradient(90deg, var(--live) var(--v), var(--line) 0); cursor: pointer; }
+#cm-volume::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+#cm-volume::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--ink); }
+#cm-volume:focus-visible { outline: 2px solid var(--live); outline-offset: 4px; }
 .cm-cookies-link { font-size: .76rem; }
 .cm-ouvir { width: 100%; animation: aa-call 1.2s ease-in-out infinite; }
 .cm-aviso-som { border-color: rgb(83 252 24 / .35); }

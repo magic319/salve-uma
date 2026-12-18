@@ -920,11 +920,11 @@
             width: 1280, height: 720,
             playerVars: { autoplay: 0, controls: 0, rel: 0, playsinline: 1, modestbranding: 1, iv_load_policy: 3, disablekb: 1, cc_load_policy: 0 },
             events: {
-              onReady: () => { ytPronto = true; ytSemLegenda(); seguir(true); },
+              onReady: () => { ytPronto = true; ytSemLegenda(); ytVolume(); seguir(true); },
               onStateChange: (e) => {
                 const antes = ytEstado;
                 ytEstado = e.data;
-                if (e.data === 1 || e.data === 3 || e.data === 5) ytSemLegenda();
+                if (e.data === 1 || e.data === 3 || e.data === 5) { ytSemLegenda(); ytVolume(); }
                 if (e.data === 1 && antes !== 1 && souDono && alvo && alvo.tocando && alvo.src === 'yt' && alvo.yt === ytVid) ytAcertarSala();
                 // o clipe acabou: para no fim para todo mundo
                 if (e.data === 0 && souDono && alvo && alvo.tocando && alvo.src === 'yt' && alvo.yt === ytVid) fimDaMusica((yt.getDuration() || 0) * 1000);
@@ -948,6 +948,27 @@
       if (ytEstado !== 1 && ytEstado !== 3) { ytCmdEm = performance.now(); yt.playVideo(); }
       if (forcarPos) { yt.seekTo(quer, true); ytSeekEm = performance.now(); }
     } else if (ytEstado === 1 || ytEstado === 3) { ytCmdEm = performance.now(); yt.pauseVideo(); }
+  }
+  // volume: de cada um, no próprio navegador (não muda nada para a sala)
+  const VOL_KEY = 'conteudinho:cm-volume';
+  let volume = Number(load(VOL_KEY, 100));
+  if (!(volume >= 0 && volume <= 100)) volume = 100;
+  let volAntes = volume || 100; // para o 🔇 voltar ao volume de antes
+  function ytVolume() { if (yt && ytPronto) { try { if (yt.getVolume() !== volume) yt.setVolume(volume); } catch { /* nada */ } } }
+  function pintarVolume() {
+    const r = $('cm-volume');
+    if (!r) return;
+    r.value = String(volume);
+    r.style.setProperty('--v', volume + '%');
+    r.setAttribute('aria-valuetext', volume + '%');
+    $('cm-mudo').textContent = volume === 0 ? '🔇' : volume < 50 ? '🔉' : '🔊';
+    $('cm-mudo').setAttribute('aria-label', volume === 0 ? 'Ligar o som' : 'Tirar o som');
+  }
+  function mudarVolume(v) {
+    volume = Math.max(0, Math.min(100, Math.round(v)));
+    if (volume) volAntes = volume;
+    save(VOL_KEY, volume);
+    ytVolume(); pintarVolume();
   }
   // a legenda do próprio YouTube (a automática, ou a que o vídeo liga sozinho) nunca aparece: a legenda é a do site
   function ytSemLegenda() {
@@ -1621,6 +1642,9 @@
     $('cm-traduzir').checked = trOn();
     $('cm-traduzir').addEventListener('change', () => { save('conteudinho:cm-traduzir', $('cm-traduzir').checked); if ($('cm-traduzir').checked) letras.forEach((L) => traduzir(L)); letraKey = ''; renderLetra(); });
     $('cm-clipes').addEventListener('change', () => { pub.clipes = $('cm-clipes').checked; enviarEstado(); });
+    $('cm-volume').addEventListener('input', () => mudarVolume(Number($('cm-volume').value)));
+    $('cm-mudo').addEventListener('click', () => mudarVolume(volume ? 0 : volAntes));
+    pintarVolume();
     $('cm-convidar').addEventListener('click', async () => {
       const link = location.origin + '/copa-das-musicas?sala=' + sala + '&convite=' + encodeURIComponent(copa.convite);
       try { await navigator.clipboard.writeText(link); note('Link de convite copiado. Mande só para os streamers (quem tiver o link entra e vota como streamer).'); }
