@@ -1155,6 +1155,25 @@
 
   const btn = (text, cls, fn, extra) => { const b = el('button', Object.assign({ type: 'button', class: cls, text }, extra)); b.addEventListener('click', fn); return b; };
 
+  // vinheta de fase nova: uns 3,5 s por cima do palco (vai para a live), sem travar nada
+  let vinhetaT = 0;
+  function vinhetaFase(r) {
+    const box = $('cm-vinheta');
+    if (!box || r <= 0) return;
+    const j = JOGOS[r], ch = chaveAtual();
+    box.replaceChildren(
+      el('small', { text: 'Fim da ' + FASES[r - 1].replace(/^Fase/, 'fase') }),
+      el('strong', { text: FASES[r] }),
+      el('span', { text: j > 1 ? 2 * j + ' músicas · ' + j + ' confrontos' + (ch && ch.sem != null ? ' · 🎲 sorteados de novo' : '') : 'Valendo a taça' })
+    );
+    box.hidden = false;
+    box.classList.remove('on');
+    void box.offsetWidth; // recomeça a animação
+    box.classList.add('on');
+    clearTimeout(vinhetaT);
+    vinhetaT = setTimeout(() => { box.classList.remove('on'); box.hidden = true; }, 3700);
+  }
+
   // chamado a cada foto nova da sala
   let ultimoTocando = '', ultimoJogo = -2, ultimaVotacao = '', ultimoSom = null, perguntouCookies = false;
   function aoMudarSala() {
@@ -1171,6 +1190,8 @@
       if (!perguntouCookies && snap && !s && !soYT()) { perguntouCookies = true; if (!load(COOKIE_KEY, false)) pedirCookies(() => {}); }
     }
     const jogo = jogoAtual();
+    // a fase acabou e começou a próxima: a vinheta (não na hora de abrir a página no meio da Copa, nem no fim)
+    if (jogo !== ultimoJogo && ultimoJogo >= 0 && jogo > ultimoJogo && jogo < TOTAL && faseDe(jogo) > faseDe(ultimoJogo)) vinhetaFase(faseDe(jogo));
     if (jogo !== ultimoJogo) { ultimoJogo = jogo; if (!souDono) { alvo = null; spPausar(); ytPausar(); } prepararLetras(); }
     if (pub.votacao !== ultimaVotacao) {
       if (pub.votacao === 'fechada') fechouVi = Date.now();
@@ -1694,7 +1715,7 @@
       if (soYT()) $('cm-clipes-opt').hidden = true; // na 2026 todas já tocam pelo YouTube
     };
     setInterval(mostrarConvite, 1000);
-    window.__cm = { estado: () => ({ souDono, sala, eu, pub, snap, copa, alvo, SP: Object.assign({}, SP, { ctrl: !!SP.ctrl }), contJogo, cont: [...cont], meuVoto, pessoas: [...pessoas] }), chat: onChat, aviso: spAviso, modo: () => ({ modoSom: pub.modoSom, transmissao: pelaTransmissao() }), musicaDe, lerVoto, encaixarClipe, sp: () => SP, res: () => RES, alvoPos: () => (alvo ? posSala(alvo) : 0), irPara, yt: () => (yt && ytPronto ? { t: yt.getCurrentTime(), e: ytEstado, vid: ytVid, esp: alvo ? esperado(alvo) / 1000 : null } : null) };
+    window.__cm = { vinheta: (r) => vinhetaFase(r), estado: () => ({ souDono, sala, eu, pub, snap, copa, alvo, SP: Object.assign({}, SP, { ctrl: !!SP.ctrl }), contJogo, cont: [...cont], meuVoto, pessoas: [...pessoas] }), chat: onChat, aviso: spAviso, modo: () => ({ modoSom: pub.modoSom, transmissao: pelaTransmissao() }), musicaDe, lerVoto, encaixarClipe, sp: () => SP, res: () => RES, alvoPos: () => (alvo ? posSala(alvo) : 0), irPara, yt: () => (yt && ytPronto ? { t: yt.getCurrentTime(), e: ytEstado, vid: ytVid, esp: alvo ? esperado(alvo) / 1000 : null } : null) };
   }
   init();
 })();
