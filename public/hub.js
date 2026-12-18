@@ -20,7 +20,7 @@
       { name: 'Qual é a música?', desc: 'Toca um trechinho e o chat tenta acertar a música.', href: '/qual-e-a-musica', live: true },
       { name: 'Que ano é?', desc: 'Toca a música e o chat chuta o ano. Ganha quem chegar mais perto.', href: '/que-ano-e', live: true },
       { name: 'Avaliar álbum', desc: 'Escolha um álbum (ou uma playlist do Spotify) e ouçam juntos, faixa a faixa. Você e o chat dão a nota de 0 a 10 e no fim sai a nota do álbum.', href: '/avaliar-album', chat: true },
-      { name: 'Copa das Músicas', desc: 'As 128 maiores músicas de 2026 (ou as 128 mais hypadas de 2016) num mata-mata até sobrar uma. O chat vota em cada confronto, e dá para juntar vários streamers na mesma Copa.', href: '/copa-das-musicas', live: true, novo: true },
+      { name: 'Copa das Músicas', desc: 'As 128 maiores músicas de 2026 num mata-mata até sobrar uma. O chat vota em cada confronto, e dá para juntar vários streamers na mesma Copa.', href: '/copa-das-musicas', live: true, novo: true },
       { name: 'Quem é o artista?', desc: 'A foto de um cantor, cantora ou rapper começa embaçada e vai ficando nítida. O chat diz quem é.', href: '/quem-e-o-artista', live: true, novo: true }
     ] },
     { key: 'geral', name: 'Geral', icon: '💬', games: [

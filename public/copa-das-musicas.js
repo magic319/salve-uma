@@ -152,12 +152,16 @@
     }
   }
 
-  // a sala ao vivo (o navegador reconecta sozinho se cair)
+  // a sala ao vivo. Se a conexão cai, o navegador reconecta sozinho; mas se o servidor responde "essa sala não
+  // existe" (reiniciou num deploy e o dono ainda não recriou), o navegador desiste de vez: aí reabre aqui
+  let esReabrir = 0;
   function ouvir() {
-    if (es) es.close();
+    clearTimeout(esReabrir);
+    if (es) { es.onerror = es.onmessage = null; es.close(); }
     es = new EventSource(API + '/' + sala + '/ao-vivo');
     es.onmessage = (ev) => {
       let j; try { j = JSON.parse(ev.data); } catch { return; }
+      if (/^Esperando a sala/.test($('cm-note').textContent)) note('');
       relogio = Math.max(relogio, j.agora - Date.now()); // atraso da rede só diminui: o maior visto é o mais certo
       snap = j;
       if (!souDono) pub = j.pub || pub;
@@ -174,10 +178,19 @@
       // sala que não existe (ainda): o dono recria; os outros esperam
       if (souDono) recriar();
       else note('Esperando a sala… (o dono precisa estar com a página aberta)');
+      if (es && es.readyState === 2) { clearTimeout(esReabrir); esReabrir = setTimeout(() => { if (sala) ouvir(); }, 2500); }
     };
   }
+  // garantia: a conexão ao vivo fechou de vez por qualquer motivo, abre de novo
+  setInterval(() => { if (sala && es && es.readyState === 2) ouvir(); }, 5000);
   let reentrando = 0;
-  function entrarDeNovo() { if (Date.now() - reentrando < 5000) return; reentrando = Date.now(); entrar(); }
+  // a sala reiniciou do zero (deploy): entra de novo e manda outra vez o meu voto e a contagem do meu chat,
+  // que o servidor perdeu (sem isso, quem já tinha votado aparecia como "não votou")
+  function entrarDeNovo() {
+    if (Date.now() - reentrando < 5000) return;
+    reentrando = Date.now();
+    entrar().then((ok) => { if (!ok) return; if (meuVoto) meuSujo = true; chatSujo = true; mandarVotos(); });
+  }
 
   // ---------- chat e votos ----------
   // chatSujo: a contagem do chat mudou; meuSujo: o meu voto mudou; sincronizar: pergunta ao servidor o
@@ -892,11 +905,21 @@
   // o clipe não toca (erro, ou o player do YouTube não carregou): essa música vai pelo Spotify
   // a música é da lista com vídeo fixo (Copa 2026): é só YouTube; tenta de novo em vez de ir para o Spotify
   const ytFixo = (vid) => !!vid && musicas.some((m) => m.y === vid);
-  function ytFalhou(vid) {
+  // vídeo da lista que não toca: o YouTube tirou do ar (100), não deixa tocar fora do site ou pede idade (101/150),
+  // ou falhou várias vezes seguidas. Continua tentando (pode ser passageiro), mas o dono fica sabendo e pode seguir
+  const ytErros = new Map(), ytAvisado = new Set();
+  function ytFalhou(vid, codigo) {
     if (ytFixo(vid)) {
+      const n = (ytErros.get(vid) || 0) + 1;
+      ytErros.set(vid, n);
+      if (souDono && !ytAvisado.has(vid) && ([100, 101, 150].includes(codigo) || n >= 3)) {
+        ytAvisado.add(vid);
+        const m = musicas.find((x) => x.y === vid);
+        note('⚠ O YouTube não está deixando tocar "' + (m ? m.t : 'esta música') + '"' + (codigo === 100 ? ' (o vídeo saiu do ar)' : [101, 150].includes(codigo) ? ' (o vídeo não toca fora do YouTube)' : '') + '. Dá para seguir: abra a votação mesmo assim ou use "Revelar sem o chat".', true);
+      }
       if (ytVid === vid) ytVid = ''; // força carregar o vídeo de novo
       ytCriadoEm = ytCriadoEm && !ytPronto ? performance.now() : ytCriadoEm; // o player ainda não carregou: espera mais 15 s
-      setTimeout(() => seguir(true), 1500);
+      setTimeout(() => seguir(true), n >= 3 ? 6000 : 1500);
       return;
     }
     if (vid) ytRuim.add(vid);
@@ -930,7 +953,7 @@
                 // o clipe acabou: para no fim para todo mundo
                 if (e.data === 0 && souDono && alvo && alvo.tocando && alvo.src === 'yt' && alvo.yt === ytVid) fimDaMusica((yt.getDuration() || 0) * 1000);
               },
-              onError: () => ytFalhou(ytVid)
+              onError: (e) => ytFalhou(ytVid, e && e.data)
             }
           });
         });
@@ -1161,11 +1184,11 @@
   function vinhetaFase(r) {
     const box = $('cm-vinheta');
     if (!box || r <= 0) return;
-    const j = JOGOS[r], ch = chaveAtual();
+    const j = JOGOS[r];
     box.replaceChildren(
       el('small', { text: 'Fim da ' + FASES[r - 1].replace(/^Fase/, 'fase') }),
       el('strong', { text: FASES[r] }),
-      el('span', { text: j > 1 ? 2 * j + ' músicas · ' + j + ' confrontos' + (ch && ch.sem != null ? ' · 🎲 sorteados de novo' : '') : 'Valendo a taça' })
+      el('span', { text: j > 1 ? 2 * j + ' músicas · ' + j + ' confrontos' : 'Valendo a taça' })
     );
     box.hidden = false;
     box.classList.remove('on');
