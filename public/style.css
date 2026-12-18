@@ -1589,6 +1589,15 @@ body.cm-jogando .cm-page { max-width: none; width: 100%; padding: 0; margin: 0; 
 .cm-pl-info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cm-player .aa-pl-time { grid-area: time; }
 .aa-pl-seek.travado { cursor: default; }
+#cm-seek { height: 8px; touch-action: none; user-select: none; -webkit-user-select: none; transition: height .12s; }
+#cm-seek::before { inset: -12px 0; }
+#cm-seek i { transition: none; }
+#cm-seek b { width: 16px; height: 16px; margin: -8px 0 0 -8px; box-shadow: 0 1px 6px rgba(0,0,0,.45); transition: opacity .15s, transform .12s; }
+#cm-seek:not(.travado):hover, #cm-seek.arrastando { height: 10px; }
+#cm-seek:not(.travado):hover b, #cm-seek.arrastando b { opacity: 1; }
+#cm-seek.arrastando b { transform: scale(1.25); }
+#cm-seek.arrastando { cursor: grabbing; }
+#cm-seek.travado b { display: none; }
 .cm-dock-opts { display: flex; flex-wrap: wrap; column-gap: 16px; row-gap: 2px; }
 .cm-dock-opts .aa-pl-auto { justify-content: flex-start; font-size: .76rem; }
 .cm-cookies-link { font-size: .76rem; }

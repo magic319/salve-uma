@@ -16,17 +16,21 @@
   const KEY_EU = 'conteudinho:copa-musicas-eu'; // por sala: { sid, chave, convite }
   const CLIP_CHAVE = 'conteudinho:aa-clipe-chave'; // a mesma chave do link especial do Avaliar álbum
   // as edições: cada uma com a sua lista (128 músicas = 7 fases e 127 jogos; 256 = 8 fases e 255 jogos)
-  // "2026-256" é a lista antiga de 2026, só para terminar uma Copa que já tinha começado com ela
+  // "2026-256" e "2026-a" são listas antigas de 2026, só para terminar uma Copa que já tinha começado com elas
   const EDICOES = {
-    2026: { ano: '2026', n: 128, arquivo: '/copa-musicas-2026.json', lista: 'as 128 maiores músicas de 2026' },
+    2026: { ano: '2026', n: 128, arquivo: '/copa-musicas-2026.json', lista: 'as 128 maiores músicas de 2026', yt: true }, // yt: toca só pelo YouTube (sem Spotify)
     2016: { ano: '2016', n: 128, arquivo: '/copa-musicas-2016.json', lista: 'as 128 músicas mais hypadas de 2016' },
-    '2026-256': { ano: '2026', n: 256, arquivo: '/copa-musicas-2026-256.json', lista: 'as 256 maiores músicas de 2026' }
+    '2026-256': { ano: '2026', n: 256, arquivo: '/copa-musicas-2026-256.json', lista: 'as 256 maiores músicas de 2026' },
+    '2026-a': { ano: '2026', n: 128, arquivo: '/copa-musicas-2026-a.json', lista: 'as 128 maiores músicas de 2026' }
   };
+  const soYT = (e) => !!EDICOES[e === undefined ? ed : edDe(e)].yt; // a edição toca só pelo YouTube: nada de Spotify
+  const LISTA_2026 = 2; // a versão da lista de 2026 (a Copa salva sem ela é da lista anterior)
   const edDe = (x) => (EDICOES[x] ? String(x) : '2026'); // Copa salva antes de existir a escolha: 2026
-  // a Copa salva no navegador: uma de 2026 com 256 posições é da lista antiga
+  // a Copa salva no navegador: uma de 2026 com 256 posições, ou de 128 começada antes da lista nova, é de uma lista antiga
   function lerCopaSalva() {
     const c = load(KEY, null);
     if (c && Array.isArray(c.ordem) && c.ordem.length === 256 && edDe(c.ed) !== '2026-256') c.ed = '2026-256';
+    else if (c && Array.isArray(c.ordem) && edDe(c.ed) === '2026' && c.lista !== LISTA_2026) c.ed = '2026-a';
     return c;
   }
   // as fases de um mata-mata com n músicas: jogos por fase, nomes e o primeiro jogo de cada fase
@@ -333,7 +337,7 @@
       await usarEdicao(setting('cm-edicao', '2026')); // a lista antes de criar a sala
       const j = await api('/sala', { json: {} });
       const modoSom = setting('cm-modo-som', 'spotify') === 'transmissao' ? 'transmissao' : 'spotify';
-      copa = { sala: j.sala, dono: j.dono, convite: j.convite, ed, modoSom, ordem: shuffle([...Array(N).keys()]), sem: Math.floor(Math.random() * 4294967296), venc: Array(TOTAL).fill(0), res: {}, jogo: 0, criada: Date.now() };
+      copa = { sala: j.sala, dono: j.dono, convite: j.convite, ed, ...(ed === '2026' ? { lista: LISTA_2026 } : {}), modoSom, ordem: shuffle([...Array(N).keys()]), sem: Math.floor(Math.random() * 4294967296), venc: Array(TOTAL).fill(0), res: {}, jogo: 0, criada: Date.now() };
       save(KEY, copa); // salva já (o salvarCopa só salva depois de abrir como dono: recarregar logo depois de criar perdia a Copa)
       await abrirComoDono();
     } catch { $('cm-erro').textContent = 'Não deu para criar a sala agora. Tente de novo.'; }
@@ -479,7 +483,11 @@
     const i = ladoMusica(lado);
     if (i < 0) return;
     let src = 'sp', yt = '';
-    if (pub.clipes) { const id = await clipeDe(i); if (id) { src = 'yt'; yt = id; } }
+    // a música com a faixa do YouTube na lista (Copa 2026) toca pelo YouTube: sincroniza melhor e não pede login;
+    // se o vídeo não tocar, cai no Spotify. As outras, com "Clipes do YouTube" ligado, procuram o clipe
+    const fixo = typeof musicas[i].y === 'string' && musicas[i].y ? musicas[i].y : '';
+    if (fixo) { src = 'yt'; yt = fixo; }
+    else if (pub.clipes) { const id = await clipeDe(i); if (id) { src = 'yt'; yt = id; } }
     pub.tocando = { lado, src, yt, id: musicas[i].id, tocando: true, pos: 0 };
     alvo = { lado, src, yt, tocando: true, pos: 0, em: Date.now() };
     esperarInicio();
@@ -546,7 +554,7 @@
     pub.modoSom = copa.modoSom;
     save(MODO_KEY, copa.modoSom);
     salvarCopa(); enviarEstado(); render();
-    note(copa.modoSom === 'transmissao' ? 'Agora a sala ouve pela sua transmissão (Parsec, Discord...): o som da Copa não toca para quem está na sala.' : 'Agora cada um ouve no próprio Spotify.');
+    note(copa.modoSom === 'transmissao' ? 'Agora a sala ouve pela sua transmissão (Parsec, Discord...): o som da Copa não toca para quem está na sala.' : soYT() ? 'Agora cada um ouve aqui no site, pelo YouTube.' : 'Agora cada um ouve no próprio Spotify.');
   }
 
   // faz os players daqui ficarem iguais ao alvo
@@ -597,7 +605,9 @@
     let i = -1;
     try { i = alvo && ladoMusica(alvo.lado) >= 0 ? ladoMusica(alvo.lado) : ladoMusica(1); } catch { /* ainda na tela inicial */ }
     if (i < 0) i = 0;
-    return musicas[i] ? spUriDe(i) : '';
+    // música que só existe no YouTube (id "yt-..."): o player do Spotify fica com outra qualquer, parado
+    if (musicas[i] && /^yt-/.test(musicas[i].id)) i = musicas.findIndex((m) => !/^yt-/.test(m.id));
+    return i >= 0 && musicas[i] ? spUriDe(i) : '';
   }
   // cria um player do Spotify dentro de uma caixa nova em #cm-sp (o Spotify troca o holder pelo iframe dele)
   // vale(): este player ainda é o que se quer? criado(ctrl): o Spotify entregou o controle; pronto(): carregou
@@ -612,7 +622,18 @@
       ctrl.addListener('playback_update', (e) => { if (meu === SP.geracao) spAviso(e && e.data); });
     })).then(() => caixa);
   }
+  // edição só no YouTube: o player do Spotify sai da página
+  function spDesligar() {
+    spSemReserva();
+    if (!SP.ctrl && !SP.criando && !SP.caixa && !$('cm-sp').children.length) return;
+    SP.geracao = ++spSeq;
+    const velho = SP.ctrl;
+    Object.assign(SP, { ctrl: null, caixa: null, pronto: false, criando: false, uri: '', tocando: false, andando: false, querTocar: false, esperaInicio: 0, parado: false });
+    try { if (velho) velho.destroy(); } catch { /* nada */ }
+    $('cm-sp').replaceChildren();
+  }
   function spCriar() {
+    if (soYT()) return spDesligar();
     if (SP.criando || SP.ctrl) return;
     const uri = spUriAlvo();
     if (!uri) return;
@@ -813,6 +834,8 @@
   // o vigia: a cada meio segundo confere se o Spotify está fazendo o que devia e conserta
   setInterval(() => {
     if (!musicas.length) return;
+    $('cm-sp').hidden = soYT();
+    if (soYT()) return spDesligar();
     const agora = performance.now();
     // ainda na tela inicial: o player já vai carregando, mas o Spotify só termina de carregar com ele à mostra;
     // o prazo de 15 s para ficar pronto começa a contar quando a Copa aparece
@@ -853,7 +876,7 @@
   }, 500);
 
   // YouTube (clipe): o vídeo aparece em cima da capa de quem está tocando
-  let yt = null, ytPronto = false, ytVid = '', ytCarga = null, ytEstado = -1, ytSeekEm = 0, ytCmdEm = 0, ytCriadoEm = 0;
+  let yt = null, ytPronto = false, ytVid = '', ytCarga = null, ytEstado = -1, ytSeekEm = 0, ytCmdEm = 0, ytCriadoEm = 0, ytTravouEm = 0, ytRecargas = 0;
   const ytRuim = new Set(); // clipes que não tocam fora do YouTube: toca pelo Spotify
   function ytApi() {
     if (ytCarga) return ytCarga;
@@ -866,7 +889,15 @@
     return ytCarga;
   }
   // o clipe não toca (erro, ou o player do YouTube não carregou): essa música vai pelo Spotify
+  // a música é da lista com vídeo fixo (Copa 2026): é só YouTube; tenta de novo em vez de ir para o Spotify
+  const ytFixo = (vid) => !!vid && musicas.some((m) => m.y === vid);
   function ytFalhou(vid) {
+    if (ytFixo(vid)) {
+      if (ytVid === vid) ytVid = ''; // força carregar o vídeo de novo
+      ytCriadoEm = ytCriadoEm && !ytPronto ? performance.now() : ytCriadoEm; // o player ainda não carregou: espera mais 15 s
+      setTimeout(() => seguir(true), 1500);
+      return;
+    }
     if (vid) ytRuim.add(vid);
     if (ytVid === vid) ytVid = '';
     if (souDono && alvo && pub.tocando && pub.tocando.src === 'yt' && pub.tocando.yt === vid) {
@@ -891,7 +922,9 @@
             events: {
               onReady: () => { ytPronto = true; seguir(true); },
               onStateChange: (e) => {
+                const antes = ytEstado;
                 ytEstado = e.data;
+                if (e.data === 1 && antes !== 1 && souDono && alvo && alvo.tocando && alvo.src === 'yt' && alvo.yt === ytVid) ytAcertarSala();
                 // o clipe acabou: para no fim para todo mundo
                 if (e.data === 0 && souDono && alvo && alvo.tocando && alvo.src === 'yt' && alvo.yt === ytVid) fimDaMusica((yt.getDuration() || 0) * 1000);
               },
@@ -905,7 +938,7 @@
     if (!ytPronto) return;
     const quer = esperado(a) / 1000;
     if (ytVid !== a.yt) {
-      ytVid = a.yt; ytCmdEm = performance.now();
+      ytVid = a.yt; ytCmdEm = performance.now(); ytTravouEm = 0; ytRecargas = 0;
       if (a.tocando && somLiberado) yt.loadVideoById({ videoId: a.yt, startSeconds: quer }); else yt.cueVideoById({ videoId: a.yt, startSeconds: quer });
       return;
     }
@@ -914,6 +947,15 @@
       if (ytEstado !== 1 && ytEstado !== 3) { ytCmdEm = performance.now(); yt.playVideo(); }
       if (forcarPos) { yt.seekTo(quer, true); ytSeekEm = performance.now(); }
     } else if (ytEstado === 1 || ytEstado === 3) { ytCmdEm = performance.now(); yt.pauseVideo(); }
+  }
+  // dono: a sala segue o tempo do vídeo dele (quando ele começa atrasado, carregando ou depois de um anúncio)
+  function ytAcertarSala() {
+    let pos = 0;
+    try { pos = (yt.getCurrentTime() || 0) * 1000; } catch { return; }
+    if (Math.abs(pos - esperado(alvo)) < 300) return;
+    alvo = Object.assign({}, alvo, { pos, em: Date.now() });
+    pub.tocando = Object.assign({}, pub.tocando, { pos });
+    enviarEstado();
   }
   function ytPausar() {
     $('cm-video').hidden = true;
@@ -930,13 +972,29 @@
     try {
       if (deve && ytEstado !== 1 && ytEstado !== 3 && ytEstado !== 0 && agora - ytCmdEm > 3000) { ytCmdEm = agora; yt.playVideo(); }
       else if (!deve && ytEstado === 1 && agora - ytCmdEm > 2000) { ytCmdEm = agora; yt.pauseVideo(); }
-      // quem acompanha: confere o tempo do clipe
-      if (!souDono && deve && ytEstado === 1 && agora - ytSeekEm > 4000) {
+      // o vídeo ficou carregando mais de 6 s: carrega de novo no mesmo ponto; travou de novo duas vezes, essa música vai pelo Spotify
+      if (deve && ytEstado === 3) {
+        if (!ytTravouEm) ytTravouEm = agora;
+        else if (agora - ytTravouEm > 6000) {
+          ytTravouEm = agora;
+          if (++ytRecargas > 2 && !ytFixo(alvo.yt)) return ytFalhou(alvo.yt);
+          ytCmdEm = agora;
+          yt.loadVideoById({ videoId: alvo.yt, startSeconds: souDono ? yt.getCurrentTime() : esperado(alvo) / 1000 });
+        }
+      } else if (ytEstado === 1) { ytTravouEm = 0; ytRecargas = 0; }
+      // dono: o vídeo dele andou diferente do relógio da sala (travou para carregar, anúncio): a sala segue o vídeo
+      if (souDono && deve && ytEstado === 1 && agora - ytSeekEm > 1500) {
+        const tem = yt.getCurrentTime() * 1000;
+        if (Math.abs(tem - esperado(alvo)) > 400) ytAcertarSala();
+      }
+      // quem acompanha: confere o tempo do vídeo; saiu mais de 0,5 s do dono, pula para o lugar certo
+      // (um pouquinho adiante, o tempo que o YouTube leva para pular)
+      if (!souDono && deve && ytEstado === 1 && agora - ytSeekEm > 2000) {
         const quer = esperado(alvo) / 1000, tem = yt.getCurrentTime();
-        if (Math.abs(quer - tem) > 2.5) { yt.seekTo(quer, true); ytSeekEm = agora; }
+        if (Math.abs(quer - tem) > 0.5 && quer < (yt.getDuration() || Infinity) - 1) { yt.seekTo(quer + 0.15, true); ytSeekEm = agora; }
       }
     } catch { /* o player do YouTube ainda não está inteiro */ }
-  }, 1000);
+  }, 500);
 
   // clipe da música (só o dono procura: a busca gasta a cota do YouTube; quem acompanha recebe o id)
   let clipLiberado = false;
@@ -1034,7 +1092,7 @@
   // ---------- cookies (o Spotify só toca a prévia sem ver o login) ----------
   const COOKIE_KEY = Kit.COOKIES_OK; // o mesmo do Avaliar álbum: liberou lá, não pergunta aqui
   // antes de criar, entrar ou continuar: o aviso (o Spotify só mostra que é prévia depois de tocar)
-  function antesDeComecar(seguir) { if (load(COOKIE_KEY, false)) seguir(); else pedirCookies(seguir); }
+  function antesDeComecar(seguir, e) { if (soYT(e) || load(COOKIE_KEY, false)) seguir(); else pedirCookies(seguir); }
   function pedirCookies(seguir) {
     const d = $('cm-cookies');
     $('cm-cookies-steps').replaceChildren(Kit.cookieSteps());
@@ -1069,11 +1127,11 @@
         const antes = ultimoSom;
         ultimoSom = s;
         if (s) note('Esta sala ouve pela transmissão do dono (Parsec, Discord...): o som da Copa não toca aqui, para não sair em dobro.');
-        else if (antes === true) note('Agora cada um ouve no próprio Spotify.');
+        else if (antes === true) note(soYT() ? 'Agora cada um ouve aqui no site, pelo YouTube.' : 'Agora cada um ouve no próprio Spotify.');
         seguir(true);
       }
       // ouvindo pelo próprio Spotify: o aviso dos cookies (uma vez; pela transmissão não precisa, mas vale se o dono trocar)
-      if (!perguntouCookies && snap && !s) { perguntouCookies = true; if (!load(COOKIE_KEY, false)) pedirCookies(() => {}); }
+      if (!perguntouCookies && snap && !s && !soYT()) { perguntouCookies = true; if (!load(COOKIE_KEY, false)) pedirCookies(() => {}); }
     }
     const jogo = jogoAtual();
     if (jogo !== ultimoJogo) { ultimoJogo = jogo; if (!souDono) { alvo = null; spPausar(); ytPausar(); } prepararLetras(); }
@@ -1315,7 +1373,7 @@
         el('div', { class: 'cm-pl-info' }, [el('small', { id: 'cm-pl-src' }), el('strong', { id: 'cm-pl-t' })]),
         el('div', { class: 'aa-pl-time' }, [el('span', { id: 'cm-pl-pos', text: '0:00' }), el('div', { class: 'aa-pl-seek', id: 'cm-seek', role: 'slider', 'aria-label': 'Posição na música', tabindex: '0' }, [el('i'), el('b')]), el('span', { id: 'cm-pl-dur', text: '0:00' })])
       );
-      $('cm-seek').addEventListener('click', (e) => { if (!souDono || !alvo) return; const r = $('cm-seek').getBoundingClientRect(); const i = ladoMusica(alvo.lado); irPara(((e.clientX - r.left) / r.width) * musicas[i].d * 1000); });
+      ligarBarra($('cm-seek'));
     }
     $('cm-lados').hidden = !souDono || pub.votacao === 'fim';
     for (const l of [1, 2]) $('cm-t' + l).classList.toggle('on', !!(alvo && alvo.lado === l));
@@ -1330,14 +1388,82 @@
     const pedeClique = !souDono && !trans && !!alvo && alvo.tocando && (!somLiberado || !!SP.parado);
     play.classList.toggle('call', pedeClique);
     $('cm-ouvir').hidden = !pedeClique;
-    $('cm-pl-src').textContent = trans ? (alvo ? 'Pela transmissão do dono · música ' + alvo.lado : 'Nada tocando') : !souDono && !somLiberado ? 'Clique no 🔈 para ouvir junto' : pedeClique ? 'O navegador barrou o som: clique para ouvir' : !alvo ? 'Nada tocando' : alvo.src === 'yt' && !ytRuim.has(alvo.yt) ? 'Clipe do YouTube · música ' + alvo.lado : 'Spotify · música ' + alvo.lado;
+    $('cm-pl-src').textContent = trans ? (alvo ? 'Pela transmissão do dono · música ' + alvo.lado : 'Nada tocando') : !souDono && !somLiberado ? 'Clique no 🔈 para ouvir junto' : pedeClique ? 'O navegador barrou o som: clique para ouvir' : !alvo ? 'Nada tocando' : alvo.src === 'yt' && !ytRuim.has(alvo.yt) ? (soYT() ? 'YouTube' : 'Clipe do YouTube') + ' · música ' + alvo.lado : 'Spotify · música ' + alvo.lado;
     $('cm-pl-t').textContent = i >= 0 ? musicas[i].t : '';
     $('cm-pl-pos').textContent = mmss(pos);
     $('cm-pl-dur').textContent = mmss(dur);
-    const f = dur ? Math.min(100, (pos / dur) * 100) : 0;
-    $('cm-seek').firstChild.style.width = f + '%';
-    $('cm-seek').lastChild.style.left = f + '%';
     $('cm-seek').classList.toggle('travado', !souDono);
+    $('cm-seek').classList.toggle('arrastando', barra.arrasto != null);
+    pintarBarra();
+  }
+  // barra de avançar/voltar: arrasta com o mouse ou o dedo (a música só pula ao soltar), clique pula na hora,
+  // setas andam 5 s; logo depois do pulo a barra fica no ponto escolhido até o player chegar lá (sem voltar e pular)
+  const barra = { arrasto: null, pulo: null, raf: 0 };
+  function barraDur() { const i = alvo ? ladoMusica(alvo.lado) : -1; return i >= 0 ? musicas[i].d * 1000 : 0; }
+  function barraPos() {
+    const dur = barraDur();
+    if (!dur) return 0;
+    if (barra.arrasto != null) return barra.arrasto;
+    let pos = Math.min(dur, posAgora());
+    if (barra.pulo) {
+      if (performance.now() > barra.pulo.ate || Math.abs(pos - barra.pulo.ms) < 1200) barra.pulo = null;
+      else pos = barra.pulo.ms + (alvo && alvo.tocando ? performance.now() - barra.pulo.em : 0);
+    }
+    return Math.max(0, Math.min(dur, pos));
+  }
+  function pintarBarra() {
+    const el = $('cm-seek');
+    if (!el) return;
+    const dur = barraDur(), pos = barraPos();
+    const f = dur ? Math.min(100, (pos / dur) * 100) : 0;
+    el.firstChild.style.width = f + '%';
+    el.lastChild.style.left = f + '%';
+    el.setAttribute('aria-valuenow', String(Math.round(pos / 1000)));
+    el.setAttribute('aria-valuemax', String(Math.round(dur / 1000)));
+    el.setAttribute('aria-valuetext', mmss(pos) + ' de ' + mmss(dur));
+    if (barra.arrasto != null || barra.pulo) $('cm-pl-pos').textContent = mmss(pos);
+  }
+  // a barra anda suave (a cada quadro), não aos saltos de 1/4 de segundo
+  function animarBarra() {
+    barra.raf = requestAnimationFrame(animarBarra);
+    if (!$('play').hidden && alvo && (alvo.tocando || barra.arrasto != null || barra.pulo)) pintarBarra();
+  }
+  function barraPular(ms) {
+    const dur = barraDur();
+    ms = Math.max(0, Math.min(ms, dur - 1000));
+    barra.pulo = { ms, em: performance.now(), ate: performance.now() + 4000 };
+    irPara(ms);
+    pintarBarra();
+  }
+  function ligarBarra(el) {
+    const msDe = (e) => { const r = el.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * barraDur(); };
+    el.addEventListener('pointerdown', (e) => {
+      if (!souDono || !alvo || !barraDur() || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      e.preventDefault();
+      try { el.setPointerCapture(e.pointerId); } catch (_) {}
+      barra.arrasto = msDe(e);
+      el.classList.add('arrastando');
+      pintarBarra();
+    });
+    el.addEventListener('pointermove', (e) => { if (barra.arrasto == null) return; barra.arrasto = msDe(e); pintarBarra(); });
+    const soltar = (e, vale) => {
+      if (barra.arrasto == null) return;
+      const ms = e && e.type !== 'lostpointercapture' && e.clientX != null ? msDe(e) : barra.arrasto;
+      barra.arrasto = null;
+      el.classList.remove('arrastando');
+      if (vale) barraPular(ms); else pintarBarra();
+    };
+    el.addEventListener('pointerup', (e) => soltar(e, true));
+    el.addEventListener('pointercancel', (e) => soltar(e, false));
+    el.addEventListener('lostpointercapture', (e) => soltar(e, true));
+    el.addEventListener('keydown', (e) => {
+      if (!souDono || !alvo || !barraDur()) return;
+      const pos = barraPos(), passo = { ArrowLeft: -5000, ArrowDown: -5000, ArrowRight: 5000, ArrowUp: 5000, PageDown: -15000, PageUp: 15000 }[e.key];
+      if (passo) { e.preventDefault(); barraPular(pos + passo); }
+      else if (e.key === 'Home') { e.preventDefault(); barraPular(0); }
+      else if (e.key === 'End') { e.preventDefault(); barraPular(barraDur() - 5000); }
+    });
+    if (!barra.raf) animarBarra();
   }
   // dono: a música que já está tocando pausa/continua; a outra começa do início
   function tocarLado(lado) { if (alvo && alvo.lado === lado) pausarOuTocar(); else tocar(lado); }
@@ -1417,7 +1543,7 @@
         el('h2', { class: 'cm-h', text: 'Sua Copa ' + E.ano + ' em andamento' }),
         el('p', { class: 'note', text: 'Sala ' + salvo.sala + ' · ' + (g >= tot ? 'terminou' : es.FASES[faseDe(g, es.INICIO)] + ', confronto ' + (g + 1) + ' de ' + tot) }),
         el('div', { class: 'cm-retomar-btns' }, [
-          btn('Continuar a Copa', 'btn', () => antesDeComecar(() => { copa = salvo; abrirComoDono(); })),
+          btn('Continuar a Copa', 'btn', () => antesDeComecar(() => { copa = salvo; abrirComoDono(); }, salvo.ed)),
           btn('Descartar', 'btn btn-ghost', () => { if (confirm('Descartar essa Copa? A chave e os resultados somem.')) { localStorage.removeItem(KEY); renderSetup(); } })
         ])
       );
@@ -1454,7 +1580,7 @@
 
     $('cm-criar').addEventListener('click', () => {
       if (lerCopaSalva() && !confirm('Criar uma sala nova descarta a Copa que está em andamento. Continuar?')) return;
-      antesDeComecar(criar);
+      antesDeComecar(criar, setting('cm-edicao', '2026'));
     });
     // convite: pelo link (ou guardado de antes, ao recarregar a página)
     const conviteSalvo = salaUrl && (load(KEY_EU, {})[salaUrl] || {}).convite;
@@ -1507,8 +1633,9 @@
     Live.simulator(() => (Math.random() < 0.15 ? ['kkkk', 'que confronto', 'essa é fácil', '10/10'][Math.floor(Math.random() * 4)] : Math.random() < 0.58 ? '1' : '2'));
 
     Kit.seg('cm-edicao', [['2026', '2026 · 128 músicas'], ['2016', '2016 · 128 músicas']], 'cm-edicao', '2026', mostrarEdicao);
-    Kit.seg('cm-modo', [['spotify', '🎧 Cada um no Spotify'], ['transmissao', '📺 Eu transmito o som']], 'cm-modo-som', 'spotify');
+    Kit.seg('cm-modo', [['spotify', '🎧 Cada um ouve no site'], ['transmissao', '📺 Eu transmito o som']], 'cm-modo-som', 'spotify');
     mostrarEdicao(setting('cm-edicao', '2026'));
+    ytApi(); // a biblioteca do YouTube já vai carregando (a Copa 2026 toca pelo YouTube)
     usarEdicao('2026').then(() => {
       renderSetup();
       // o dono recarregou a página no meio da Copa: volta direto
@@ -1521,10 +1648,11 @@
       $('cm-convidar').hidden = !souDono; $('cm-pessoa-add').hidden = !souDono; $('cm-clipes').checked = !!pub.clipes;
       const b = $('cm-som');
       b.hidden = !souDono;
-      b.textContent = pub.modoSom === 'transmissao' ? '📺 Som: pela sua transmissão' : '🎧 Som: cada um no Spotify';
+      b.textContent = pub.modoSom === 'transmissao' ? '📺 Som: pela sua transmissão' : soYT() ? '🎧 Som: cada um ouve no site' : '🎧 Som: cada um no Spotify';
+      if (soYT()) $('cm-clipes-opt').hidden = true; // na 2026 todas já tocam pelo YouTube
     };
     setInterval(mostrarConvite, 1000);
-    window.__cm = { estado: () => ({ souDono, sala, eu, pub, snap, copa, alvo, SP: Object.assign({}, SP, { ctrl: !!SP.ctrl }), contJogo, cont: [...cont], meuVoto, pessoas: [...pessoas] }), chat: onChat, aviso: spAviso, modo: () => ({ modoSom: pub.modoSom, transmissao: pelaTransmissao() }), musicaDe, lerVoto, encaixarClipe, sp: () => SP, res: () => RES, alvoPos: () => (alvo ? posSala(alvo) : 0), irPara };
+    window.__cm = { estado: () => ({ souDono, sala, eu, pub, snap, copa, alvo, SP: Object.assign({}, SP, { ctrl: !!SP.ctrl }), contJogo, cont: [...cont], meuVoto, pessoas: [...pessoas] }), chat: onChat, aviso: spAviso, modo: () => ({ modoSom: pub.modoSom, transmissao: pelaTransmissao() }), musicaDe, lerVoto, encaixarClipe, sp: () => SP, res: () => RES, alvoPos: () => (alvo ? posSala(alvo) : 0), irPara, yt: () => (yt && ytPronto ? { t: yt.getCurrentTime(), e: ytEstado, vid: ytVid, esp: alvo ? esperado(alvo) / 1000 : null } : null) };
   }
   init();
 })();
