@@ -34,9 +34,20 @@
       <form class="live-form" id="hub-form">
         <input id="hub-channel" class="live-input" placeholder="nome do canal na Kick" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Nome do canal na Kick">
         <button class="btn" type="submit" id="hub-connect">Conectar ao chat</button>
+        <button class="btn btn-kick" type="button" id="hub-kick" hidden title="Pela API oficial da Kick: mais estável que conectar pelo nome">Entrar com a Kick</button>
       </form>
       <p class="note" id="hub-status" role="status">Conecte uma vez e todos os jogos já abrem ligados no seu chat. Para experimentar sem live, use o canal <strong>teste</strong>.</p>
     </section>
+
+    <!-- outro projeto do mesmo criador: discreto, e quem fecha não vê mais -->
+    <aside class="ll-faixa" id="ll-faixa" hidden>
+      <a class="ll-link" href="https://lancelivre.online/?utm_source=conteudinho" target="_blank" rel="noopener">
+        <img src="https://lancelivre.online/logo-64.png" alt="" width="28" height="28" loading="lazy">
+        <span><small>Do mesmo criador</small><strong>Lance Livre</strong> · leilão de jogadores da NBA: $100, sete vagas e seis segundos por lance.</span>
+        <b>Jogar →</b>
+      </a>
+      <button type="button" class="ll-x" id="ll-x" aria-label="Fechar">✕</button>
+    </aside>
 
     <div id="hub-cats"></div>
     <div id="placar"></div>

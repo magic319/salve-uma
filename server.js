@@ -9,6 +9,7 @@ try { process.loadEnvFile(path.join(__dirname, '.env')); } catch { /* sem .env *
 const PORT = process.env.PORT || 3000;
 const app = express();
 app.set('trust proxy', 1); // Railway fica atrás de um proxy
+require('./lib/kick-oficial')(app, express); // antes do express.json: o webhook da Kick precisa do corpo exato
 app.use(express.json({ limit: '2kb' }));
 
 // ---------------------------------------------------------------------------

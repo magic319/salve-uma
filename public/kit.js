@@ -259,7 +259,12 @@
     const info = el('span', { class: 'live-info', role: 'status' });
     const input = el('input', { class: 'live-input', placeholder: 'nome do canal na Kick', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Nome do canal na Kick' });
     const btn = el('button', { type: 'submit', class: 'btn' });
-    const form = el('form', { class: 'live-form' }, [input, btn]);
+    // entrar com a conta da Kick (API oficial): só aparece se o site tiver o login configurado
+    const kickBtn = el('button', { type: 'button', class: 'btn btn-kick', hidden: true, text: 'Entrar com a Kick' });
+    kickBtn.title = 'Pela API oficial da Kick: mais estável que conectar pelo nome';
+    kickBtn.addEventListener('click', () => Live.login());
+    Live.oficialOn().then((on) => { state.kickOn = on; kickBtn.hidden = !on || !!state.conn; });
+    const form = el('form', { class: 'live-form' }, [input, btn, kickBtn]);
     const delayBtn = el('button', { type: 'button', class: 'btn btn-ghost delay-btn' });
     const showDelay = () => { delayBtn.textContent = '⏱ ' + (delaySec() ? 'Atraso: ' + delaySec().toLocaleString('pt-BR') + ' s' : 'Medir atraso'); };
     delayBtn.title = 'Mede o atraso da live para o chat não ficar em desvantagem';
@@ -287,10 +292,11 @@
       dot.dataset.status = status;
       const wasOn = state.on;
       state.on = status === 'on';
-      info.textContent = msg || ({ connecting: 'Conectando ao chat…', on: 'Chat conectado: ' + state.channel, reconnecting: 'Reconectando ao chat…', off: 'Conecte o chat da sua live para jogar.' })[status] || '';
+      info.textContent = msg || ({ connecting: 'Conectando ao chat…', on: 'Chat conectado: ' + state.channel + (Live.oficial() && Live.saved().channel === state.channel ? ' ✓ Kick oficial' : ''), reconnecting: 'Reconectando ao chat…', off: 'Conecte o chat da sua live para jogar.' })[status] || '';
       info.classList.toggle('error', status === 'error');
       btn.textContent = state.conn ? 'Desconectar' : 'Conectar';
       input.hidden = !!state.conn;
+      kickBtn.hidden = !state.kickOn || !!state.conn;
       delayBtn.hidden = !state.on;
       help.hidden = !state.on;
       pauseBtn.hidden = !state.on;
@@ -320,9 +326,11 @@
       input.value = ch;
       start(ch);
     });
+    const volta = Live.voltaLogin(); // voltou da Kick agora?
     const saved = Live.saved();
     input.value = saved.channel;
     set('off');
+    if (volta && volta.erro) set('error', volta.erro);
     if (saved.on && saved.channel) start(saved.channel);
     return state;
   }

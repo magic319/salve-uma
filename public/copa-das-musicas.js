@@ -132,8 +132,8 @@
 
   // entra na sala como streamer (o dono também: o voto dele e o chat dele contam igual)
   async function entrar() {
-    const canal = (Live.saved().channel || '').trim();
-    if (!canal) { note('Conecte o chat da sua live (no alto da página) para votar e contar o seu chat.'); return false; }
+    const canal = meuNome();
+    if (!canal) { note('Conecte o chat da sua live (no alto da página) ou escreva o seu nome para votar.'); return false; }
     const meus = load(KEY_EU, {});
     const m = meus[sala] || {};
     try {
@@ -342,16 +342,23 @@
   }
   const ladoMusica = (lado) => { const c = chaveAtual(), g = jogoAtual(); const i = c && g >= 0 ? musicaDe(g, lado, c) : -1; return musicas[i] ? i : -1; };
   function salvarCopa() { if (souDono) save(KEY, copa); }
+  // o que vale para a sala inteira e não muda de um confronto para o outro
+  const pubFixo = () => ({ clipes: pub.clipes, modoSom: copa.modoSom === 'transmissao' ? 'transmissao' : 'spotify', amigos: !!copa.amigos, tocando: null });
+  const amigos = () => !!pub.amigos; // Copa entre amigos: sem live e sem chat
+  // quem joga sem live entra com o nome; com o chat conectado, vale o canal
+  const NOME_KEY = 'conteudinho:cm-nome';
+  const meuNome = () => { const l = Live.saved(); return (l.on && l.channel) || String(load(NOME_KEY, '') || '').trim(); };
 
   async function criar() {
     $('cm-erro').textContent = '';
-    if (!(Live.saved().channel || '')) { $('cm-erro').textContent = 'Conecte o chat da sua live primeiro (no alto da página).'; return; }
+    const comAmigos = setting('cm-modo-voto', 'chat') === 'amigos';
+    if (!meuNome()) { $('cm-erro').textContent = comAmigos ? 'Escreva o seu nome para os amigos saberem quem votou.' : 'Conecte o chat da sua live primeiro (no alto da página), ou escreva o seu nome para jogar sem live.'; ($('cm-nome') || {}).focus?.(); return; }
     $('cm-criar').disabled = true;
     try {
       await usarEdicao('2026'); // a lista antes de criar a sala
       const j = await api('/sala', { json: {} });
       const modoSom = setting('cm-modo-som', 'spotify') === 'transmissao' ? 'transmissao' : 'spotify';
-      copa = { sala: j.sala, dono: j.dono, convite: j.convite, ed, ...(ed === '2026' ? { lista: LISTA_2026 } : {}), modoSom, ordem: shuffle([...Array(N).keys()]), sem: Math.floor(Math.random() * 4294967296), venc: Array(TOTAL).fill(0), res: {}, jogo: 0, criada: Date.now() };
+      copa = { sala: j.sala, dono: j.dono, convite: j.convite, ed, ...(ed === '2026' ? { lista: LISTA_2026 } : {}), modoSom, amigos: comAmigos, ordem: shuffle([...Array(N).keys()]), sem: Math.floor(Math.random() * 4294967296), venc: Array(TOTAL).fill(0), res: {}, jogo: 0, criada: Date.now() };
       save(KEY, copa); // salva já (o salvarCopa só salva depois de abrir como dono: recarregar logo depois de criar perdia a Copa)
       await abrirComoDono();
     } catch { $('cm-erro').textContent = 'Não deu para criar a sala agora. Tente de novo.'; }
@@ -362,7 +369,7 @@
     souDono = true;
     sala = copa.sala;
     eu = Object.assign({}, load(KEY_EU, {})[sala] || {}, { convite: copa.convite });
-    pub = { jogo: copa.jogo, votacao: copa.jogo >= TOTAL ? 'fim' : 'antes', escolha: 0, clipes: pub.clipes, modoSom: copa.modoSom === 'transmissao' ? 'transmissao' : 'spotify', tocando: null };
+    pub = Object.assign({ jogo: copa.jogo, votacao: copa.jogo >= TOTAL ? 'fim' : 'antes', escolha: 0 }, pubFixo());
     const r = copa.res[copa.jogo];
     if (r && copa.jogo < TOTAL) { pub.votacao = 'revelado'; pub.escolha = r.escolha || 0; } // parou depois de revelar o resultado
     try { await api('/sala', { json: { sala: copa.sala, dono: copa.dono, convite: copa.convite } }); }
@@ -470,7 +477,7 @@
     copa.venc[copa.jogo] = r.escolha;
     copa.jogo++;
     pararTudo();
-    pub = { jogo: copa.jogo, votacao: copa.jogo >= TOTAL ? 'fim' : 'antes', escolha: 0, clipes: pub.clipes, tocando: null };
+    pub = Object.assign({ jogo: copa.jogo, votacao: copa.jogo >= TOTAL ? 'fim' : 'antes', escolha: 0 }, pubFixo());
     salvarCopa(); enviarChave(); enviarEstado(); prepararLetras(); render();
   }
   function voltarUm() {
@@ -479,7 +486,7 @@
     copa.jogo--;
     copa.venc[copa.jogo] = 0;
     const r = copa.res[copa.jogo];
-    pub = { jogo: copa.jogo, votacao: r ? 'revelado' : 'antes', escolha: r ? r.escolha || 0 : 0, clipes: pub.clipes, tocando: null };
+    pub = Object.assign({ jogo: copa.jogo, votacao: r ? 'revelado' : 'antes', escolha: r ? r.escolha || 0 : 0 }, pubFixo());
     salvarCopa(); enviarChave(); enviarEstado(); prepararLetras(); render();
   }
 
@@ -1276,6 +1283,7 @@
     const c = p ? (lado === 1 ? p.c1 : p.c2) : 0, tot = p ? p.c1 + p.c2 : 0;
     const v = tot ? Math.round((c / tot) * 100) : 0;
     const meter = box.querySelector('.cm-meter');
+    meter.hidden = amigos(); // entre amigos não tem chat
     meter.classList.toggle('tem', !!tot);
     meter.querySelector('u').style.transform = 'scaleX(' + (v / 100) + ')';
     meter.querySelector('b').textContent = tot ? v + '%' : '–';
@@ -1365,11 +1373,11 @@
     const p = snap && snap.placar && snap.pub && snap.pub.jogo === jogoAtual() ? snap.placar : null;
     const s = $('cm-status');
     let t = '';
-    const chatTxt = (q) => (q.chat ? 'o chat foi na ' + q.chat + ' (' + pct(q.chat === 1 ? q.c1 : q.c2, q.chat === 1 ? q.c2 : q.c1) + '%)' : q.c1 + q.c2 ? 'o chat empatou' : 'o chat não votou');
+    const chatTxt = (q) => (amigos() ? 'só com o voto de cada um' : q.chat ? 'o chat foi na ' + q.chat + ' (' + pct(q.chat === 1 ? q.c1 : q.c2, q.chat === 1 ? q.c2 : q.c1) + '%)' : q.c1 + q.c2 ? 'o chat empatou' : 'o chat não votou');
     // quantos streamers já votaram (o voto em si só aparece na revelação)
     const sts = p ? p.streamers : [];
-    const votaram = sts.length ? ' ' + sts.filter((x) => x.votou).length + ' de ' + sts.length + (sts.some((x) => x.pessoa) ? '' : ' streamers') + ' já votaram.' : '';
-    if (pub.votacao === 'antes') t = 'Ouçam as duas: a votação do chat abre já, já.' + votaram;
+    const votaram = sts.length ? ' ' + sts.filter((x) => x.votou).length + ' de ' + sts.length + (sts.some((x) => x.pessoa) || amigos() ? '' : ' streamers') + ' já votaram.' : '';
+    if (pub.votacao === 'antes') t = (amigos() ? 'Ouçam as duas e votem: 1 ou 2.' : 'Ouçam as duas: a votação do chat abre já, já.') + votaram;
     else if (pub.votacao === 'aberta') { const f = faltaChat(); t = 'Chat, mande 1 ou 2!' + (f ? ' Fecha em ' + f + ' s.' : ''); }
     else if (pub.votacao === 'fechada') t = apurando ? 'Fechando a votação do chat…' : p ? chatTxt(p).replace(/^o/, 'O') + '. Agora é com os streamers.' : 'Chat fechado.';
     else if (pub.votacao === 'revelado') {
@@ -1398,7 +1406,7 @@
     const chatFechou = pub.votacao === 'fechada' || pub.votacao === 'revelado';
     const revelado = pub.votacao === 'revelado' && p.revelado;
     const chatTot = p.c1 + p.c2;
-    const itens = [el('li', { class: 'cm-st chat' + (p.chat && chatFechou ? ' v' + p.chat : '') }, [
+    const itens = amigos() ? [] : [el('li', { class: 'cm-st chat' + (p.chat && chatFechou ? ' v' + p.chat : '') }, [
       el('span', { class: 'cm-st-n', text: 'Chat de todos' }),
       el('span', { class: 'cm-st-v', text: chatFechou ? (p.chat ? '→ ' + p.chat : '—') : chatTot ? chatTot + ' votos' : '' })
     ])];
@@ -1428,13 +1436,14 @@
 
   function renderAcoes() {
     const box = $('cm-acoes');
-    const k = [souDono, pub.votacao, pub.escolha, !!apurando, jogoAtual()].join('|');
+    const k = [souDono, pub.votacao, pub.escolha, !!apurando, jogoAtual(), amigos()].join('|');
     if (box.dataset.k === k) return;
     box.dataset.k = k;
-    if (!souDono) { box.replaceChildren(el('small', { class: 'cm-seguindo', text: 'O dono da sala abre o chat e revela o resultado. Seu voto pode mudar até a revelação.' })); return; }
+    if (!souDono) { box.replaceChildren(el('small', { class: 'cm-seguindo', text: amigos() ? 'O dono da sala revela o resultado. Seu voto pode mudar até lá.' : 'O dono da sala abre o chat e revela o resultado. Seu voto pode mudar até a revelação.' })); return; }
     const a = [];
     const v = pub.votacao;
-    if (v === 'antes') a.push(btn('Abrir votação do chat', 'btn', abrirVotacao), seletorTempo(), btn('Revelar sem o chat', 'btn btn-ghost', revelar, { title: 'Decide só com o voto dos streamers: o chat não vota neste confronto' }));
+    if (v === 'antes' && amigos()) a.push(btn('Revelar resultado', 'btn btn-live', revelar, { title: 'Mostra o voto de cada um' }));
+    else if (v === 'antes') a.push(btn('Abrir votação do chat', 'btn', abrirVotacao), seletorTempo(), btn('Revelar sem o chat', 'btn btn-ghost', revelar, { title: 'Decide só com o voto dos streamers: o chat não vota neste confronto' }));
     if (v === 'aberta') a.push(btn('✓ Fechar agora', 'btn', encerrarVotacao, { title: 'O chat fecha sozinho quando o tempo acabar' }));
     if (v === 'fechada') {
       a.push(btn(apurando ? 'Fechando o chat…' : 'Revelar resultado', 'btn btn-live', revelar, { disabled: !!apurando }));
@@ -1675,8 +1684,9 @@
     if (/^[A-Z0-9]{6}$/.test(salaUrl) && convite) {
       $('cm-convite-info').textContent = 'Convite para a sala ' + salaUrl + '.';
       $('cm-entrar').hidden = false;
+      $('cm-nome-e-box').hidden = false;
       $('cm-entrar').addEventListener('click', () => {
-        if (!(Live.saved().channel || '')) { $('cm-erro').textContent = 'Conecte o chat da sua live primeiro (no alto da página).'; return; }
+        if (!meuNome()) { $('cm-erro').textContent = 'Conecte o chat da sua live (no alto da página) ou escreva o seu nome para entrar sem live.'; $('cm-nome-e').focus(); return; }
         $('cm-erro').textContent = '';
         abrirComoConvidado(salaUrl, convite);
       });
@@ -1696,7 +1706,7 @@
     pintarVolume();
     $('cm-convidar').addEventListener('click', async () => {
       const link = location.origin + '/copa-das-musicas?sala=' + sala + '&convite=' + encodeURIComponent(copa.convite);
-      try { await navigator.clipboard.writeText(link); note('Link de convite copiado. Mande só para os streamers (quem tiver o link entra e vota como streamer).'); }
+      try { await navigator.clipboard.writeText(link); note(amigos() ? 'Link de convite copiado. Mande para os amigos: cada um abre, escreve o nome e vota.' : 'Link de convite copiado. Mande só para os streamers (quem tiver o link entra e vota como streamer).'); }
       catch { prompt('Copie o link de convite:', link); }
     });
     $('cm-home').addEventListener('click', () => {
@@ -1713,13 +1723,24 @@
       if (e.key === '1' || e.key === '2') votar(Number(e.key));
     });
     setInterval(mandarVotos, 1000);
-    setInterval(() => { if (!$('play').hidden) { renderPlayer(); renderLetra(); renderVotoBtns(); renderStatus(); } }, 250);
+    setInterval(() => { $('livebar').hidden = !$('play').hidden && amigos(); if (!$('play').hidden) { renderPlayer(); renderLetra(); renderVotoBtns(); renderStatus(); } }, 250);
     window.addEventListener('beforeunload', (e) => { if (souDono && pub.votacao === 'aberta') { e.preventDefault(); e.returnValue = ''; } });
 
     liveBar($('livebar'), onChat, null, { semAtraso: true });
+    // convite para entrar com a Kick (API oficial): uma vez por visita, se ainda não entrou assim
+    Live.oficialOn().then((on) => {
+      if (!on || Live.oficial() || sessionStorage.getItem('cm-kick-visto')) return;
+      try { sessionStorage.setItem('cm-kick-visto', '1'); } catch { /* nada */ }
+      const d = $('cm-kick');
+      d.addEventListener('click', (e) => { if (e.target === d) d.close(''); }); // clicar fora fecha
+      d.addEventListener('close', () => { if (d.returnValue === 'kick') Live.login(); });
+      d.showModal();
+    });
     // canal "teste": chat de mentira votando 1 ou 2
     Live.simulator(() => (Math.random() < 0.15 ? ['kkkk', 'que confronto', 'essa é fácil', '10/10'][Math.floor(Math.random() * 4)] : Math.random() < 0.58 ? '1' : '2'));
 
+    Kit.seg('cm-modo-voto', [['chat', '📺 Com o chat da live'], ['amigos', '👥 Só com os amigos (sem live)']], 'cm-modo-voto', 'chat');
+    for (const id of ['cm-nome', 'cm-nome-e']) { const i = $(id); i.value = load(NOME_KEY, '') || ''; i.addEventListener('input', () => { save(NOME_KEY, i.value.trim()); }); }
     Kit.seg('cm-modo', [['spotify', '🎧 Cada um ouve no site'], ['transmissao', '📺 Eu transmito o som']], 'cm-modo-som', 'spotify');
     mostrarEdicao('2026');
     ytApi(); // a biblioteca do YouTube já vai carregando (a Copa 2026 toca pelo YouTube)

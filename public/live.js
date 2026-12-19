@@ -15,6 +15,10 @@
  *   Live.remember(canal) / Live.forget() / Live.saved() -> { channel, on }
  *   Live.cleanChannel('https://kick.com/fulano') -> 'fulano'
  *   Canal "teste": chat de mentira (Live.simulator(fn) troca o que ele manda).
+ *
+ * Entrar com a Kick (API oficial): Live.login() manda para a Kick e volta com um passe do nosso servidor
+ * (guardado junto com o canal). Com o passe, o chat chega pelo servidor (a Kick manda cada mensagem para ele),
+ * sem depender do Pusher. Live.oficial() diz se o canal guardado entrou assim; Live.oficialOn() se o site tem o login.
  */
 (function () {
   const KEY = 'conteudinho:live';
@@ -128,6 +132,28 @@
     };
   }
 
+  // Pela API oficial: o servidor repassa o chat que a Kick manda para ele (SSE)
+  function connectOficial(passe, onMsg, onStatus) {
+    let es = null, stopped = false, falhas = 0, again = null;
+    function open() {
+      es = new EventSource('/api/kick/oficial/chat?t=' + encodeURIComponent(passe));
+      es.addEventListener('pronto', () => { falhas = 0; onStatus('on'); });
+      es.addEventListener('falhou', () => onStatus('reconnecting', 'A Kick não confirmou o chat ainda. Tentando de novo…'));
+      es.onmessage = (m) => { let d; try { d = JSON.parse(m.data); } catch { return; } onMsg(d); };
+      es.onerror = () => {
+        if (stopped) return;
+        if (es.readyState === 2) { // o servidor recusou (passe velho) ou caiu de vez: tenta de novo devagar
+          falhas++;
+          if (falhas >= 6) { onStatus('error', 'Não deu para ler o chat pela Kick. Entre com a Kick de novo ou conecte pelo nome do canal.'); return; }
+          onStatus('reconnecting', '');
+          again = setTimeout(() => { again = null; if (!stopped) open(); }, Math.min(15000, 1500 * 2 ** falhas));
+        } else onStatus('reconnecting', '');
+      };
+    }
+    open();
+    return { stop() { stopped = true; clearTimeout(again); if (es) es.close(); } };
+  }
+
   // Canal "teste": um chat de mentira, para experimentar sem live. Cada jogo pode trocar
   // o que ele manda com Live.simulator(() => 'texto'); o padrão é votar de 1 a 10.
   let simulate = null;
@@ -149,16 +175,35 @@
     return { stop() { clearInterval(t); } };
   }
 
+  let oficialOn = null;
   function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }
   function store(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* sem armazenamento */ } }
 
   window.Live = {
     connect(channel, onMsg, onStatus) {
-      return String(channel).toLowerCase() === 'teste' ? simulatedChat(onMsg, onStatus) : connectKick(channel, onMsg, onStatus);
+      if (String(channel).toLowerCase() === 'teste') return simulatedChat(onMsg, onStatus);
+      const v = load();
+      if (v.oficial && v.channel && String(v.channel).toLowerCase() === String(channel).toLowerCase()) return connectOficial(v.oficial, onMsg, onStatus);
+      return connectKick(channel, onMsg, onStatus);
     },
+    // entrar com a Kick: volta para esta mesma página
+    login() { location.assign('/api/kick/login?volta=' + encodeURIComponent(location.pathname)); },
+    // a volta da Kick: #kick=<passe>&canal=<slug> (ou #kick-erro=...). Guarda e limpa o endereço.
+    voltaLogin() {
+      const h = new URLSearchParams(location.hash.slice(1));
+      if (!h.has('kick') && !h.has('kick-erro')) return null;
+      history.replaceState(history.state, '', location.pathname + location.search);
+      if (h.has('kick-erro')) return { erro: h.get('kick-erro') };
+      const canal = String(h.get('canal') || '').toLowerCase(), passe = h.get('kick') || '';
+      if (!canal || !passe) return { erro: 'A Kick não mandou o canal.' };
+      store({ channel: canal, on: true, oficial: passe });
+      return { canal };
+    },
+    oficial() { const v = load(); return !!(v.oficial && v.channel); },
+    oficialOn() { return oficialOn || (oficialOn = fetch('/api/kick/oficial').then((r) => r.json()).then((j) => !!(j && j.on)).catch(() => false)); },
     simulator(fn) { simulate = fn || null; },
-    remember(channel) { store({ channel, on: true }); },
-    forget() { store({ channel: load().channel || '', on: false }); },
+    remember(channel) { const v = load(); store(Object.assign({ channel, on: true }, v.oficial && v.channel === channel ? { oficial: v.oficial } : {})); },
+    forget() { store({ channel: load().channel || '', on: false }); }, // o passe sai junto: conectar de novo pelo nome volta ao Pusher
     saved() {
       const v = load();
       if (!v.channel) { try { const old = JSON.parse(localStorage.getItem('salvauma:kick')); if (old) return { channel: old, on: false }; } catch { /* nada */ } }

@@ -46,13 +46,16 @@
         <div class="aa-box cm-box">
           <h2 class="cm-h">Criar uma sala</h2>
           <p class="note">Você comanda: escolhe a música que toca, abre e fecha a votação e passa para o próximo confronto. Depois é só mandar o link de convite para os outros streamers.</p>
+          <fieldset class="seg cm-ed"><legend>Quem vota</legend><div id="cm-modo-voto"></div></fieldset>
           <fieldset class="seg cm-ed"><legend>Som da sala</legend><div id="cm-modo"></div></fieldset>
+          <label class="cm-nome"><span>Seu nome <small>(se for jogar sem live)</small></span><input id="cm-nome" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Como os amigos te chamam"></label>
           <button type="button" class="btn" id="cm-criar">Criar sala e sortear a chave</button>
         </div>
         <div class="aa-box cm-box">
           <h2 class="cm-h">Entrar numa sala</h2>
-          <p class="note">Recebeu um link de convite? Abra o link: a sala já aparece aqui. Conecte o chat da sua live antes de entrar.</p>
+          <p class="note">Recebeu um link de convite? Abra o link: a sala já aparece aqui. Conecte o chat da sua live antes de entrar, ou, se for uma Copa entre amigos, escreva só o seu nome.</p>
           <p class="cm-convite-info" id="cm-convite-info" role="status"></p>
+          <label class="cm-nome" id="cm-nome-e-box" hidden><span>Seu nome <small>(se for jogar sem live)</small></span><input id="cm-nome-e" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Como os amigos te chamam"></label>
           <button type="button" class="btn" id="cm-entrar" hidden>Entrar na sala</button>
         </div>
       </div>
@@ -66,6 +69,20 @@
       </details>
     </section>
 
+
+    <!-- ao abrir a página: convite para entrar com a Kick (fecha no X, fora da caixa ou com Esc) -->
+    <dialog class="aa-dlg cm-kick-dlg" id="cm-kick">
+      <form method="dialog">
+        <button class="cm-kick-x" value="" aria-label="Fechar">✕</button>
+        <h2>Entre com a sua conta da Kick</h2>
+        <p>Usamos a <strong>API oficial da Kick</strong>: é 100% seguro. O site <strong>não vê a sua senha</strong> e <strong>não pode escrever no seu chat</strong>, só lê as mensagens para contar os votos.</p>
+        <p class="note">É melhor do que conectar só pelo nome do canal: o chat chega direto pela Kick e não cai quando a Kick muda o site.</p>
+        <div class="aa-dlg-btns">
+          <button class="btn btn-kick" value="kick">Entrar com a Kick</button>
+          <button class="link-btn" value="">Agora não</button>
+        </div>
+      </form>
+    </dialog>
 
     <!-- fora das telas: abre tanto no começo quanto no meio da Copa (aviso de prévia) -->
     <dialog class="aa-dlg" id="cm-cookies" aria-labelledby="cm-cookies-t">

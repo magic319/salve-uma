@@ -87,12 +87,13 @@
   function setStatus(status, msg) {
     const s = $('hub-status');
     s.classList.toggle('error', status === 'error');
-    if (status === 'on') s.textContent = 'Chat conectado: ' + live.channel + '. Pode escolher um jogo.';
+    if (status === 'on') s.textContent = 'Chat conectado: ' + live.channel + (Live.oficial() ? ' ✓ Kick oficial' : '') + '. Pode escolher um jogo.';
     else if (status === 'error') s.textContent = msg || 'Não deu para falar com a Kick.';
     else if (status === 'off') s.textContent = 'Chat desconectado.';
     else s.textContent = msg || TEXT[status] || '';
     $('hub-connect').textContent = live.conn ? 'Desconectar' : 'Conectar ao chat';
     $('hub-channel').disabled = !!live.conn;
+    $('hub-kick').hidden = !kickOn || !!live.conn;
     const wasOn = live.on;
     live.on = status === 'on';
     if (wasOn !== live.on) renderCats();
@@ -123,8 +124,21 @@
     start(channel);
   });
 
+  // entrar com a Kick (API oficial), se o site tiver o login configurado
+  let kickOn = false;
+  $('hub-kick').addEventListener('click', () => Live.login());
+  Live.oficialOn().then((on) => { kickOn = on; $('hub-kick').hidden = !on || !!live.conn; });
+  const volta = Live.voltaLogin();
+
+  // faixa do Lance Livre (fechou uma vez, não volta)
+  if (!localStorage.getItem('conteudinho:ll-fechou')) {
+    $('ll-faixa').hidden = false;
+    $('ll-x').addEventListener('click', () => { $('ll-faixa').hidden = true; try { localStorage.setItem('conteudinho:ll-fechou', '1'); } catch { /* nada */ } });
+  }
+
   const saved = Live.saved();
   $('hub-channel').value = saved.channel;
+  if (volta && volta.erro) setStatus('error', volta.erro);
   renderCats();
   if (window.Kit) Kit.placarPanel($('placar'));
   if (saved.on && saved.channel) start(saved.channel);

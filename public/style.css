@@ -2587,3 +2587,29 @@ a.game.game-is-novo:hover { border-color: var(--acc); box-shadow: 0 0 0 1px colo
 .cc-mapa-pular:hover { background: rgb(255 255 255 / .22); }
 @media (prefers-reduced-motion: reduce) { .cc-mapa-j.now, .cc-mapa-taca-ic, .cc-mapa-ceu { animation: none; } }
 .cc-tecla { margin-left: .6em; padding: .15em .5em; border-radius: 6px; border: 1px solid rgb(0 0 0 / .25); background: rgb(0 0 0 / .18); font: 700 .72em/1.3 var(--font-mono); letter-spacing: .04em; vertical-align: middle; }
+
+/* entrar com a Kick (API oficial) */
+.btn-kick { background: #53fc18; color: #0b0e0a; border-color: #53fc18; font-weight: 800; }
+.btn-kick:hover { background: #6bff38; }
+.cm-kick-dlg { max-width: 460px; }
+.cm-kick-dlg form { position: relative; }
+.cm-kick-x { position: absolute; top: -6px; right: -6px; width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 1.1rem; cursor: pointer; }
+.cm-kick-x:hover { color: var(--ink); background: rgb(255 255 255 / .08); }
+.cm-nome { display: grid; gap: 6px; margin: 4px 0 10px; font-weight: 600; }
+.cm-nome small { color: var(--muted); font-weight: 400; }
+.cm-nome input { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; }
+.cm-meter[hidden] { display: none; }
+
+/* página inicial: faixa discreta do Lance Livre */
+.ll-faixa { position: relative; margin: 16px 0 30px; }
+.ll-faixa[hidden] { display: none; }
+.ll-link { display: flex; align-items: center; gap: 12px; padding: 10px 44px 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--muted); text-decoration: none; font-size: .92rem; line-height: 1.35; transition: border-color .15s, color .15s; }
+.ll-link:hover { border-color: #f08a24; color: var(--ink); }
+.ll-link img { flex: none; border-radius: 6px; }
+.ll-link span { flex: 1; min-width: 0; }
+.ll-link small { display: block; font: 700 .66rem/1.2 var(--font-mono, monospace); letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
+.ll-link strong { color: var(--ink); }
+.ll-link b { flex: none; color: #f08a24; font-weight: 700; white-space: nowrap; }
+.ll-x { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); width: 30px; height: 30px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.ll-x:hover { color: var(--ink); background: rgb(255 255 255 / .07); }
+@media (max-width: 560px) { .ll-link b { display: none; } }
