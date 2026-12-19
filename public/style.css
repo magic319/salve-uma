@@ -2613,3 +2613,6 @@ a.game.game-is-novo:hover { border-color: var(--acc); box-shadow: 0 0 0 1px colo
 .ll-x { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); width: 30px; height: 30px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
 .ll-x:hover { color: var(--ink); background: rgb(255 255 255 / .07); }
 @media (max-width: 560px) { .ll-link b { display: none; } }
+.game-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+.game-tags .badge { margin-top: 0; }
+.badge-amigos { background: #4cc9f0; color: #06121a; }
