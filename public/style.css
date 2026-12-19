@@ -1,3 +1,5 @@
+/* fonte da assinatura do topo (só as letras de "by magiczada") */
+@import url("https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=swap&text=by%20magiczada");
 /* Layout: coluna única centralizada; o ano gigante é o centro de cada rodada.
    Base neutra (creme no claro, quase preto no escuro); a cor fica só nos detalhes:
    verde = Brasil, azul = gringa, amarelo = a música salva. */
@@ -78,6 +80,9 @@ h2 { font-size: 1.35rem; font-weight: 700; }
 body.is-playing .logo-disc { animation: logo-spin 1.8s linear infinite; }
 @keyframes logo-spin { to { transform: rotate(360deg); } }
 .logo-word em { font-style: normal; color: var(--buoy); }
+/* assinatura ao lado do nome (em todas as páginas) */
+.logo::after { content: "by magiczada"; align-self: flex-end; margin: 0 0 -1px -2px; font: 700 1.35rem/1 "Caveat", "Segoe Script", "Brush Script MT", cursive; letter-spacing: .01em; color: var(--muted); white-space: nowrap; transform: rotate(-4deg); transform-origin: left bottom; }
+@media (max-width: 380px) { .logo::after { display: none; } }
 .topnav { display: flex; gap: 4px; }
 .link-btn { background: none; border: 0; padding: 8px 10px; border-radius: 8px; cursor: pointer; color: var(--muted); font-weight: 600; }
 .link-btn:hover { color: var(--ink); background: var(--surface-2); }

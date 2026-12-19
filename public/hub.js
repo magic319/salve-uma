@@ -27,6 +27,7 @@
       { name: 'Personagem misterioso', desc: 'A IA vira um personagem secreto. O chat faz perguntas, você escolhe quais mandar, e ela responde sem dizer o nome. Quem descobre primeiro ganha.', href: '/personagem-misterioso', live: true, novo: true },
       { name: 'Maior ou menor', desc: 'Dois itens lado a lado: quem vale mais, o que custa mais, qual país tem mais gente, qual música é mais antiga. Você e o chat votam.', href: '/maior-ou-menor', live: true, novo: true },
       { name: 'Você conhece seu chat?', desc: 'Dilemas de "você prefere". Você tenta adivinhar o que o chat vai escolher.', href: '/voce-conhece-seu-chat', live: true },
+      { name: 'Você conhece o streamer?', desc: 'O contrário: você escolhe em segredo o que prefere e o chat tenta adivinhar. Quem acertar ganha pontos.', href: '/voce-conhece-o-streamer', live: true },
       { name: 'Verdade ou mentira', desc: 'Um fato curioso por vez. Você e o chat votam: verdade ou mentira? Quem acerta mais?', href: '/verdade-ou-mentira', live: true },
       { name: 'Quanto custa?', desc: 'Aparece um item e você e o chat chutam o preço. Quem chegar mais perto ganha.', href: '/quanto-custa', live: true },
       { name: 'Pesquisa do chat', desc: 'Uma pergunta, o chat responde e sai o top 5. Você adivinha antes.', href: '/pesquisa-do-chat', live: true },
