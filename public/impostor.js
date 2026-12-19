@@ -715,8 +715,12 @@
   cant.addEventListener('pointerup', soltar);
   cant.addEventListener('pointercancel', soltar);
   function renderCant() {
-    if (cantAjuste) return;
     const mostra = !!(host && st && souJogador() && ['dicas', 'votacao', 'chute'].includes(st.fase) && carta && carta.n === st.r.n);
+    if (cantAjuste) {
+      // esqueceu de apertar "Pronto" e a rodada começou: guarda onde ele deixou e já mostra a carta ali
+      if (!mostra || arrasto) return;
+      salvarCant(); cantAjuste = false; cant.classList.remove('cd-cantinho-ajuste');
+    }
     cant.hidden = !mostra;
     if (!mostra) return;
     posCant();
