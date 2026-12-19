@@ -85,6 +85,16 @@
     const v = c.venc[filho];
     return v ? musicaDe(filho, v, c) : -1;
   }
+  // duração na tela (barra e avanço): a do clipe quando ele é mais longo que a música (dv); d fica sendo a da música (letra)
+  const durVideo = (i) => musicas[i].dv || musicas[i].d;
+  // o tempo do clipe (ms) no tempo da música, para a letra: o = em que segundo do clipe a música começa;
+  // p = pausas no meio do clipe, [[segundo do clipe em que a música para, quantos segundos fica parada], ...]
+  function tempoDaMusica(i, ms) {
+    const m = musicas[i];
+    let t = ms - (m.o || 0) * 1000;
+    for (const [em, dur] of m.p || []) if (ms > em * 1000) t -= Math.min(dur * 1000, ms - em * 1000);
+    return t;
+  }
   const chaveAtual = () => (souDono ? { ordem: copa.ordem, venc: copa.venc, sem: copa.sem } : snap && snap.chave && edDe(snap.chave.ed) === ed ? { ordem: snap.chave.ordem, venc: [...snap.chave.venc].map((c) => (c === '-' ? 0 : Number(c))), sem: snap.chave.sem } : null);
 
   // ---------- conversa com o servidor ----------
@@ -529,7 +539,7 @@
   function irPara(ms) {
     if (!souDono || !alvo) return;
     const i = ladoMusica(alvo.lado);
-    ms = Math.max(0, Math.min(ms, (i >= 0 ? musicas[i].d * 1000 : ms) - 1000)) || 0;
+    ms = Math.max(0, Math.min(ms, (i >= 0 ? durVideo(i) * 1000 : ms) - 1000)) || 0;
     alvo = Object.assign({}, alvo, { pos: ms, em: Date.now() });
     pub.tocando = Object.assign({}, pub.tocando, { pos: ms });
     seguir(true); enviarEstado();
@@ -1124,11 +1134,12 @@
     const L = i >= 0 ? letras.get(i) : null;
     dicaTraducao(L);
     // com o clipe, a letra só aparece se o vídeo tiver a mesma duração da música (senão sai fora do tempo)
-    const offClip = alvo && alvo.src === 'yt' && !ytRuim.has(alvo.yt) && yt && ytPronto && Math.abs((yt.getDuration() || 0) - musicas[i].d) > 3;
+    // (o = em que segundo do clipe a música começa: conferido à mão, então a letra vale mesmo com o clipe mais longo)
+    const offClip = alvo && alvo.src === 'yt' && !ytRuim.has(alvo.yt) && yt && ytPronto && musicas[i].o == null && Math.abs((yt.getDuration() || 0) - musicas[i].d) > 3;
     if (!trOn() || !L || L.br || !L.lines.length || offClip || !alvo) { if (!box.hidden) { box.hidden = true; letraKey = ''; } return; }
     box.hidden = false;
     box.dataset.lado = String(alvo.lado);
-    const pos = posOuvida() + 250;
+    const pos = tempoDaMusica(i, posOuvida() + 250);
     let k = -1;
     for (let j = 0; j < L.lines.length && L.lines[j].t <= pos; j++) k = j;
     const tr = trOn() && Array.isArray(L.tr) ? L.tr : null;
@@ -1474,7 +1485,7 @@
     $('cm-lados').hidden = !souDono || pub.votacao === 'fim';
     for (const l of [1, 2]) $('cm-t' + l).classList.toggle('on', !!(alvo && alvo.lado === l));
     const i = alvo ? ladoMusica(alvo.lado) : -1;
-    const dur = i >= 0 ? musicas[i].d * 1000 : 0, pos = alvo ? Math.min(dur, posAgora()) : 0;
+    const dur = i >= 0 ? durVideo(i) * 1000 : 0, pos = alvo ? Math.min(dur, posAgora()) : 0;
     const on = !!(alvo && alvo.tocando);
     const play = $('cm-play');
     // quem acompanha: o botão só serve para liberar o som (o navegador pede um clique)
@@ -1495,7 +1506,7 @@
   // barra de avançar/voltar: arrasta com o mouse ou o dedo (a música só pula ao soltar), clique pula na hora,
   // setas andam 5 s; logo depois do pulo a barra fica no ponto escolhido até o player chegar lá (sem voltar e pular)
   const barra = { arrasto: null, pulo: null, raf: 0 };
-  function barraDur() { const i = alvo ? ladoMusica(alvo.lado) : -1; return i >= 0 ? musicas[i].d * 1000 : 0; }
+  function barraDur() { const i = alvo ? ladoMusica(alvo.lado) : -1; return i >= 0 ? durVideo(i) * 1000 : 0; }
   function barraPos() {
     const dur = barraDur();
     if (!dur) return 0;
