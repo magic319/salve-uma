@@ -1379,7 +1379,7 @@ a.game:hover::before { transform: scaleY(1); }
    Palco 16:9 para a live: as duas músicas lado a lado, a barra do chat de todos embaixo de cada
    uma, a letra e os streamers da sala; os controles do dono ficam fora do palco, embaixo.
    ========================================================================== */
-.cm-setup-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; max-width: 760px; }
+.cm-setup-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; max-width: 980px; }
 .cm-setup-grid .cm-box { margin: 0; align-content: start; }
 .cm-h { margin: 0; font: 800 1.15rem/1.2 var(--font-display); }
 .cm-retomar-btns { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -2616,3 +2616,4 @@ a.game.game-is-novo:hover { border-color: var(--acc); box-shadow: 0 0 0 1px colo
 .game-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
 .game-tags .badge { margin-top: 0; }
 .badge-amigos { background: #4cc9f0; color: #06121a; }
+.cm-nome[hidden] { display: none; }

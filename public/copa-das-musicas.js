@@ -1690,12 +1690,11 @@
         $('cm-erro').textContent = '';
         abrirComoConvidado(salaUrl, convite);
       });
-    } else $('cm-convite-info').textContent = 'Nenhum convite aberto.';
+    }
 
     $('cm-voto1').addEventListener('click', () => votar(1));
     $('cm-voto2').addEventListener('click', () => votar(2));
     $('cm-pessoa-add').addEventListener('click', adicionarPessoa);
-    $('cm-cookies-how').addEventListener('click', () => pedirCookies(null));
     $('cm-ouvir').addEventListener('click', liberarSom);
     $('cm-som').addEventListener('click', trocarModoSom);
     $('cm-traduzir').checked = trOn();
@@ -1723,7 +1722,12 @@
       if (e.key === '1' || e.key === '2') votar(Number(e.key));
     });
     setInterval(mandarVotos, 1000);
-    setInterval(() => { $('livebar').hidden = !$('play').hidden && amigos(); if (!$('play').hidden) { renderPlayer(); renderLetra(); renderVotoBtns(); renderStatus(); } }, 250);
+    setInterval(() => {
+      // o nome só aparece para quem vai jogar sem live (sem o chat conectado, ou numa Copa entre amigos)
+      const semLive = !Live.saved().on;
+      $('cm-nome').closest('label').hidden = !semLive && setting('cm-modo-voto', 'chat') !== 'amigos';
+      if (!$('cm-entrar').hidden) $('cm-nome-e-box').hidden = !semLive;
+      $('livebar').hidden = !$('play').hidden && amigos(); if (!$('play').hidden) { renderPlayer(); renderLetra(); renderVotoBtns(); renderStatus(); } }, 250);
     window.addEventListener('beforeunload', (e) => { if (souDono && pub.votacao === 'aberta') { e.preventDefault(); e.returnValue = ''; } });
 
     liveBar($('livebar'), onChat, null, { semAtraso: true });
