@@ -19,6 +19,7 @@
   // "2026-256" e "2026-a" são listas antigas de 2026, só para terminar uma Copa que já tinha começado com elas
   const EDICOES = {
     2026: { ano: '2026', n: 128, arquivo: '/copa-musicas-2026.json', lista: 'as 128 maiores músicas de 2026', yt: true }, // yt: toca só pelo YouTube (sem Spotify)
+    '2026-64': { ano: '2026', n: 64, arquivo: '/copa-musicas-2026-64.json', lista: 'as 64 maiores músicas de 2026', yt: true }, // a Copa mais curta (6 fases e 63 jogos)
     2016: { ano: '2016', n: 128, arquivo: '/copa-musicas-2016.json', lista: 'as 128 músicas mais hypadas de 2016' }, // saiu do site: só para terminar uma Copa já começada
     '2026-256': { ano: '2026', n: 256, arquivo: '/copa-musicas-2026-256.json', lista: 'as 256 maiores músicas de 2026' },
     '2026-a': { ano: '2026', n: 128, arquivo: '/copa-musicas-2026-a.json', lista: 'as 128 maiores músicas de 2026' }
@@ -45,6 +46,8 @@
   let FASES = [], JOGOS = [], INICIO = [], FASE_CURTA = [];
   function montarEdicao(e) { ed = edDe(e); N = EDICOES[ed].n; TOTAL = N - 1; ({ FASES, JOGOS, INICIO, FASE_CURTA } = estrutura(N)); }
   montarEdicao('2026');
+  // o tamanho escolhido na tela inicial para a sala nova: 128 (a Copa inteira) ou 64 músicas
+  const edEscolhida = () => (String(setting('cm-tamanho', '128')) === '64' ? '2026-64' : '2026');
   const mmss = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   const pct = (a, b) => (a + b ? Math.round((a / (a + b)) * 100) : 0);
 
@@ -370,7 +373,7 @@
     if (!meuNome()) { $('cm-erro').textContent = comAmigos ? 'Escreva o seu nome para os amigos saberem quem votou.' : 'Conecte o chat da sua live primeiro (no alto da página), ou escreva o seu nome para jogar sem live.'; ($('cm-nome') || {}).focus?.(); return; }
     $('cm-criar').disabled = true;
     try {
-      await usarEdicao('2026'); // a lista antes de criar a sala
+      await usarEdicao(edEscolhida()); // a lista antes de criar a sala
       const j = await api('/sala', { json: {} });
       const modoSom = setting('cm-modo-som', 'spotify') === 'transmissao' ? 'transmissao' : 'spotify';
       copa = { sala: j.sala, dono: j.dono, convite: j.convite, ed, ...(ed === '2026' ? { lista: LISTA_2026 } : {}), modoSom, amigos: comAmigos, ordem: shuffle([...Array(N).keys()]), sem: Math.floor(Math.random() * 4294967296), venc: Array(TOTAL).fill(0), res: {}, jogo: 0, criada: Date.now() };
@@ -1653,7 +1656,7 @@
       const g = Math.min(tot, salvo.jogo || 0);
       box.hidden = false;
       box.replaceChildren(
-        el('h2', { class: 'cm-h', text: 'Sua Copa ' + E.ano + ' em andamento' }),
+        el('h2', { class: 'cm-h', text: 'Sua Copa ' + E.ano + (E.n === 64 ? ' (64 músicas)' : '') + ' em andamento' }),
         el('p', { class: 'note', text: 'Sala ' + salvo.sala + ' · ' + (g >= tot ? 'terminou' : es.FASES[faseDe(g, es.INICIO)] + ', confronto ' + (g + 1) + ' de ' + tot) }),
         el('div', { class: 'cm-retomar-btns' }, [
           btn('Continuar a Copa', 'btn', () => antesDeComecar(() => { copa = salvo; abrirComoDono(); }, salvo.ed)),
@@ -1669,7 +1672,7 @@
     $('cm-lede-lista').textContent = E.lista[0].toUpperCase() + E.lista.slice(1);
     $('cm-lista-t').textContent = 'Ver as ' + E.n + ' músicas de ' + E.ano;
     carregarLista(e).then((j) => {
-      if (edDe('2026') !== edDe(e)) return;
+      if (edEscolhida() !== edDe(e)) return; // trocou de tamanho enquanto carregava
       $('cm-lista-fonte').textContent = 'Fonte: ' + j.fonte + '. Atualizada em ' + j.geradoEm.split('-').reverse().join('/') + '.';
       renderLista(j.musicas);
     }).catch(() => { $('cm-lista-fonte').textContent = 'Não deu para carregar a lista.'; });
@@ -1693,7 +1696,7 @@
 
     $('cm-criar').addEventListener('click', () => {
       if (lerCopaSalva() && !confirm('Criar uma sala nova descarta a Copa que está em andamento. Continuar?')) return;
-      antesDeComecar(criar, '2026');
+      antesDeComecar(criar, edEscolhida());
     });
     // convite: pelo link (ou guardado de antes, ao recarregar a página)
     const conviteSalvo = salaUrl && (load(KEY_EU, {})[salaUrl] || {}).convite;
@@ -1763,7 +1766,8 @@
     Kit.seg('cm-modo-voto', [['chat', '📺 Com o chat da live'], ['amigos', '👥 Só com os amigos (sem live)']], 'cm-modo-voto', 'chat');
     for (const id of ['cm-nome', 'cm-nome-e']) { const i = $(id); i.value = load(NOME_KEY, '') || ''; i.addEventListener('input', () => { save(NOME_KEY, i.value.trim()); }); }
     Kit.seg('cm-modo', [['spotify', '🎧 Cada um ouve no site'], ['transmissao', '📺 Eu transmito o som']], 'cm-modo-som', 'spotify');
-    mostrarEdicao('2026');
+    Kit.seg('cm-tamanho', [['128', '128 músicas'], ['64', '64 músicas']], 'cm-tamanho', '128', () => mostrarEdicao(edEscolhida()));
+    mostrarEdicao(edEscolhida());
     ytApi(); // a biblioteca do YouTube já vai carregando (a Copa 2026 toca pelo YouTube)
     usarEdicao('2026').then(() => {
       renderSetup();
