@@ -1335,6 +1335,13 @@
     v.style.top = (r.top - a.top + (r.height - h) / 2).toFixed(1) + 'px';
     v.style.width = w.toFixed(1) + 'px';
     v.style.height = h.toFixed(1) + 'px';
+    // o player em tamanho cheio (o YouTube manda a resolução pelo tamanho dele), encolhido para a altura da caixa;
+    // na capa quadrada, o 16:9 fica mais largo que a caixa e é centralizado (as faixas pretas ficam de fora)
+    const PW = matchMedia('(max-width: 640px)').matches ? 1280 : 1920, PH = (PW * 9) / 16, s = h / PH;
+    v.style.setProperty('--yw', PW + 'px');
+    v.style.setProperty('--yh', PH + 'px');
+    v.style.setProperty('--ys', s.toFixed(5));
+    v.style.setProperty('--yx', ((w - PW * s) / 2).toFixed(1) + 'px');
   }
   if (window.ResizeObserver) {
     const ro = new ResizeObserver(() => encaixarClipe());
