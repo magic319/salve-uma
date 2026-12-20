@@ -261,7 +261,7 @@
     const btn = el('button', { type: 'submit', class: 'btn' });
     // entrar com a conta da Kick (API oficial): só aparece se o site tiver o login configurado
     const kickBtn = el('button', { type: 'button', class: 'btn btn-kick', hidden: true, text: 'Entrar com a Kick' });
-    kickBtn.title = 'Pela API oficial da Kick: mais estável que conectar pelo nome';
+    kickBtn.title = 'Pela API oficial da Kick: mais estável e com menos atraso no chat e nos votos do que conectar pelo nome';
     kickBtn.addEventListener('click', () => Live.login());
     Live.oficialOn().then((on) => { state.kickOn = on; kickBtn.hidden = !on || !!state.conn; });
     const form = el('form', { class: 'live-form' }, [input, btn, kickBtn]);

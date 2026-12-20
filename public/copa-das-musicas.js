@@ -227,6 +227,9 @@
     if (cont.get(msg.user) === v) return;
     cont.set(msg.user, v);
     chatSujo = true;
+    // chat já fechado (votos atrasados que ainda valem): vai na hora, sem esperar o envio de 1 em 1 s,
+    // para chegar ao servidor antes de o dono revelar
+    if (pub.votacao === 'fechada') mandarVotos();
   }
   function votar(v) {
     if (!podeVotar()) return;
@@ -255,6 +258,8 @@
       const j = await api('/' + sala + '/voto', { headers: { 'X-Streamer': eu.sid + ':' + eu.chave }, json: body });
       // o servidor diz qual é o meu voto guardado (vale depois de recarregar a página)
       if (!meuSujo && contJogo === jogo && j && [0, 1, 2].includes(j.meu) && j.meu !== meuVoto) { meuVoto = j.meu; renderVotoBtns(); }
+      // chegaram mais votos atrasados enquanto este ia: manda logo em seguida
+      if (chatSujo && pub.votacao === 'fechada') setTimeout(mandarVotos, 0);
     } catch (e) {
       chatSujo = chatSujo || iaChat; meuSujo = meuSujo || iaMeu;
       if (e.status === 403) entrarDeNovo();
@@ -443,7 +448,7 @@
     enviarEstado();
     apurando = Date.now();
     render();
-    setTimeout(() => { apurando = null; render(); }, 4500);
+    setTimeout(() => { apurando = null; render(); }, 5000); // cada página ainda aceita o chat por 3,5 s depois de ver o fechamento
   }
   // revela: trava os votos dos streamers, mostra todos e diz quem passou
   function revelar() {
@@ -1365,6 +1370,7 @@
     $('cm-jogo').textContent = fim || g < 0 ? '' : JOGOS[r] > 1 ? 'Confronto ' + (g - INICIO[r] + 1) + ' de ' + JOGOS[r] + (novoSorteio ? ' · 🎲 confrontos sorteados de novo' : '') : 'Valendo a taça';
     $('cm-salatag').textContent = fim || g < 0 ? '' : 'Jogo ' + (g + 1) + ' de ' + TOTAL;
     $('cm-screen').classList.toggle('fim', fim);
+    $('cm-screen').classList.toggle('amigos', amigos()); // entre amigos: sem o espaço da câmera e sem a coluna do chat
     renderSegs(g, fim);
     if (fim) { renderFinal(); renderStatus(); renderStreamers(); renderAcoes(); return; }
     $('cm-final').hidden = true;

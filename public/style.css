@@ -1690,6 +1690,66 @@ body.cm-jogando .cm-page { max-width: none; width: 100%; padding: 0; margin: 0; 
   .cm-screen { aspect-ratio: 16 / 9; }
   .cm-dock { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* entre amigos (sem live): sem o espaço da câmera e sem a coluna do chat; as músicas ocupam a largura toda
+   e a votação vira uma faixa fina embaixo (o que cada um votou aparece ali na revelação) */
+.cm-screen.amigos { grid-template-columns: minmax(0, 1fr); grid-template-rows: calc(var(--u) * 3.2) minmax(0, 1fr) auto; grid-template-areas: "top" "main" "side"; }
+.cm-screen.amigos .cm-cam { display: none; }
+.cm-screen.amigos .cm-side { flex-direction: row; flex-wrap: wrap; align-items: center; }
+.cm-screen.amigos .cm-side-h { border-bottom: 0; }
+.cm-screen.amigos .cm-status { padding: calc(var(--u) * .7) calc(var(--u) * 1.1); }
+.cm-screen.amigos .cm-streamers { flex: 1 1 auto; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; padding: calc(var(--u) * .6) calc(var(--u) * .9); }
+.cm-screen.amigos .cm-streamers:empty { display: none; }
+
+/* celular: o palco não vai para o OBS, então sai a câmera; as músicas (e o clipe) ficam com a largura toda,
+   a votação vira uma faixa embaixo e os controles ficam mais compactos */
+@media (max-width: 640px) {
+  .cm-screen, .cm-screen.amigos {
+    --u: 1.6cqw;
+    aspect-ratio: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    grid-template-areas: "top" "main" "side";
+    gap: calc(var(--u) * 1.4);
+    padding: 34px calc(var(--u) * 1.4) calc(var(--u) * 1.6);
+  }
+  .cm-cam { display: none; }
+  .cm-top { gap: calc(var(--u) * 1.2); }
+  .cm-marca { font-size: calc(var(--u) * 1.7); }
+  .cm-segs li { font-size: 0; }
+  .cm-pos { font-size: calc(var(--u) * 1.2); }
+  .cm-main { grid-template-rows: auto auto; }
+  .cm-arena { height: 64cqw; }
+  body.cm-jogando .cm-home { opacity: .75; }
+  .cm-card { padding: calc(var(--u) * 1.1); gap: calc(var(--u) * .9); }
+  /* com o clipe: o clipe na largura toda (16:9) e a outra música numa linha fina embaixo */
+  .cm-arena[data-clip] { height: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; }
+  .cm-arena[data-clip] .cm-vs { display: none; }
+  .cm-arena[data-clip="2"] #cm-c2 { order: -1; }
+  .cm-card.clip .cm-media { aspect-ratio: 16 / 9; }
+  .cm-card.mini { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto; align-items: center; }
+  .cm-card.mini .cm-media { display: none; }
+  .cm-card.mini .cm-titulo { -webkit-line-clamp: 2; font-size: calc(var(--u) * 1.6); }
+  .cm-card.mini .cm-artista { font-size: calc(var(--u) * .9); -webkit-line-clamp: 1; }
+  .cm-card.mini .cm-meter { min-width: calc(var(--u) * 16); }
+  .cm-letra { min-height: 0; padding: calc(var(--u) * 1) calc(var(--u) * 1.4); }
+  .cm-side { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .cm-side-h { border-bottom: 0; font-size: calc(var(--u) * 1.2); }
+  .cm-vst { font-size: calc(var(--u) * .8); }
+  .cm-status { padding: calc(var(--u) * .7) calc(var(--u) * 1.1); font-size: calc(var(--u) * 1.3); }
+  .cm-streamers { flex: 1 1 100%; flex-direction: row; flex-wrap: wrap; padding: 0 calc(var(--u) * .9) calc(var(--u) * .9); }
+  .cm-streamers:empty { display: none; }
+  .cm-st { font-size: calc(var(--u) * 1.1); }
+  .cm-st-v { font-size: calc(var(--u) * .85); }
+  .cm-campea { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
+  .cm-podio { grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+  /* controles: player em cima, o seu voto e a votação lado a lado, a sala embaixo */
+  .cm-dock { grid-template-columns: auto minmax(0, 1fr); gap: 6px; padding: 6px 8px; }
+  .cm-dock-pl, .cm-sp, .cm-dock-sala, .cm-dock > .aa-dock-note { grid-column: 1 / -1; }
+  .cm-dock .aa-dock-box { padding: 6px 10px; }
+  .cm-dock .btn { padding: 7px 11px; font-size: .82rem; }
+  .cm-voto { width: 44px; height: 38px; }
+}
 @media (prefers-reduced-motion: reduce) { .cm-card.tocando .cm-eq i, .cm-card.tocando .cm-disc i, .cm-card.tocando .cm-disc::after, .cm-status::before { animation: none !important; } .cm-card, .cm-disc, .cm-meter u { transition: none; } }
 
 /* =====================================================================================================
@@ -2595,6 +2655,7 @@ a.game.game-is-novo:hover { border-color: var(--acc); box-shadow: 0 0 0 1px colo
 .cm-kick-dlg form { position: relative; }
 .cm-kick-x { position: absolute; top: -6px; right: -6px; width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 1.1rem; cursor: pointer; }
 .cm-kick-x:hover { color: var(--ink); background: rgb(255 255 255 / .08); }
+.cm-kick-delay { padding: 10px 12px; border-radius: 12px; background: rgb(83 252 24 / .1); border: 1px solid rgb(83 252 24 / .35); font-size: 1.02rem; }
 .cm-nome { display: grid; gap: 6px; margin: 4px 0 10px; font-weight: 600; }
 .cm-nome small { color: var(--muted); font-weight: 400; }
 .cm-nome input { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; }
