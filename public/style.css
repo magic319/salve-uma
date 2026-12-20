@@ -1385,6 +1385,7 @@ a.game:hover::before { transform: scaleY(1); }
 .cm-retomar-btns { display: flex; flex-wrap: wrap; gap: 10px; }
 .cm-convite-info { margin: 0; font-weight: 600; }
 .cm-lista-box { margin-top: 18px; max-width: 760px; }
+#cm-lista-fonte:empty { display: none; }
 .cm-lista-box summary { cursor: pointer; font-weight: 700; padding: 8px 0; }
 .cm-lista { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; counter-reset: cm; }
 .cm-lista li { display: grid; grid-template-columns: 22px 36px minmax(0, 1fr); gap: 8px; align-items: center; counter-increment: cm; font-size: .85rem; }

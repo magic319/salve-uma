@@ -1673,7 +1673,7 @@
     $('cm-lista-t').textContent = 'Ver as ' + E.n + ' músicas de ' + E.ano;
     carregarLista(e).then((j) => {
       if (edEscolhida() !== edDe(e)) return; // trocou de tamanho enquanto carregava
-      $('cm-lista-fonte').textContent = 'Fonte: ' + j.fonte + '. Atualizada em ' + j.geradoEm.split('-').reverse().join('/') + '.';
+      $('cm-lista-fonte').textContent = '';
       renderLista(j.musicas);
     }).catch(() => { $('cm-lista-fonte').textContent = 'Não deu para carregar a lista.'; });
   }
