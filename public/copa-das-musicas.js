@@ -377,6 +377,9 @@
       const j = await api('/sala', { json: {} });
       const modoSom = setting('cm-modo-som', 'spotify') === 'transmissao' ? 'transmissao' : 'spotify';
       copa = { sala: j.sala, dono: j.dono, convite: j.convite, ed, ...(ed === '2026' ? { lista: LISTA_2026 } : {}), modoSom, amigos: comAmigos, ordem: shuffle([...Array(N).keys()]), sem: Math.floor(Math.random() * 4294967296), venc: Array(TOTAL).fill(0), res: {}, jogo: 0, criada: Date.now() };
+      // link de teste (?primeiras=id,id,...): essas músicas, nessa ordem, abrem a Copa (duas por confronto); o resto segue sorteado
+      const primeiras = String(new URL(location.href).searchParams.get('primeiras') || '').split(',').map((id) => musicas.findIndex((m) => m.id === id.trim())).filter((i) => i >= 0);
+      if (primeiras.length) copa.ordem = [...new Set(primeiras), ...copa.ordem.filter((i) => !primeiras.includes(i))];
       save(KEY, copa); // salva já (o salvarCopa só salva depois de abrir como dono: recarregar logo depois de criar perdia a Copa)
       await abrirComoDono();
     } catch { $('cm-erro').textContent = 'Não deu para criar a sala agora. Tente de novo.'; }
