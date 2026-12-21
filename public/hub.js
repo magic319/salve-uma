@@ -15,6 +15,9 @@
     { key: 'diario', name: 'Desafio do dia', icon: '📅', games: [
       { name: 'Desafio do dia', desc: 'Todo dia um desafio novo de 10 rodadas, só do seu canal. Os seus pontos entram no ranking do dia entre os streamers.', href: '/desafio-do-dia', live: true }
     ] },
+    { key: 'jogos', name: 'Jogos', icon: '🎮', games: [
+      { name: 'Idiotas Fight', desc: 'Jogo de luta 2D em pixel art com Spiderkong, Magashow e Giobozo. Contra a CPU, com um amigo no mesmo teclado ou online por código de sala.', href: '/idiotas-fight', pc: true, novo: true } // pc: por enquanto só no computador
+    ] },
     { key: 'musica', name: 'Música', icon: '🎵', games: [
       { name: 'Salve Uma', desc: 'Um ano por rodada: salve uma música, as outras vão embora. O chat vota pelo número.', href: '/salve-uma', live: false, chat: true },
       { name: 'Qual é a música?', desc: 'Toca um trechinho e o chat tenta acertar a música.', href: '/qual-e-a-musica', live: true },
@@ -68,6 +71,7 @@
         if (!ready) tag = el('span', { class: 'badge badge-soon', text: 'Em breve' });
         else if (locked) tag = el('span', { class: 'badge badge-lock', text: 'Conecte o chat' });
         else if (g.live || g.chat) tag = el('span', { class: 'badge badge-chat', text: 'Com o chat' }); // chat: tem modo com o chat, mas abre sem ele
+        else if (g.pc) tag = el('span', { class: 'badge badge-soon', text: 'Só no computador' });
         if (tag && ready && !locked && g.amigos) tag = el('span', { class: 'game-tags' }, [tag, el('span', { class: 'badge badge-amigos', text: 'Com amigos' })]);
         const inner = [el('span', { class: 'game-name', text: g.name }), el('span', { class: 'game-desc', text: g.desc }), tag];
         if (g.novo) inner.unshift(el('span', { class: 'game-novo', text: 'Novo' }));

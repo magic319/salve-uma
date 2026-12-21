@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Idiotas Fight · Conteudinho</title>
+  <meta name="description" content="Idiotas Fight: jogo de luta 2D em pixel art. Contra a CPU, com um amigo no mesmo teclado ou online por código de sala.">
+  <link rel="icon" href="/conteudinho.svg" type="image/svg+xml">
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; color: #f4f1ea; font: 500 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    body { display: flex; flex-direction: column; }
+    .if-bar { flex: none; display: flex; align-items: center; gap: 14px; height: 38px; padding: 0 12px; background: #111; border-bottom: 1px solid #222; }
+    .if-bar a, .if-bar button { color: #cfc9bd; text-decoration: none; font: inherit; font-size: 13px; background: none; border: 0; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+    .if-bar a:hover, .if-bar button:hover { background: #222; color: #fff; }
+    .if-titulo { font-weight: 800; letter-spacing: .04em; color: #fff; }
+    .if-dica { margin-left: auto; color: #8a857c; font-size: 12px; }
+    #if-jogo { flex: 1; width: 100%; border: 0; display: block; background: #000; }
+    .if-aviso { margin: auto; max-width: 360px; padding: 28px 24px; text-align: center; }
+    .if-aviso .ic { font-size: 44px; }
+    .if-aviso h1 { font-size: 20px; margin: 10px 0 8px; }
+    .if-aviso p { color: #b9b3a8; margin: 0 0 20px; }
+    .if-aviso a { display: inline-block; color: #111; background: #f4f1ea; padding: 10px 18px; border-radius: 999px; font-weight: 700; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <script>
+    // Por enquanto só no computador. Celular e tablet nem baixam o jogo (~10 MB).
+    // Notebook com tela de toque passa: o teste é pelo aparelho, não só pela tela de toque.
+    (function () {
+      const ua = navigator.userAgent;
+      const movel = /Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1); // iPad se passa por Mac
+      if (movel || location.search.includes('celular')) {
+        document.body.innerHTML = '<div class="if-aviso"><div class="ic">🖥️</div><h1>Por enquanto só no computador</h1>' +
+          '<p>O Idiotas Fight ainda não funciona no celular nem no tablet. Abra este link no computador para jogar.</p>' +
+          '<a href="/">Voltar para o Conteudinho</a></div>';
+        return;
+      }
+      document.write(
+        '<div class="if-bar"><a href="/">← Conteudinho</a><span class="if-titulo">IDIOTAS FIGHT</span>' +
+        '<button type="button" id="if-cheia">⛶ Tela cheia</button><span class="if-dica">Clique no jogo se as teclas não responderem</span></div>' +
+        '<iframe id="if-jogo" src="/godot/idiotas-fight/index.html" title="Idiotas Fight" allow="autoplay; fullscreen; gamepad" allowfullscreen></iframe>');
+      const jogo = document.getElementById('if-jogo');
+      const focar = () => { try { jogo.contentWindow.focus(); } catch { jogo.focus(); } };
+      jogo.addEventListener('load', focar);
+      document.getElementById('if-cheia').addEventListener('click', () => {
+        (jogo.requestFullscreen ? jogo.requestFullscreen() : Promise.resolve()).then(focar, focar);
+      });
+    })();
+  </script>
+</body>
+</html>

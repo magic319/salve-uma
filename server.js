@@ -823,6 +823,40 @@ app.get('/health', (req, res) => res.json({ ok: true, store: store.kind }));
 // Sem cache longo: o navegador confere (ETag) a cada carregamento, então uma versão nova
 // do jogo aparece no próximo F5 em vez de ficar até 1 h presa no cache.
 app.get('/game.js', (req, res) => res.sendFile(path.join(__dirname, 'shared', 'game.js'), { maxAge: 0 }));
+// Jogos feitos no Godot (public/godot/<jogo>/): o motor (index.wasm) tem ~32 MB e cai para ~8 MB
+// compactado. Compacta na primeira vez que alguém pede (fora da linha principal, para não travar
+// o resto do site) e guarda na memória até o arquivo mudar.
+const zlib = require('zlib');
+const GODOT_DIR = path.join(__dirname, 'public', 'godot');
+const GODOT_TIPOS = { '.wasm': 'application/wasm', '.pck': 'application/octet-stream', '.js': 'application/javascript; charset=utf-8', '.html': 'text/html; charset=utf-8' };
+const godotGz = new Map(); // arquivo -> { chave, promessa de { buf, etag } }
+app.use('/godot', (req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  let rel;
+  try { rel = decodeURIComponent(req.path); } catch { return next(); }
+  if (rel.endsWith('/')) rel += 'index.html';
+  const ext = path.extname(rel).toLowerCase();
+  if (!GODOT_TIPOS[ext] || !/\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) return next();
+  const file = path.normalize(path.join(GODOT_DIR, rel));
+  if (!file.startsWith(GODOT_DIR + path.sep)) return next();
+  fs.stat(file, (err, st) => {
+    if (err || !st.isFile()) return next();
+    const chave = st.size + '-' + Math.floor(st.mtimeMs);
+    let item = godotGz.get(file);
+    if (!item || item.chave !== chave) {
+      item = { chave, p: fs.promises.readFile(file).then((b) => new Promise((ok, ruim) => zlib.gzip(b, { level: 9 }, (e, buf) => (e ? ruim(e) : ok({ buf, etag: '"gz-' + chave + '"' }))))) };
+      godotGz.set(file, item);
+      item.p.catch(() => godotGz.delete(file));
+    }
+    item.p.then(({ buf, etag }) => {
+      res.set({ 'Content-Type': GODOT_TIPOS[ext], 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding', ETag: etag, 'Cache-Control': 'no-cache' });
+      if (req.headers['if-none-match'] === etag) return res.status(304).end();
+      res.set('Content-Length', buf.length);
+      res.end(req.method === 'HEAD' ? undefined : buf);
+    }, next);
+  });
+});
+
 // extensions: /salve-uma serve public/salve-uma.html (cada jogo do Conteudinho é uma página)
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: 0, extensions: ['html'] }));
 
@@ -832,5 +866,15 @@ app.use((err, req, res, next) => {
 });
 
 store.init()
-  .then(() => app.listen(PORT, () => console.log(`Salve Uma rodando em http://localhost:${PORT} (votos: ${store.kind})`)))
+  .then(() => {
+    const server = app.listen(PORT, () => console.log(`Salve Uma rodando em http://localhost:${PORT} (votos: ${store.kind})`));
+    // modo online do Idiotas Fight: o jogo procura o servidor de salas em /ws no mesmo site
+    require('./lib/idiotas-fight-relay').attachRelay(server, '/ws');
+    // WebSocket em qualquer outro caminho: fecha. Sem isso a conexão fica solta e, quando o outro
+    // lado cai (ECONNRESET), o erro sem tratamento derruba o site inteiro.
+    server.on('upgrade', (req, sock) => {
+      sock.on('error', () => {});
+      if (String(req.url || '/').split('?')[0] !== '/ws') sock.destroy();
+    });
+  })
   .catch((e) => { console.error('Falha ao iniciar o banco:', e); process.exit(1); });
