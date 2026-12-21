@@ -3,7 +3,7 @@
  *
  * O chat é lido pela mesma conexão que o site da Kick usa (Pusher). Não é a API oficial,
  * então pode parar de funcionar se a Kick mudar algo. A chave do Pusher muda de tempos em
- * tempos (mudou em out/2026), então é pedida para a Kick a cada conexão; a fixa abaixo só
+ * tempos (mudou em out/2026), então é pedida para a Kick ao conectar e de novo quando a reconexão falha; a fixa abaixo só
  * é usada se esse pedido falhar.
  *
  * O canal conectado fica guardado no navegador: conectando uma vez, todas as páginas do
@@ -52,6 +52,10 @@
 
   function connectKick(channel, onMsg, onStatus) {
     let ws = null, stopped = false, retry = 0, chatroomId = null, lastError = '', lastIn = 0, pingAt = 0, again = null;
+    let creds = null, credsVelhas = false; // a chave do Pusher: pedida na 1ª conexão e de novo só se a reconexão falhar
+    // espera antes de reconectar: na hora na 1ª tentativa, depois 1 s, 2 s e no máximo 5 s
+    // (com um pouco de sorteio, para vários streamers não baterem na Kick no mesmo instante)
+    const espera = (n) => Math.round([250, 1000, 2000, 5000][Math.min(n, 4) - 1] * (1 + Math.random() * 0.3));
     const fatal = (msg) => Object.assign(new Error(msg), { fatal: true }); // não adianta tentar de novo
     async function resolveRoom() {
       if (/^\d+$/.test(channel)) return Number(channel); // id do chat digitado direto
@@ -79,18 +83,20 @@
       if (old) { old.onclose = old.onmessage = null; try { old.close(); } catch { /* já fechou */ } }
       again = setTimeout(() => { again = null; if (!stopped) open(); }, delay);
     }
-    // conexão "zumbi" (caiu sem avisar, comum quando a rede oscila): sem nada chegando por 60 s, pergunta
-    // se a Kick ainda está lá; sem resposta em 20 s, derruba e conecta de novo
+    // conexão "zumbi" (caiu sem avisar, comum quando a rede oscila): sem nada chegando por 10 s, pergunta
+    // se a Kick ainda está lá (uma mensagem minúscula); sem resposta em 5 s, derruba e conecta de novo na hora
     const watchdog = setInterval(() => {
       if (stopped || !ws || ws.readyState !== 1) return;
       const now = Date.now();
-      if (pingAt && now - pingAt > 20000) { lastError = 'a conexão parou de responder'; onStatus('reconnecting', ''); reconnect(500); return; }
-      if (!pingAt && now - lastIn > 60000) { pingAt = now; try { ws.send(JSON.stringify({ event: 'pusher:ping', data: {} })); } catch { /* vai cair no próximo giro */ } }
-    }, 5000);
+      if (pingAt && now - pingAt > 5000) { lastError = 'a conexão parou de responder'; onStatus('reconnecting', ''); reconnect(0); return; }
+      if (!pingAt && now - lastIn > 10000) { pingAt = now; try { ws.send(JSON.stringify({ event: 'pusher:ping', data: {} })); } catch { /* vai cair no próximo giro */ } }
+    }, 1000);
     const online = () => { if (!stopped && chatroomId && (!ws || ws.readyState > 1)) { clearTimeout(again); again = null; reconnect(0); } }; // ainda achando o canal: o próprio começo conecta
     addEventListener('online', online);
     async function open() {
-      const creds = await kickCreds(); // a cada (re)conexão: a chave pode ter mudado
+      // a chave do Pusher: reaproveitada para reconectar na hora; pedida de novo só quando a reconexão falha
+      // (a chave muda de tempos em tempos e aí o Pusher recusa a velha)
+      if (!creds || credsVelhas) { creds = await kickCreds(); credsVelhas = false; }
       if (stopped) return;
       ws = new WebSocket(kickWsUrl(creds));
       lastIn = Date.now(); pingAt = 0;
@@ -116,9 +122,15 @@
         if (stopped) return;
         if (!lastError && ev && ev.code && ev.code !== 1000) lastError = 'código ' + ev.code + (ev.reason ? ' ' + ev.reason : '');
         retry++;
+        if (retry >= 2) credsVelhas = true; // falhou de novo: pode ser a chave que mudou
         // depois de algumas tentativas, mostra o motivo que a Kick deu
         onStatus('reconnecting', retry >= 3 && lastError ? 'Reconectando ao chat… (a Kick recusou: ' + lastError + ')' : '');
-        reconnect(Math.min(15000, 1000 * 2 ** retry));
+        // o código com que o Pusher fechou diz o que fazer: 4000-4099 a conexão foi recusada (chave, app: pede a
+        // chave de novo e espera), 4100-4199 está cheio (espera), 4200-4299 é para reconectar na hora
+        const c = (ev && ev.code) || 0;
+        if (c >= 4000 && c < 4100) { credsVelhas = true; reconnect(Math.max(5000, espera(retry))); }
+        else if (c >= 4100 && c < 4200) reconnect(Math.max(1000, espera(retry)));
+        else reconnect(c >= 4200 && c < 4300 ? 0 : espera(retry));
       };
     }
     findRoom()
