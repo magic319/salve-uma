@@ -333,7 +333,7 @@
 2011|b|rocknac|Restart|Pra Você Lembrar
 2011|b|rapnac|Criolo|Não Existe Amor em SP
 2011|b|pag|Exaltasamba|Viver Sem Ti
-2011|b|funk|MC Guimê|Tá Patrão
+2011|b|popbr|Claudia Leitte|Largadinho
 2012|b|sert|Munhoz & Mariano|Camaro Amarelo
 2012|b|sert|João Lucas & Marcelo|Eu Quero Tchu, Eu Quero Tchá
 2012|b|sert|Gusttavo Lima|Gatinha Assanhada
@@ -370,7 +370,7 @@
 2015|b|funk|MC João|Baile de Favela
 2015|b|popbr|Anitta|Bang
 2015|b|mpb|Tiago Iorc|Amei Te Ver
-2015|b|popbr|Banda Vingadora|Paredão Metralhadora
+2015|b|funk|MC Bin Laden|Tá Tranquilo, Tá Favorável
 2015|b|sert|Henrique & Juliano feat. Marília Mendonça|Impasse
 2015|b|sert|Matheus & Kauan|A Rosa e o Beija-Flor
 2015|b|sert|Wesley Safadão|Camarote
