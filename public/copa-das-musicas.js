@@ -244,13 +244,15 @@
     mandarVotos();
   }
   // manda a contagem do meu chat e o meu voto (no máximo 1 vez por segundo)
-  let mandando = false;
+  let mandando = false, ultimoEnvio = 0;
   async function mandarVotos() {
     if (mandando || !eu || !sala) return;
     const jogo = souDono ? copa.jogo : pub.jogo;
     if (jogo < 0) return;
     if (contJogo !== jogo) zerarVotos(jogo);
-    if (!chatSujo && !meuSujo && !sincronizar) return;
+    // sem nada novo, manda um "estou aqui" a cada 10 s (sem isso, quem está parado aparecia como fora da sala depois de 25 s)
+    const presenca = Date.now() - ultimoEnvio > 10000;
+    if (!chatSujo && !meuSujo && !sincronizar && !presenca) return;
     const body = { jogo };
     const iaChat = chatSujo, iaMeu = meuSujo;
     if (iaChat) { let c1 = 0, c2 = 0; for (const v of cont.values()) if (v === 1) c1++; else c2++; body.c1 = c1; body.c2 = c2; }
@@ -259,6 +261,7 @@
     mandando = true;
     try {
       const j = await api('/' + sala + '/voto', { headers: { 'X-Streamer': eu.sid + ':' + eu.chave }, json: body });
+      ultimoEnvio = Date.now();
       // o servidor diz qual é o meu voto guardado (vale depois de recarregar a página)
       if (!meuSujo && contJogo === jogo && j && [0, 1, 2].includes(j.meu) && j.meu !== meuVoto) { meuVoto = j.meu; renderVotoBtns(); }
       // chegaram mais votos atrasados enquanto este ia: manda logo em seguida
