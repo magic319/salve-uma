@@ -16,7 +16,7 @@
       { name: 'Desafio do dia', desc: 'Todo dia um desafio novo de 10 rodadas, só do seu canal. Os seus pontos entram no ranking do dia entre os streamers.', href: '/desafio-do-dia', live: true }
     ] },
     { key: 'jogos', name: 'Jogos', icon: '🎮', games: [
-      { name: 'Idiotas Fight', desc: 'Jogo de luta 2D em pixel art com Spiderkong, Magashow, Giobozo, Animefla, Jota Jogadas e Onebacetin. Contra a CPU, com um amigo no mesmo teclado ou online por código de sala.', href: '/idiotas-fight', pc: true, novo: true } // pc: por enquanto só no computador
+      { name: 'Idiotas Fight', desc: 'Jogo de luta 2D em pixel art com Spiderkong, Magashow, Giobozo, Animefla, Jota Jogadas, Onebacetin e Victor Ludgero. Contra a CPU, com um amigo no mesmo teclado ou online por código de sala.', href: '/idiotas-fight', pc: true, novo: true } // pc: por enquanto só no computador
     ] },
     { key: 'musica', name: 'Música', icon: '🎵', games: [
       { name: 'Salve Uma', desc: 'Um ano por rodada: salve uma música, as outras vão embora. O chat vota pelo número.', href: '/salve-uma', live: false, chat: true },
